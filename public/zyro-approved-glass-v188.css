@@ -129,3 +129,41 @@ html body #appScreen #homeView .zyro-command-row .zyro-command-btn .zyro-cmd-tit
 @media(prefers-reduced-motion:reduce){
   html body #authScreen *{scroll-behavior:auto!important}
 }
+
+
+/* Chat hero polish: light glass field and floating chat bubbles, without the flat violet tile. */
+html body #appScreen #chatsView .chat-hero{
+  background:linear-gradient(122deg,rgba(255,255,255,.94),rgba(240,243,255,.92) 58%,rgba(223,250,250,.92))!important;
+  border:1px solid rgba(170,184,231,.62)!important;
+  box-shadow:0 12px 30px rgba(78,101,162,.10)!important;
+  color:#294777!important;
+}
+html body #appScreen #chatsView .chat-hero h1,
+html body #appScreen #chatsView .chat-hero h1 em{color:#274875!important}
+html body #appScreen #chatsView .chat-hero .chat-eyebrow{color:#586d91!important}
+html body #appScreen #chatsView .chat-hero p:not(.chat-eyebrow){color:#5d7190!important}
+html body #appScreen #chatsView .chat-hero-glow{
+  background:radial-gradient(ellipse,rgba(89,204,222,.25),rgba(146,119,233,.13) 48%,transparent 74%)!important;
+  filter:blur(14px)!important;
+}
+html body #appScreen #chatsView .chat-hero-graphic{
+  background:transparent!important;background-image:none!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+html body #appScreen #chatsView .chat-hero-graphic::before{
+  content:""!important;position:absolute;inset:5px -5px -4px 0;z-index:0;
+  border-radius:50%;background:radial-gradient(ellipse,rgba(168,144,242,.22),rgba(73,205,221,.13) 52%,transparent 73%);
+  filter:blur(10px);pointer-events:none;
+}
+html body #appScreen #chatsView .chat-hero-graphic::after{content:none!important;background:none!important}
+html body #appScreen #chatsView .chat-hero-graphic .hero-bubble{
+  z-index:1;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(233,240,255,.86))!important;
+  color:#3972b8!important;border:1px solid rgba(173,192,232,.74)!important;
+  box-shadow:0 10px 24px rgba(67,96,155,.17)!important;
+}
+html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-two{
+  background:linear-gradient(145deg,#f9f5ff,#e4efff)!important;color:#4c74b6!important;
+}
+html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-three{
+  background:linear-gradient(145deg,#f1f7ff,#e8ecff)!important;color:#4779b8!important;
+}
