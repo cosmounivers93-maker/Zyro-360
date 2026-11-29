@@ -195,3 +195,44 @@ html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-one svg{position
 @media(prefers-reduced-motion:reduce){
   html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-one{animation:none!important;transform:none!important}
 }
+
+
+/* Zyro 2.22 fluidity polish: compositor-only feedback and native settings scroll. */
+#profileSettingsDrawer,
+#profileSettingsDrawer .zyro-settings-detail,
+#profileSettingsDrawer .zyro-drawer-menu{
+  touch-action:pan-y pinch-zoom!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  scroll-behavior:auto!important;
+}
+#appScreen .bottom-nav .nav-item,
+#appScreen .bottom-nav .nav-icon,
+#profileSettingsDrawer .zyro-drawer-menu button,
+#appScreen :is(.btn,.mini-btn,.text-action,.circle-actions button){
+  transition:transform 130ms cubic-bezier(.2,.7,.25,1),color 130ms ease,
+    background-color 130ms ease,border-color 130ms ease;
+}
+#appScreen .bottom-nav .nav-item::before{
+  transform:scaleX(.72);transform-origin:center;
+  transition:transform 150ms cubic-bezier(.2,.7,.25,1);
+}
+#appScreen .bottom-nav .nav-item.active::before{transform:scaleX(1)}
+#appScreen .bottom-nav .nav-item:active,
+#profileSettingsDrawer .zyro-drawer-menu button:active,
+#appScreen :is(.btn,.mini-btn,.text-action,.circle-actions button):active{
+  transform:scale(.985);
+}
+@media(hover:hover){
+  #profileSettingsDrawer .zyro-drawer-menu button:hover{
+    background-color:rgba(127,112,225,.07);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #appScreen .bottom-nav .nav-item,
+  #appScreen .bottom-nav .nav-icon,
+  #profileSettingsDrawer .zyro-drawer-menu button,
+  #appScreen :is(.btn,.mini-btn,.text-action,.circle-actions button){
+    transition:none!important;transform:none!important;
+  }
+}
