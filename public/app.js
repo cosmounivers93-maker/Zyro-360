@@ -3182,7 +3182,7 @@ async function init(){
 (() => {
  const order=['home','circles','modes','chats','settings'];
  let g=null, suppressUntil=0;
- function available(){return !$('appScreen').classList.contains('hidden') &&
+ function available(){return activeView!=='settings' && !$('appScreen').classList.contains('hidden') &&
   !document.body.classList.contains('zyro-settings-open') &&
   !Array.from(document.querySelectorAll('[aria-modal="true"]')).some(el=>
    el.getAttribute('aria-hidden')!=='true' && !el.inert && !el.closest('.hidden,[hidden]') && el.getClientRects().length>0);}
@@ -3204,7 +3204,7 @@ async function init(){
    if(Math.abs(dx)>Math.abs(dy)*1.35)g.axis='x';else{g=null;return;}
   }
   // CSS touch-action:pan-y handles horizontal gestures; no scroll-blocking preventDefault.
- },{passive:false,capture:true});
+ },{passive:true,capture:true});
  document.addEventListener('touchcancel',()=>{g=null;},{passive:true,capture:true});
  document.addEventListener('touchend',e=>{
   const s=g;g=null;if(!s || e.touches.length || !available() || activeView!==s.view)return;
