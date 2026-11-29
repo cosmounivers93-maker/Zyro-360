@@ -1796,7 +1796,7 @@ class ZyroRasterMap{
     img.onload=()=>{
      if(this.removed||!this.tiles.has(key))return;
      img.dataset.zyroReady='1';img.style.visibility='visible';
-     this.loaded++;this.onTile?.();this.schedule();
+     this.loaded++;this.schedule();
     };
     img.onerror=()=>{
      if(this.removed||!this.tiles.has(key))return;
@@ -1811,6 +1811,8 @@ class ZyroRasterMap{
    if(img.dataset.zyroReady==='1')ready++;
    this.positionTile(img,left,top,w,h);
   }
+  // Mark the initial map ready only after every visible tile is painted.
+  if(required>0&&ready===required)this.onTile?.();
   // Previous level remains underneath until the replacement is ready.
   // Remove only off-screen/out-of-scale images while the new ones load.
   const canPrune=required>0&&ready===required;
@@ -2832,7 +2834,7 @@ function initZyroDuePicker(){
 async function init(){
   initZyroDuePicker();
   applyZyroTheme('light',true);
-  await zyroWelcomeBeforeStart();
+  // Keep the native loading screen over the app until session and map startup settle.
   // Tema unico chiaro, senza selettore o riattivazione della modalita scura.
   $('mapRetry')?.addEventListener('click',()=>{stableAttempts=0;removeStableMap();mapHideFailure();ensureStableMap();});
   window.addEventListener('online',()=>{if(current){stableAttempts=0;removeStableMap();renderMap();}});
@@ -3160,6 +3162,13 @@ async function init(){
     // 401 indicates a missing/expired session; a returning user signs in
     // with the same credentials. Never store passwords in localStorage.
   }
+  if(current){
+    const mapDeadline=Date.now()+4500;
+    while(current&&stableMapState==='loading'&&Date.now()<mapDeadline)
+      await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  await zyroWelcomeBeforeStart();
+  announceZyroStartupReady();
   refreshTimer=setInterval(async()=>{if(current){try{await refresh();}catch{/* WebSocket reconnection is handled separately. */}}},45000);
   setInterval(verifySocketPresence,15000);
   window.addEventListener('online',()=>{if(current){verifySocketPresence();refresh().catch(()=>{});}});
@@ -3241,14 +3250,19 @@ window.addEventListener('focus',()=>{if(current)void action(refresh);});
 
 
 
+function announceZyroStartupReady(){
+ if(window.ZyroStartupReady)return;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  window.ZyroStartupReady=true;
+  document.body.classList.remove('zyro-await-intro');
+ }));
+}
+
 async function zyroWelcomeBeforeStart(){
  const welcomeSeenKey='zyro360.welcome.completed';
  let welcomeSeen=false;
  try{welcomeSeen=localStorage.getItem(welcomeSeenKey)==='true';}catch{}
- if(welcomeSeen){
-  window.ZyroStartupReady=true;document.body.classList.remove('zyro-await-intro');
-  return;
- }
+ if(welcomeSeen)return;
  const screen=document.createElement('section');screen.className='zyro-welcome-screen';screen.setAttribute('aria-label','Benvenuto in ZYRO 360');
  screen.innerHTML=`<div class="zyro-welcome-wrap"><div class="zyro-welcome-content" tabindex="0" aria-label="Le funzioni di ZYRO 360"><header class="zyro-welcome-header"><div class="zyro-welcome-brand">ZYRO <span>360</span></div><p class="zyro-welcome-kicker">IL TUO SPAZIO DI SICUREZZA</p><h1>Più vicini.<br>Più consapevoli.</h1></header><p class="zyro-welcome-intro">Resta in contatto con le persone fidate e chiedi aiuto quando ne hai bisogno.</p>
  <article class="zyro-welcome-card"><span aria-hidden="true">⌖</span><div><h2>SOS e posizione</h2><p>Avvisa i contatti scelti e condividi la posizione. Con il piano unico ZYRO 360 da 2,99 €/mese puoi attivare l’audio SOS, soltanto con il tuo consenso e le autorizzazioni richieste.</p></div></article>
@@ -3261,7 +3275,7 @@ async function zyroWelcomeBeforeStart(){
  const previousAuthInert=auth.inert,previousAppInert=app.inert;
  auth.inert=true;app.inert=true;auth.setAttribute('aria-hidden','true');app.setAttribute('aria-hidden','true');
  document.body.append(screen);document.body.classList.add('zyro-welcome-open');
- window.ZyroStartupReady=true;document.body.classList.remove('zyro-await-intro');
+ announceZyroStartupReady();
  const button=screen.querySelector('#zyroWelcomeProceed');
  await new Promise(resolve=>button.addEventListener('click',()=>{
   try{localStorage.setItem(welcomeSeenKey,'true');}catch{}
