@@ -167,3 +167,31 @@ html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-two{
 html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-three{
   background:linear-gradient(145deg,#f1f7ff,#e8ecff)!important;color:#4779b8!important;
 }
+
+/* v192: a clear glass speech bubble and native, momentum-friendly settings scrolling. */
+html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-one{
+  position:absolute!important;overflow:visible!important;
+  border-radius:23px 23px 23px 7px!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(230,242,255,.90) 56%,rgba(216,250,250,.86))!important;
+  border:1px solid rgba(151,184,229,.78)!important;
+  box-shadow:0 12px 28px rgba(63,101,161,.18),inset 0 1px rgba(255,255,255,.92)!important;
+  animation:zyroChatBubbleFloat 5.2s ease-in-out infinite;
+}
+html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-one::after{
+  content:"";position:absolute;left:12px;bottom:-7px;width:14px;height:14px;
+  background:linear-gradient(145deg,#f4f8ff,#e2f4fb);
+  border-left:1px solid rgba(151,184,229,.72);border-bottom:1px solid rgba(151,184,229,.72);
+  border-radius:0 0 0 4px;transform:skew(-16deg) rotate(-28deg);
+}
+html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-one svg{position:relative;z-index:1}
+@keyframes zyroChatBubbleFloat{
+  0%,100%{transform:rotate(8deg) translate3d(0,0,0)}
+  50%{transform:rotate(5deg) translate3d(0,-5px,0)}
+}
+#profileSettingsDrawer{
+  touch-action:pan-y!important;-webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;scroll-behavior:auto!important;
+}
+@media(prefers-reduced-motion:reduce){
+  html body #appScreen #chatsView .chat-hero-graphic .hero-bubble-one{animation:none!important;transform:none!important}
+}
