@@ -497,3 +497,93 @@ html[data-theme="light"] body #appScreen #settingsView .zyro-admin-toolbar butto
 html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tile{
   filter:none!important;
 }
+
+/* Modalità: un solo flusso chiaro, senza saluto e contatori duplicati. */
+html[data-theme="light"] body #appScreen #modesView .greeting,
+html[data-theme="light"] body #appScreen #modesView .top-cards{
+  display:none!important;
+}
+html[data-theme="light"] body #appScreen #modesView{
+  padding-bottom:max(178px,calc(158px + env(safe-area-inset-bottom,0px)))!important;
+  scroll-padding-bottom:178px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading{
+  position:relative!important;display:block!important;box-sizing:border-box!important;
+  min-height:0!important;padding:20px 68px 19px 19px!important;
+  margin:4px 0 13px!important;border-radius:25px!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  background:linear-gradient(125deg,rgba(255,255,255,.94),rgba(232,239,255,.88) 54%,rgba(220,247,249,.88))!important;
+  box-shadow:0 8px 22px rgba(67,83,151,.085),inset 0 1px 0 rgba(255,255,255,.95)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading-emblem{
+  position:absolute!important;right:17px!important;top:50%!important;
+  transform:translateY(-50%)!important;width:42px!important;height:42px!important;
+  display:grid!important;place-items:center!important;border-radius:15px!important;
+  font-size:25px!important;opacity:.86!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading .eyebrow{
+  margin:0 0 7px!important;font-size:10px!important;line-height:1.35!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading h1{
+  margin:0 0 7px!important;font-size:clamp(25px,6.6vw,31px)!important;
+  line-height:1.08!important;letter-spacing:-.7px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading>p:last-child{
+  margin:0!important;font-size:13px!important;line-height:1.4!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:9px!important;padding:10px!important;margin:0 0 15px!important;
+  border:1px solid rgba(255,255,255,.94)!important;border-radius:23px!important;
+  background:linear-gradient(130deg,rgba(255,255,255,.83),rgba(235,240,255,.76),rgba(224,248,249,.80))!important;
+  box-shadow:0 6px 16px rgba(67,83,151,.065)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav>button{
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:flex-start!important;gap:10px!important;
+  box-sizing:border-box!important;min-width:0!important;min-height:68px!important;
+  padding:10px 11px!important;border:1px solid rgba(255,255,255,.96)!important;
+  border-radius:17px!important;background:rgba(255,255,255,.82)!important;
+  box-shadow:0 3px 10px rgba(71,91,157,.065)!important;
+  text-align:left!important;font-size:13px!important;line-height:1.2!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav>button>span:last-child{
+  display:block!important;min-width:0!important;text-align:left!important;
+  overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important;
+  font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-mode-quick-icon{
+  flex:0 0 40px!important;width:40px!important;height:40px!important;
+  min-width:40px!important;border-radius:14px!important;font-size:20px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav small{
+  display:block!important;margin-top:3px!important;font-size:10px!important;
+  font-weight:600!important;line-height:1.25!important;
+}
+html[data-theme="light"] body #appScreen #modesView .circle-location-status{
+  padding:12px 15px!important;margin:0 0 13px!important;border-radius:19px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-group-title{
+  display:flex!important;align-items:center!important;gap:0!important;
+  margin:18px 4px 9px!important;padding:0!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-group-title>span{
+  display:none!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-group-title h2{
+  margin:0 0 3px!important;font-size:17px!important;line-height:1.25!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-group-title p{
+  margin:0!important;font-size:11px!important;line-height:1.4!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(#sosRecipientsPanel,#pickPanel,#journeyPanel,#checkinPanel){
+  margin:0 0 12px!important;border-radius:23px!important;
+}
+@media(max-width:360px){
+  html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav>button{
+    gap:7px!important;padding:9px!important;font-size:12px!important;
+  }
+  html[data-theme="light"] body #appScreen #modesView .zyro-mode-quick-icon{
+    flex-basis:36px!important;width:36px!important;height:36px!important;min-width:36px!important;
+  }
+}
