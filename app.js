@@ -422,7 +422,7 @@ function renderSOSRecipients(){
   if(!current)return;
   const contacts=uniqueContacts(), selected=new Set(sosPending===null ? (current.me.sosRecipients||[]) : sosPending);
   const node=$('sosRecipientList');
-  const sig=JSON.stringify([contacts.map(u=>[u.id,u.name,u.avatar||'']),[...selected],current.me.premiumActive,current.pushEnabled]);
+  const sig=JSON.stringify([contacts.map(u=>{const a=String(u.avatar||'');return [u.id,u.name,a.length,a.slice(0,24),a.slice(-24)];}),[...selected],current.me.premiumActive,current.pushEnabled]);
   if(node._zyroSig===sig&&node.children.length)return;
   node._zyroSig=sig;
   node.innerHTML=contacts.length?contacts.map(u=>`<label class="recipient-line"><input type="checkbox" data-sos-to="${escapeHtml(u.id)}" ${selected.has(u.id)?'checked':''}><span>${avatarHTML(u)} ${escapeHtml(u.name)}</span></label>`).join(''):'<p class="setting-description">Invita prima una persona nella cerchia.</p>';
@@ -486,15 +486,45 @@ function openChat(type,id){
   $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
   loadChat().catch(e=>toast(e.message,true));
 }
+function chatBubbleMarkup(m){
+ return `<article class="chat-bubble ${m.from===current.me.id?'mine':''}" data-chat-message-id="${escapeHtml(String(m.id))}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}</article>`;
+}
+function bindOlderChatButton(button){
+ button.addEventListener('click',()=>loadChat(true).catch(e=>toast(e.message,true)));
+}
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
-  const node=$('chatMessages');
-  const oldHeight=node.scrollHeight,oldTop=node.scrollTop;
-  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}</article>`).join('');
+ const node=$('chatMessages'),oldHeight=node.scrollHeight,oldTop=node.scrollTop;
+ const messages=chatHistory.messages,ids=messages.map(m=>String(m.id));
+ const existing=Array.from(node.querySelectorAll('.chat-bubble[data-chat-message-id]'));
+ let updated=false;
+ if(existing.length&&ids.length>=existing.length){
+  const prefix=existing.every((el,i)=>el.getAttribute('data-chat-message-id')===ids[i]);
+  const suffix=existing.every((el,i)=>el.getAttribute('data-chat-message-id')===ids[ids.length-existing.length+i]);
+  if(prefix){
+   const added=messages.slice(existing.length);
+   if(added.length)node.insertAdjacentHTML('beforeend',added.map(chatBubbleMarkup).join(''));
+   updated=true;
+  }else if(suffix){
+   const added=messages.slice(0,ids.length-existing.length);
+   if(added.length)existing[0].insertAdjacentHTML('beforebegin',added.map(chatBubbleMarkup).join(''));
+   updated=true;
+  }
+ }
+ if(updated){
+  const older=$('chatOlder');
+  if(chatHistory.nextBefore===null)older?.remove();
+  else if(!older){
+   const button=document.createElement('button');button.type='button';button.id='chatOlder';button.className='chat-older';
+   button.textContent='↑ Carica messaggi precedenti';bindOlderChatButton(button);node.insertBefore(button,node.firstChild);
+  }
+ }else{
+  const bubbles=messages.map(chatBubbleMarkup).join('');
   node.innerHTML=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
-  $('chatOlder')?.addEventListener('click',()=>loadChat(true).catch(e=>toast(e.message,true)));
-  if(stickToBottom) node.scrollTop=node.scrollHeight;
-  else if(preserveTop)node.scrollTop=oldTop+node.scrollHeight-oldHeight;
-  else node.scrollTop=oldTop;
+  const button=$('chatOlder');if(button)bindOlderChatButton(button);
+ }
+ if(stickToBottom)node.scrollTop=node.scrollHeight;
+ else if(preserveTop)node.scrollTop=oldTop+node.scrollHeight-oldHeight;
+ else node.scrollTop=oldTop;
 }
 async function loadChat(older=false){
   const r=chatRoom;if(!r||!current)return;
