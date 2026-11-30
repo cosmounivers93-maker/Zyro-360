@@ -1799,19 +1799,6 @@ class ZyroRasterMap{
   this.panDX+=dx;this.panDY+=dy;
   if(this.panPending!==null)return;
   this.panPending=requestAnimationFrame(()=>{
-   this.panPending=null;
-   if(this.removed)return;
-   const moveX=this.panDX,moveY=this.panDY;this.panDX=0;this.panDY=0;
-   const p=toWorld(this.center.lat,this.center.lon,this.zoom);
-   this.center=fromWorld(p.x-moveX,p.y-moveY,this.zoom);
-   if(this.pending!==null){cancelAnimationFrame(this.pending);this.pending=null;}
-   this.draw();
-  });
- }
- queuePan(dx,dy){
-  this.panDX+=dx;this.panDY+=dy;
-  if(this.panPending!==null)return;
-  this.panPending=requestAnimationFrame(()=>{
    this.panPending=null;if(this.removed)return;
    this.applyPendingPan();
    if(Math.abs(this.panOffsetX)>=128||Math.abs(this.panOffsetY)>=128)this.commitPan();
@@ -1829,14 +1816,20 @@ class ZyroRasterMap{
  commitPan(){
   if(this.panPending!==null){cancelAnimationFrame(this.panPending);this.panPending=null;}
   this.applyPendingPan();
-  if(!this.panOffsetX&&!this.panOffsetY)return;
+  const moved=!!(this.panOffsetX||this.panOffsetY);
+  if(!moved&&!this.panNeedsDraw)return;
   this.panOffsetX=0;this.panOffsetY=0;this.panLayer.style.transform='';
   if(this.previewPin){this.previewPin.style.marginLeft='';this.previewPin.style.marginTop='';}
   if(this.pending!==null){cancelAnimationFrame(this.pending);this.pending=null;}
-  this.draw();
+  this.panNeedsDraw=false;this.draw();
  }
  resize(){this.viewportWidth=this.el.clientWidth;this.viewportHeight=this.el.clientHeight;this.schedule();}
- schedule(){if(this.removed||this.pending!==null||document.hidden||activeView!=='home')return;this.pending=requestAnimationFrame(()=>{this.pending=null;this.draw();});}
+ schedule(){
+  if(this.removed||document.hidden||activeView!=='home')return;
+  if((this.pointers&&this.pointers.size)||this.panOffsetX||this.panOffsetY){this.panNeedsDraw=true;return;}
+  if(this.pending!==null)return;
+  this.pending=requestAnimationFrame(()=>{this.pending=null;if((this.pointers&&this.pointers.size)||this.panOffsetX||this.panOffsetY){this.panNeedsDraw=true;return;}this.panNeedsDraw=false;this.draw();});
+ }
  clearTiles(){for(const img of this.tiles.values())img.remove();this.tiles.clear();}
  positionTile(img,left,top,w,h){
   const tileZoom=Number(img.dataset.zyroZ),scale=2**(this.zoom-tileZoom);
@@ -1848,8 +1841,8 @@ class ZyroRasterMap{
   wx+=Math.round(((left+w/2)-(wx+size/2))/world)*world;
   const px=Math.round(wx-left),py=Math.round(Number(img.dataset.zyroY)*size-top);
   if(img._zyroSize!==size){img._zyroSize=size;img.style.width=`${size}px`;img.style.height=`${size}px`;}
-  const transform=`translate3d(${px}px,${py}px,0)`;
-  if(img._zyroTransform!==transform){img._zyroTransform=transform;img.style.transform=transform;}
+  if(img._zyroLeft!==px){img._zyroLeft=px;img.style.left=`${px}px`;}
+  if(img._zyroTop!==py){img._zyroTop=py;img.style.top=`${py}px`;}
   return px+size>-256&&px<w+256&&py+size>-256&&py<h+256;
  }
  draw(){
