@@ -1,0 +1,99 @@
+/* Zyro 2.22.1080 — match the approved glass mockups on every main section. */
+html,body{
+ min-height:100%;
+ background-color:#edf6ff!important;
+ background-image:
+  radial-gradient(ellipse at 6% 16%,rgba(165,143,237,.40),transparent 47%),
+  radial-gradient(ellipse at 92% 28%,rgba(76,194,216,.36),transparent 48%),
+  radial-gradient(ellipse at 50% 90%,rgba(181,167,239,.32),transparent 56%),
+  linear-gradient(135deg,rgba(244,237,255,.72),rgba(207,236,248,.66) 54%,rgba(232,222,249,.70))!important;
+ background-attachment:fixed!important;
+}
+#appScreen{background:transparent!important}
+#appScreen #homeView,#appScreen #circlesView,#appScreen #modesView,
+#appScreen #chatsView,#appScreen #settingsView{
+ background:transparent!important;background-color:transparent!important;
+}
+#appScreen>.topbar,#appScreen>.bottom-nav{
+ background:linear-gradient(125deg,rgba(255,255,255,.66),rgba(222,240,250,.54) 55%,rgba(234,224,249,.58))!important;
+ -webkit-backdrop-filter:blur(22px) saturate(1.2)!important;
+ backdrop-filter:blur(22px) saturate(1.2)!important;
+ border-color:rgba(255,255,255,.82)!important;
+ box-shadow:0 8px 28px rgba(63,82,139,.10),inset 0 1px 0 rgba(255,255,255,.90)!important;
+}
+#appScreen #homeView .geo-panel,
+#appScreen #circlesView .panel,
+#appScreen #circlesView .zyro-group-code-panel,
+#appScreen #modesView .top-cards,
+#appScreen #modesView .stat-card,
+#appScreen #modesView .circle-location-status,
+#appScreen #modesView .sos-recipient-panel,
+#appScreen #modesView .emergency-card,
+#appScreen #modesView .pick-panel,
+#appScreen #modesView .pick-section,
+#appScreen #modesView .zyro-v15-panel,
+#appScreen #modesView .zyro-journey-active-card,
+#appScreen #settingsView .profile-identity-card,
+#appScreen #settingsView .profile-photo-editor,
+#appScreen #settingsView .panel,
+#appScreen #settingsView .zyro-report-panel{
+ background-color:rgba(255,255,255,.34)!important;
+ background-image:linear-gradient(132deg,rgba(255,255,255,.46),rgba(206,232,246,.30) 54%,rgba(222,209,245,.34))!important;
+ border:1px solid rgba(255,255,255,.78)!important;
+ -webkit-backdrop-filter:blur(22px) saturate(1.16)!important;
+ backdrop-filter:blur(22px) saturate(1.16)!important;
+ box-shadow:0 12px 30px rgba(61,81,139,.10),inset 0 1px 0 rgba(255,255,255,.88)!important;
+}
+#appScreen #circlesView .page-heading,
+#appScreen #modesView .mode-heading,
+#appScreen #settingsView .profile-heading{
+ background:linear-gradient(130deg,rgba(255,255,255,.30),rgba(207,233,247,.22) 56%,rgba(224,212,245,.24))!important;
+ border:1px solid rgba(255,255,255,.66)!important;border-radius:28px!important;
+ -webkit-backdrop-filter:blur(20px) saturate(1.13)!important;
+ backdrop-filter:blur(20px) saturate(1.13)!important;
+ box-shadow:0 10px 24px rgba(65,83,137,.07),inset 0 1px 0 rgba(255,255,255,.78)!important;
+}
+#appScreen #chatsView{touch-action:pan-y!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;scroll-behavior:auto!important}
+#appScreen #chatsView .chat-hero{
+ min-height:218px!important;padding:26px 21px!important;border:1px solid rgba(255,255,255,.78)!important;border-radius:30px!important;
+ background:
+  radial-gradient(ellipse at 82% 12%,rgba(139,135,235,.23),transparent 44%),
+  radial-gradient(ellipse at 12% 88%,rgba(64,190,211,.24),transparent 48%),
+  linear-gradient(128deg,rgba(255,255,255,.24),rgba(199,233,246,.16) 56%,rgba(218,204,242,.20))!important;
+ -webkit-backdrop-filter:blur(30px) saturate(1.22)!important;backdrop-filter:blur(30px) saturate(1.22)!important;
+ box-shadow:0 14px 34px rgba(62,84,141,.10),inset 0 1px 0 rgba(255,255,255,.92)!important;
+}
+#appScreen #chatsView .chat-hero::after{background:linear-gradient(118deg,rgba(255,255,255,.06),rgba(255,255,255,.025) 36%,transparent 66%,rgba(255,255,255,.04))!important}
+#appScreen #chatsView .chat-hero h1{font-size:clamp(35px,9vw,39px)!important;line-height:1.04!important}
+#appScreen #chatsView .chat-hero-copy{max-width:65%!important}
+#appScreen #chatsView .chat-hub{
+ padding:20px 16px 16px!important;border:1px solid rgba(255,255,255,.84)!important;border-radius:28px!important;
+ background:linear-gradient(137deg,rgba(255,255,255,.40),rgba(202,232,245,.30) 58%,rgba(222,211,243,.34))!important;
+ -webkit-backdrop-filter:blur(22px) saturate(1.18)!important;backdrop-filter:blur(22px) saturate(1.18)!important;
+ box-shadow:0 12px 30px rgba(65,91,148,.09),inset 0 1px 0 rgba(255,255,255,.90)!important;
+}
+#appScreen #chatsView .chat-heading-row h2{font-size:25px!important}
+#appScreen #chatsView .chat-filter{min-height:48px!important;font-size:12px!important}
+#appScreen #chatsView .chat-search{height:53px!important}
+#appScreen #chatsView #chatRooms{gap:11px!important}
+#appScreen #chatsView #chatRooms .zyro-chat-line{
+ min-height:88px!important;padding:7px!important;border-radius:22px!important;border:1px solid rgba(255,255,255,.84)!important;
+ background:linear-gradient(120deg,rgba(255,255,255,.45),rgba(202,230,244,.32) 62%,rgba(222,211,243,.35))!important;
+ -webkit-backdrop-filter:blur(16px) saturate(1.12)!important;backdrop-filter:blur(16px) saturate(1.12)!important;
+ box-shadow:0 7px 18px rgba(61,89,143,.08),inset 0 1px 0 rgba(255,255,255,.88)!important;
+}
+#appScreen #chatsView #chatRooms .chat-room{min-height:74px!important;touch-action:pan-y!important;-webkit-tap-highlight-color:transparent!important;transition:background-color .12s ease!important}
+#appScreen #chatsView #chatRooms .chat-room:active{transform:none!important;background:rgba(255,255,255,.45)!important}
+#appScreen #chatsView #chatRooms .chat-room-icon{width:49px!important;height:49px!important}
+#appScreen #chatsView #chatRooms .zyro-chat-extra{touch-action:manipulation!important}
+#appScreen #chatsView.is-conversation .chat-hero,#appScreen #chatsView.is-conversation .chat-hub{display:none!important}
+.zyro-appearance-panel,[data-appearance-picker],.theme-picker,.color-picker,[data-theme-choice]{display:none!important}
+#settingsView :is(.panel,section):has(.zyro-appearance-panel),#profileSettingsDrawer :is(.panel,section):has(.zyro-appearance-panel){display:none!important}
+@media(max-width:390px){
+ #appScreen #chatsView .chat-hero{padding:24px 17px!important;min-height:214px!important}
+ #appScreen #chatsView .chat-hero-copy{max-width:67%!important}
+ #appScreen #chatsView .chat-hub{padding:18px 13px 15px!important}
+ #appScreen #chatsView .chat-filter{min-height:46px!important;padding-inline:4px!important;font-size:11px!important}
+ #appScreen #chatsView #chatRooms .zyro-chat-line{min-height:84px!important}
+}
+@media(prefers-reduced-motion:reduce){#appScreen #chatsView *{scroll-behavior:auto!important;transition-duration:0s!important}}
