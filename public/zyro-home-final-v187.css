@@ -175,3 +175,16 @@
 @media(prefers-reduced-motion:reduce){
  #appScreen #homeView .zyro-command-row .zyro-command-btn{transition:none!important}
 }
+
+
+/* Home overlap fix: reserve the real lifted bottom-nav footprint (73px + bottom margin + breathing room). */
+#appScreen #homeView .geo-immersive{
+  --zyro-home-nav-footprint:81px;
+  --zyro-home-nav-footprint:calc(73px + max(8px,env(safe-area-inset-bottom,0px)) + 10px);
+  grid-template-rows:minmax(0,1fr) auto auto var(--zyro-home-nav-footprint)!important;
+}
+#appScreen #homeView .geo-immersive::after{
+  grid-row:4!important;
+  height:var(--zyro-home-nav-footprint)!important;
+  min-height:var(--zyro-home-nav-footprint)!important;
+}
