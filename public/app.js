@@ -39,6 +39,21 @@ let wsConnectStartedAt = 0;
 let wsReconnectAttempts = 0;
 let watchId = null;
 let lastCoords = null;
+let mapLocateRequested=false;
+
+// Center the home map from a one-time device fix. This read stays on-device;
+// it does not enable sharing or start a background location watch.
+function requestHomeMapLocationOnce(){
+ if(mapLocateRequested||mapValidPoint(lastCoords)||!navigator.geolocation)return;
+ mapLocateRequested=true;
+ navigator.geolocation.getCurrentPosition(pos=>{
+  const c=pos.coords;
+  if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;
+  lastCoords={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,heading:null};
+  ownCentered=false;
+  renderMap();
+ },()=>{}, {enableHighAccuracy:true,maximumAge:30000,timeout:10000});
+}
 let sentAt = 0;
 let localStream = null;
 let micBusy = false;
@@ -1927,6 +1942,7 @@ function applyZyroTheme(next,persist=true){
 }
 function ensureStableMap(){
  if(!current||$('homeView').classList.contains('hidden'))return;
+ requestHomeMapLocationOnce();
  if(stableMap){stableMap.resize();return;}
  const el=$('zyroVectorMap');if(!el||el.clientWidth<20||el.clientHeight<20)return;
  stableMapState='loading';mapHideFailure();mapStatus('Caricamento strade...');
