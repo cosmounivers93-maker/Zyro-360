@@ -1691,8 +1691,8 @@ function stableMarker(isSelf,heading,user,alert=false){
 class ZyroRasterMap{
  constructor(container,center,zoom,onTile,onError){
   this.el=container;this.zoom=zoom;this.center={...center};this.tiles=new Map();this.onTile=onTile;this.onError=onError;
-  this.failed=0;this.loaded=0;this.removed=false;this.pending=null;this.panPending=null;this.panDX=0;this.panDY=0;this.pointers=new Map();this.pinNodes=new Map();this.pinchStart=0;
-  this.layer=document.createElement('div');this.layer.className='zyro-raster-tiles';
+  this.failed=0;this.loaded=0;this.removed=false;this.pending=null;this.panPending=null;this.panDX=0;this.panDY=0;this.panOffsetX=0;this.panOffsetY=0;this.pointers=new Map();this.pinNodes=new Map();this.pinchStart=0;
+  this.layer=document.createElement('div');this.layer.className='zyro-raster-tiles';this.panLayer=document.createElement('div');this.panLayer.className='zyro-map-pan-layer';Object.assign(this.panLayer.style,{position:'absolute',inset:'0',pointerEvents:'none',willChange:'transform'});
   this.pinLayer=document.createElement('div');this.pinLayer.className='zyro-raster-markers';
   this.routeLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');
   this.routeLayer.setAttribute('aria-hidden','true');
@@ -1730,7 +1730,7 @@ class ZyroRasterMap{
   caption.textContent='Destinazione';
   this.previewGroup.append(caption);
   this.previewSvg.append(this.previewGroup);
-  this.el.replaceChildren(this.layer,this.routeLayer,this.pinLayer,this.previewSvg);
+  this.panLayer.append(this.layer,this.routeLayer,this.pinLayer,this.previewSvg);this.el.replaceChildren(this.panLayer);
   // Render the confirmation pin in the outer map stacking context on Android.
   // Nested SVG layers can disappear behind WebView-composited map tiles.
   this.previewPin=null;
@@ -1752,7 +1752,7 @@ class ZyroRasterMap{
    previewHost.appendChild(pin);
    this.previewPin=pin;
   }
-  this.onDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(this.pointers.size===2)this.pinchStart=0;try{this.el.setPointerCapture(e.pointerId);}catch{}e.preventDefault();};
+  this.onDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(this.pointers.size===1)this.commitPan();this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(this.pointers.size===2)this.pinchStart=0;try{this.el.setPointerCapture(e.pointerId);}catch{}e.preventDefault();};
   this.onMove=e=>{
    if(!this.pointers.has(e.pointerId))return;
    const prev=this.pointers.get(e.pointerId),next={x:e.clientX,y:e.clientY};this.pointers.set(e.pointerId,next);
@@ -1765,7 +1765,7 @@ class ZyroRasterMap{
    }
    e.preventDefault();
   };
-  this.onUp=e=>{this.pointers.delete(e.pointerId);if(this.pointers.size<2)this.pinchStart=0;};
+  this.onUp=e=>{this.pointers.delete(e.pointerId);if(this.pointers.size<2)this.pinchStart=0;if(!this.pointers.size)this.commitPan();};
   this.onWheel=e=>{e.preventDefault();this.zoomTo(this.zoom+(e.deltaY<0?1:-1));};
   this.el.addEventListener('pointerdown',this.onDown);
   this.el.addEventListener('pointermove',this.onMove);
@@ -1776,6 +1776,7 @@ class ZyroRasterMap{
  }
  getZoom(){return this.zoom;}
  zoomTo(newZoom){
+  this.commitPan();
   const z=clamp(Math.round(newZoom),2,ZYRO_MAP_MAX_ZOOM);
   if(z===this.zoom)return;
   this.zoom=z;
@@ -1784,6 +1785,7 @@ class ZyroRasterMap{
   this.schedule();
  }
  easeTo(opts){
+  this.commitPan();
   if(opts.center&&opts.center.length===2)this.center={lon:Number(opts.center[0]),lat:Number(opts.center[1])};
   if(Number.isFinite(opts.zoom))this.zoom=clamp(Math.round(opts.zoom),2,ZYRO_MAP_MAX_ZOOM);
   this.schedule();
@@ -1806,6 +1808,33 @@ class ZyroRasterMap{
    this.draw();
   });
  }
+ queuePan(dx,dy){
+  this.panDX+=dx;this.panDY+=dy;
+  if(this.panPending!==null)return;
+  this.panPending=requestAnimationFrame(()=>{
+   this.panPending=null;if(this.removed)return;
+   this.applyPendingPan();
+   if(Math.abs(this.panOffsetX)>=128||Math.abs(this.panOffsetY)>=128)this.commitPan();
+  });
+ }
+ applyPendingPan(){
+  const moveX=this.panDX,moveY=this.panDY;this.panDX=0;this.panDY=0;
+  if(!moveX&&!moveY)return;
+  const p=toWorld(this.center.lat,this.center.lon,this.zoom);
+  this.center=fromWorld(p.x-moveX,p.y-moveY,this.zoom);
+  this.panOffsetX+=moveX;this.panOffsetY+=moveY;
+  this.panLayer.style.transform='translate3d('+this.panOffsetX+'px,'+this.panOffsetY+'px,0)';
+  if(this.previewPin){this.previewPin.style.marginLeft=this.panOffsetX+'px';this.previewPin.style.marginTop=this.panOffsetY+'px';}
+ }
+ commitPan(){
+  if(this.panPending!==null){cancelAnimationFrame(this.panPending);this.panPending=null;}
+  this.applyPendingPan();
+  if(!this.panOffsetX&&!this.panOffsetY)return;
+  this.panOffsetX=0;this.panOffsetY=0;this.panLayer.style.transform='';
+  if(this.previewPin){this.previewPin.style.marginLeft='';this.previewPin.style.marginTop='';}
+  if(this.pending!==null){cancelAnimationFrame(this.pending);this.pending=null;}
+  this.draw();
+ }
  resize(){this.viewportWidth=this.el.clientWidth;this.viewportHeight=this.el.clientHeight;this.schedule();}
  schedule(){if(this.removed||this.pending!==null||document.hidden||activeView!=='home')return;this.pending=requestAnimationFrame(()=>{this.pending=null;this.draw();});}
  clearTiles(){for(const img of this.tiles.values())img.remove();this.tiles.clear();}
@@ -1825,6 +1854,10 @@ class ZyroRasterMap{
  }
  draw(){
   if(this.removed)return;
+  if(this.panOffsetX||this.panOffsetY){
+   this.panOffsetX=0;this.panOffsetY=0;this.panLayer.style.transform='';
+   if(this.previewPin){this.previewPin.style.marginLeft='';this.previewPin.style.marginTop='';}
+  }
   const w=this.viewportWidth,h=this.viewportHeight;if(w<20||h<20)return;
   const center=toWorld(this.center.lat,this.center.lon,this.zoom),count=2**this.zoom;
   const left=center.x-w/2,top=center.y-h/2;
