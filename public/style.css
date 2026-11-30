@@ -1093,3 +1093,115 @@ html[data-theme="dark"] .zyro-invitees-empty{background:#143549;color:#d7f2f2;bo
 #premiumPanel .zyro-plan-card:not(.zyro-plan-family) li[data-zyro-pick-plan="pickAdvanced1382"] {
   display:none!important;
 }
+
+/* Zyro 360: unify every section with the approved lilac, cyan and glass UI.
+   Keep blur limited to fixed chrome so map motion stays light on mobile GPUs. */
+html[data-theme="light"] body{
+  color:#26305f!important;
+  background-color:#edf6ff!important;
+  background-image:
+    radial-gradient(ellipse at 8% 12%,rgba(166,137,239,.32),transparent 42%),
+    radial-gradient(ellipse at 94% 24%,rgba(71,203,220,.28),transparent 43%),
+    linear-gradient(135deg,#f8f2ff 0%,#e9f4ff 53%,#effbff 100%)!important;
+  background-attachment:scroll!important;
+}
+html[data-theme="light"] body #appScreen,
+html[data-theme="light"] body #appScreen .container,
+html[data-theme="light"] body #appScreen .view{background:transparent!important;color:#26305f!important}
+html[data-theme="light"] body #appScreen>.topbar,
+html[data-theme="light"] body #appScreen>.bottom-nav{
+  background:linear-gradient(125deg,rgba(255,255,255,.82),rgba(223,239,250,.72) 58%,rgba(234,224,251,.76))!important;
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:0 6px 18px rgba(58,75,139,.09),inset 0 1px 0 rgba(255,255,255,.95)!important;
+  -webkit-backdrop-filter:blur(5px) saturate(1.05)!important;
+  backdrop-filter:blur(5px) saturate(1.05)!important;
+}
+html[data-theme="light"] body #appScreen>.topbar .brand,
+html[data-theme="light"] body #appScreen>.topbar .brand b{color:#2c4b8b!important}
+html[data-theme="light"] body #appScreen>.topbar .brand b{color:#7840cf!important}
+html[data-theme="light"] body #appScreen>.topbar .brand-emblem{display:none!important}
+html[data-theme="light"] body #appScreen>.topbar .connection-pill{color:#174c73!important;background:rgba(255,255,255,.76)!important;border-color:rgba(255,255,255,.92)!important}
+html[data-theme="light"] body #appScreen .topbar{border-radius:0 0 23px 23px!important}
+html[data-theme="light"] body #appScreen .bottom-nav{border-radius:25px!important;margin:0 10px max(8px,env(safe-area-inset-bottom))!important;padding:7px 5px!important}
+html[data-theme="light"] body #appScreen .bottom-nav .nav-item{color:#17436a!important;border-radius:20px!important;transition:background-color .12s,color .12s!important}
+html[data-theme="light"] body #appScreen .bottom-nav .nav-item.active{color:#712fd0!important;background:linear-gradient(130deg,rgba(180,151,255,.2),rgba(82,206,228,.18))!important;box-shadow:inset 0 0 0 1px rgba(146,118,232,.28)!important}
+html[data-theme="light"] body #appScreen .page-heading,
+html[data-theme="light"] body #appScreen .panel,
+html[data-theme="light"] body #appScreen .circle-card,
+html[data-theme="light"] body #appScreen .stat-card,
+html[data-theme="light"] body #appScreen .pick-panel,
+html[data-theme="light"] body #appScreen .profile-photo-editor,
+html[data-theme="light"] body #appScreen .profile-identity-card,
+html[data-theme="light"] body #appScreen .how-it-works,
+html[data-theme="light"] body #appScreen .chat-hub,
+html[data-theme="light"] body #appScreen .geo-panel,
+html[data-theme="light"] body #appScreen .zyro-v15-panel,
+html[data-theme="light"] body #appScreen .zyro-journey-active-card,
+html[data-theme="light"] body #appScreen .sos-recipient-panel,
+html[data-theme="light"] body #appScreen .emergency-card{
+  color:#283263!important;
+  background:linear-gradient(132deg,rgba(255,255,255,.76),rgba(208,231,247,.62) 57%,rgba(228,216,248,.66))!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+  border-radius:25px!important;
+  box-shadow:0 7px 18px rgba(59,79,142,.075),inset 0 1px 0 rgba(255,255,255,.95)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-theme="light"] body #appScreen .page-heading h1,
+html[data-theme="light"] body #appScreen .section-head h2,
+html[data-theme="light"] body #appScreen .panel-title h2,
+html[data-theme="light"] body #appScreen .profile-heading h1,
+html[data-theme="light"] body #appScreen .profile-identity-card h2,
+html[data-theme="light"] body #appScreen .how-heading h2,
+html[data-theme="light"] body #appScreen .chat-heading-row h2,
+html[data-theme="light"] body #appScreen .mode-heading h1{color:#292f70!important}
+html[data-theme="light"] body #appScreen .page-heading p,
+html[data-theme="light"] body #appScreen .panel-title p,
+html[data-theme="light"] body #appScreen .profile-heading>p,
+html[data-theme="light"] body #appScreen .setting-description,
+html[data-theme="light"] body #appScreen .profile-photo-heading p,
+html[data-theme="light"] body #appScreen .how-content,
+html[data-theme="light"] body #appScreen .mode-heading p:last-child{color:#53628a!important}
+html[data-theme="light"] body #appScreen .mode-heading{
+  color:#293263!important;
+  background:linear-gradient(132deg,rgba(255,255,255,.82),rgba(195,230,248,.72) 60%,rgba(222,208,248,.76))!important;
+  border:1px solid rgba(255,255,255,.95)!important;
+  box-shadow:0 7px 18px rgba(59,79,142,.075),inset 0 1px 0 rgba(255,255,255,.95)!important;
+}
+html[data-theme="light"] body #appScreen .mode-heading .eyebrow,
+html[data-theme="light"] body #appScreen .mode-heading h1 span{color:#743bd0!important}
+html[data-theme="light"] body #appScreen .geo-panel{padding:16px!important}
+html[data-theme="light"] body #appScreen .geo-panel-head h2,
+html[data-theme="light"] body #appScreen .geo-panel-head h2 span{color:#293263!important}
+html[data-theme="light"] body #appScreen .eyebrow,
+html[data-theme="light"] body #appScreen .mode-heading .eyebrow{color:#6e3bc3!important}
+html[data-theme="light"] body #appScreen .live-indicator{color:#125885!important;background:rgba(207,244,249,.7)!important;border-color:rgba(83,188,219,.42)!important}
+html[data-theme="light"] body #appScreen .zyro-command-row{background:linear-gradient(135deg,rgba(247,243,255,.94),rgba(222,242,250,.95))!important;border-color:rgba(255,255,255,.92)!important;box-shadow:0 -5px 15px rgba(55,75,134,.06)!important}
+html[data-theme="light"] body #appScreen .zyro-command-btn,
+html[data-theme="light"] body #appScreen .zyro-v15-primary,
+html[data-theme="light"] body #appScreen .zyro-plan-soon:not(:disabled){color:#fff!important;background:linear-gradient(110deg,#7954df,#238fd7 58%,#15b8cf)!important;border:1px solid rgba(255,255,255,.7)!important;box-shadow:0 5px 12px rgba(68,104,197,.16)!important}
+html[data-theme="light"] body #appScreen .zyro-command-sos{background:linear-gradient(110deg,#ef536e,#c5325a)!important;color:#fff!important}
+html[data-theme="light"] body #appScreen button:not(.zyro-command-btn):not(.zyro-v15-primary):not(.nav-item),
+html[data-theme="light"] body #appScreen .zyro-v15-secondary{
+  border-color:rgba(132,114,221,.34)!important;
+}
+html[data-theme="light"] body #appScreen input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-theme="light"] body #appScreen select,
+html[data-theme="light"] body #appScreen textarea{
+  color:#283263!important;background:rgba(255,255,255,.72)!important;border-color:rgba(148,151,218,.35)!important;
+  box-shadow:inset 0 1px 2px rgba(78,84,139,.04)!important;
+}
+html[data-theme="light"] body #appScreen input::placeholder,
+html[data-theme="light"] body #appScreen textarea::placeholder{color:#7a83a8!important}
+html[data-theme="light"] body #appScreen #liveMap,
+html[data-theme="light"] body #appScreen .live-map,
+html[data-theme="light"] body #appScreen .zyro-vector-map{filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-theme="light"] body #appScreen .map-zoom-controls button,
+html[data-theme="light"] body #appScreen #locateMe{background:rgba(255,255,255,.91)!important;color:#315b9d!important;border-color:rgba(255,255,255,.95)!important;box-shadow:0 3px 9px rgba(45,69,127,.14)!important}
+html[data-theme="light"] body #appScreen .zyro-contact-alert{outline-color:#ed4562!important}
+html[data-theme="light"] body #appScreen .zyro-plan-card{color:#293263!important;border-color:rgba(255,255,255,.9)!important;background:linear-gradient(132deg,rgba(255,255,255,.74),rgba(212,230,248,.62) 60%,rgba(227,217,248,.64))!important;box-shadow:0 7px 18px rgba(59,79,142,.075)!important}
+html[data-theme="light"] body #appScreen .zyro-plan-card h2,
+html[data-theme="light"] body #appScreen .zyro-plan-card h3,
+html[data-theme="light"] body #appScreen .zyro-plan-card strong{color:#293263!important}
+html[data-theme="light"] body #appScreen .zyro-plan-card p,
+html[data-theme="light"] body #appScreen .zyro-plan-card li{color:#53628a!important}
+@media (prefers-reduced-motion:reduce){html[data-theme="light"] body #appScreen *,html[data-theme="light"] body #appScreen *::before,html[data-theme="light"] body #appScreen *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
