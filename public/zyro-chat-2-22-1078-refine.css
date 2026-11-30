@@ -1,0 +1,99 @@
+/* Zyro 2.22.1078 — small chat refinements, keeping the approved app layout intact. */
+.zyro-chat-page{
+  touch-action:pan-y!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  scroll-behavior:auto!important;
+}
+.zyro-chat-page .chat-hero{
+  min-height:218px!important;
+  padding:26px 21px!important;
+  border:1px solid rgba(255,255,255,.60)!important;
+  border-radius:30px!important;
+  background:
+    radial-gradient(ellipse at 84% 12%,rgba(146,150,242,.18),transparent 45%),
+    radial-gradient(ellipse at 10% 88%,rgba(76,196,211,.18),transparent 48%),
+    linear-gradient(128deg,rgba(255,255,255,.34),rgba(223,242,249,.28) 56%,rgba(235,228,249,.30))!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.12)!important;
+  backdrop-filter:blur(18px) saturate(1.08)!important;
+  box-shadow:0 12px 28px rgba(62,84,141,.09),inset 0 1px 0 rgba(255,255,255,.98)!important;
+}
+.zyro-chat-page .chat-hero::after{
+  background:linear-gradient(118deg,rgba(255,255,255,.40),rgba(255,255,255,.10) 36%,transparent 66%,rgba(255,255,255,.17))!important;
+}
+.zyro-chat-page .chat-hero h1{font-size:clamp(35px,9vw,39px)!important;line-height:1.04!important}
+.zyro-chat-page .chat-hero-copy{max-width:65%!important}
+.zyro-chat-page .chat-hub{
+  padding:20px 16px 16px!important;
+  border:1px solid rgba(255,255,255,.92)!important;
+  background:linear-gradient(137deg,rgba(255,255,255,.78),rgba(227,244,250,.68) 58%,rgba(239,233,250,.70))!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.05)!important;
+  backdrop-filter:blur(14px) saturate(1.05)!important;
+  box-shadow:0 10px 24px rgba(65,91,148,.08),inset 0 1px 0 rgba(255,255,255,.96)!important;
+}
+.zyro-chat-page .chat-heading-row h2{font-size:25px!important}
+.zyro-chat-page .chat-filter{min-height:48px!important;font-size:12px!important}
+.zyro-chat-page .chat-search{height:53px!important}
+.zyro-chat-page #chatRooms{gap:11px!important}
+.zyro-chat-page #chatRooms .zyro-chat-line{
+  min-height:88px!important;
+  padding:7px!important;
+  border-radius:22px!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  background:linear-gradient(120deg,rgba(255,255,255,.83),rgba(225,242,249,.72) 62%,rgba(239,232,249,.72))!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  box-shadow:0 5px 14px rgba(61,89,143,.07),inset 0 1px 0 rgba(255,255,255,.96)!important;
+}
+.zyro-chat-page #chatRooms .chat-room{
+  min-height:74px!important;
+  touch-action:pan-y!important;
+  -webkit-tap-highlight-color:transparent!important;
+  transition:background-color .12s ease!important;
+}
+.zyro-chat-page #chatRooms .chat-room:active{transform:none!important;background:rgba(255,255,255,.42)!important}
+.zyro-chat-page #chatRooms .chat-room-icon{width:49px!important;height:49px!important}
+.zyro-chat-page #chatRooms .zyro-chat-extra{touch-action:manipulation!important}
+.zyro-chat-page.is-conversation .chat-hero,.zyro-chat-page.is-conversation .chat-hub{display:none!important}
+.zyro-appearance-panel,
+#settingsView [data-appearance-picker],
+#profileSettingsDrawer [data-appearance-picker],
+#settingsView [data-theme-choice],
+#profileSettingsDrawer [data-theme-choice],
+#settingsView .theme-picker,
+#profileSettingsDrawer .theme-picker,
+#settingsView .color-picker,
+#profileSettingsDrawer .color-picker{display:none!important}
+#settingsView :is(.panel,section):has(.zyro-appearance-panel),
+#profileSettingsDrawer :is(.panel,section):has(.zyro-appearance-panel){display:none!important}
+@media(max-width:390px){
+  .zyro-chat-page .chat-hero{padding:24px 17px!important;min-height:214px!important}
+  .zyro-chat-page .chat-hero-copy{max-width:67%!important}
+  .zyro-chat-page .chat-hub{padding:18px 13px 15px!important}
+  .zyro-chat-page .chat-filter{min-height:46px!important;padding-inline:4px!important;font-size:11px!important}
+  .zyro-chat-page #chatRooms .zyro-chat-line{min-height:84px!important}
+}
+@media(prefers-reduced-motion:reduce){.zyro-chat-page *{scroll-behavior:auto!important;transition-duration:0s!important}}
+
+/* Translucent app canvas; keep cards and controls readable. */
+html,html body{background-color:transparent!important}
+html body{
+ background-image:
+  radial-gradient(ellipse at 8% 18%,rgba(179,164,239,.20),transparent 42%),
+  radial-gradient(ellipse at 92% 32%,rgba(115,208,220,.18),transparent 46%),
+  linear-gradient(135deg,rgba(247,244,255,.35),rgba(227,245,251,.30) 54%,rgba(246,240,255,.34))!important;
+ background-attachment:fixed!important;
+}
+html body #appScreen,html body #authScreen,html body .container,html body .view{
+ background-color:transparent!important;
+}
+html body .zyro-chat-page .chat-hero{
+ border-color:rgba(255,255,255,.58)!important;
+ background:
+  radial-gradient(ellipse at 84% 12%,rgba(146,150,242,.12),transparent 45%),
+  radial-gradient(ellipse at 10% 88%,rgba(76,196,211,.14),transparent 48%),
+  linear-gradient(128deg,rgba(255,255,255,.30),rgba(223,242,249,.24) 56%,rgba(235,228,249,.25))!important;
+ -webkit-backdrop-filter:blur(26px) saturate(1.12)!important;
+ backdrop-filter:blur(26px) saturate(1.12)!important;
+ box-shadow:0 12px 28px rgba(62,84,141,.07),inset 0 1px 0 rgba(255,255,255,.78)!important;
+}
