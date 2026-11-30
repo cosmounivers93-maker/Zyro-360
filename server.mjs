@@ -919,9 +919,9 @@ async function sendFcm(recipients,title,body,kind='general') {
         android:{
           priority:'high',ttl:kind==='sos'?300000:120000,
           notification:{
-            channelId:kind==='sos'?'zyro_sos_alarm_v1061':kind==='pickpocket'?'zyro_sos_v2':kind==='chat'?'zyro_chat_v2':'zyro_updates',
+            channelId:kind==='sos'?'zyro_sos_alarm_v1062':kind==='pickpocket'?'zyro_sos_v2':kind==='chat'?'zyro_chat_v2':'zyro_updates',
             priority:kind==='sos'||kind==='pickpocket'?'high':'default',
-            defaultSound:true,defaultVibrateTimings:true,
+            ...(kind==='sos'?{sound:'zyro_sos_alarm_1s',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,420,140,420]}:{defaultSound:true,defaultVibrateTimings:true}),
             visibility:'private'
           }
         },
