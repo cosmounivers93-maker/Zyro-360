@@ -52,7 +52,14 @@ function requestHomeMapLocationOnce(){
   lastCoords={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,heading:null};
   ownCentered=false;
   renderMap();
- },()=>{}, {enableHighAccuracy:true,maximumAge:30000,timeout:10000});
+ },err=>{
+  geolocationError = err?.code===1
+   ? 'Consenti a Zyro 360 l’accesso alla posizione nelle impostazioni Android.'
+   : err?.code===2
+    ? 'Attiva la posizione/GPS del telefono per localizzarti.'
+    : 'Posizione non disponibile. Tocca Trova la mia posizione per riprovare.';
+  renderHome();
+ }, {enableHighAccuracy:true,maximumAge:30000,timeout:10000});
 }
 let sentAt = 0;
 let localStream = null;
