@@ -94,13 +94,26 @@ function updateLine(wrapper){
  }
  const text=item.querySelector('.chat-room-text');
  if(text){
-  let snippet=text.querySelector('.zyro-chat-preview');
+  let snippet=text.querySelector('small');
   if(info?.lastAt){
-   if(!snippet){snippet=document.createElement('small');snippet.className='zyro-chat-preview';text.append(snippet);}
+   if(!snippet){snippet=document.createElement('small');text.append(snippet);}
+   snippet.classList.add('zyro-chat-preview');
    const value=(info.lastName||'Contatto')+': '+(info.preview||'Nuovo messaggio');
    if(snippet.textContent!==value)snippet.textContent=value;
-  }else snippet?.remove();
+  }else if(snippet){
+   snippet.classList.remove('zyro-chat-preview');
+   const fallback=snippet.dataset.chatFallback||'';
+   if(snippet.textContent!==fallback)snippet.textContent=fallback;
+  }
  }
+ let stamp=wrapper.querySelector('.zyro-chat-time');
+ const when=info?.lastAt?new Date(info.lastAt):null;
+ if(when&&!Number.isNaN(when.getTime())){
+  if(!stamp){stamp=document.createElement('time');stamp.className='zyro-chat-time';const more=wrapper.querySelector('.zyro-chat-extra');wrapper.insertBefore(stamp,more||null);}
+  stamp.dateTime=when.toISOString();
+  const value=when.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+  if(stamp.textContent!==value)stamp.textContent=value;
+ }else stamp?.remove();
  const label=nodeName(type,roomId)+(unread?' · '+unread+' messaggi non letti':'')+' · tocca per aprire, tieni premuto per eliminare';
  if(item.getAttribute('aria-label')!==label)item.setAttribute('aria-label',label);
 }

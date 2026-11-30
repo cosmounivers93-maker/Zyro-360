@@ -897,30 +897,13 @@ function renderChatRooms(){
   const rooms=[];
   const showCircle=(group)=>group.kind!=='direct'&&(chatCategory==='all'||chatCategory==='group'||chatCategory==='circle');
   const summaryFor=(type,id)=>confirmed.find(room=>room.type===type&&room.id===id);
-  const roomCard=(type,id,name,icon,fallback)=>{
-    const summary=summaryFor(type,id), unread=Math.max(0,Number(summary?.unread)||0);
-    const preview=summary?.preview ? `${summary.lastName?`${summary.lastName}: `:''}${summary.preview}` : fallback;
-    const at=summary?.lastAt?new Date(Number(summary.lastAt)):null;
-    const time=at&&!Number.isNaN(at.getTime())?at.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'';
-    const timeMarkup=time||unread? `<span class="chat-room-status">${time?`<time>${time}</time>`:''}${unread?`<span class="chat-unread-badge">${unread>99?'99+':unread}</span>`:''}</span>` : '';
-    return `<div class="chat-room-shell"><button type="button" class="chat-room" data-typ="${type}" data-id="${escapeHtml(id)}"><span class="chat-room-icon ${type==='circle'?'family-room-icon':'person-room-icon'}">${icon}</span><span class="chat-room-text"><b>${escapeHtml(name)}</b><small>${escapeHtml(preview)}</small></span>${timeMarkup}<span class="chat-room-chevron">${roomArrow}</span></button><button type="button" class="chat-room-more" data-chat-more data-typ="${type}" data-id="${escapeHtml(id)}" aria-label="Opzioni chat: ${escapeHtml(name)}" title="Elimina chat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>`;
-  };
+  const roomCard=(type,id,name,icon,fallback)=>
+    `<button type="button" class="chat-room" data-typ="${type}" data-id="${escapeHtml(id)}"><span class="chat-room-icon ${type==='circle'?'family-room-icon':'person-room-icon'}">${icon}</span><span class="chat-room-text"><b>${escapeHtml(name)}</b><small data-chat-fallback="${escapeHtml(fallback)}">${escapeHtml(fallback)}</small></span><span class="chat-room-chevron">${roomArrow}</span></button>`;
   if(chatCategory!=='direct')for(const group of groups.filter(group=>showCircle(group)&&matching(group.name)))rooms.push(roomCard('circle',group.id,group.name,roomGroupIcon,`${group.kind==='chat'?'Chat di gruppo':'Cerchia'} · ${group.members.length} partecipanti`));
-  if(chatCategory==='all'||chatCategory==='direct')for(const u of directUsers.filter(u=>matching(u.name)))rooms.push(roomCard('direct',u.id,u.name,avatarHTML(u),'Chat privata · solo voi due'));
+  if(chatCategory==='all'||chatCategory==='direct')for(const u of directUsers.filter(u=>matching(u.name)))rooms.push(roomCard('direct',u.id,u.name,avatarHTML(u),'Chat singola · solo voi due'));
   const hasAny = groups.length||directUsers.length;
   $('chatRooms').innerHTML=rooms.length?rooms.join(''):chatSearch?`<div class="chat-empty-view"><span class="chat-empty-symbol">${roomChatIcon}</span><h3>Nessun risultato</h3><p>Prova a cercare un altro nome.</p></div>`:hasAny?`<div class="chat-empty-view"><span class="chat-empty-symbol">${roomChatIcon}</span><h3>Non ci sono chat qui</h3><p>Seleziona un'altra categoria.</p></div>`:`<div class="chat-empty-view"><span class="chat-empty-symbol">${roomChatIcon}</span><h3>Ogni legame inizia da qui</h3><p>Crea una cerchia o invita una persona fidata per iniziare una conversazione.</p><button type="button" class="btn btn-primary" id="chatInviteNow">Vai alle Cerchie <span aria-hidden="true">→</span></button></div>`;
   $('chatRooms').querySelectorAll('.chat-room').forEach(b=>b.addEventListener('click',()=>openChat(b.dataset.typ,b.dataset.id)));
-  $('chatRooms').querySelectorAll('[data-chat-more]').forEach(b=>b.addEventListener('click',event=>{
-    event.preventDefault();event.stopPropagation();
-    const type=b.dataset.typ,id=b.dataset.id,room=summaryFor(type,id);
-    const title=room?.title||b.getAttribute('aria-label')?.replace('Opzioni chat: ','')||'questa conversazione';
-    if(!confirm(`Rimuovere "${title}" dal tuo elenco chat? I messaggi degli altri partecipanti restano disponibili e la conversazione riapparirà se ricevi un nuovo messaggio.`))return;
-    void action(async()=>{
-      await post(`/api/chat/${encodeURIComponent(type)}/${encodeURIComponent(id)}/clear`);
-      await refreshChatDirectory();
-      toast('Chat rimossa dal tuo elenco.');
-    });
-  }));
   $('chatInviteNow')?.addEventListener('click',()=>showView('circles'));
 }
 // ZYRO 360 V15.3: full-screen chat and paginated history without deleting older messages.
