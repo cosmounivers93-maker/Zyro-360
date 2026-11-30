@@ -680,3 +680,21 @@ html[data-theme="light"] body #appScreen #chatsView .chat-hub{
     padding-left:10px!important;padding-right:10px!important;
   }
 }
+
+/* Keep the raster map on one compositor layer; tiles are positioned at redraw time. */
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tile{
+  will-change:auto!important;transform:none!important;
+  backface-visibility:visible!important;-webkit-backface-visibility:visible!important;
+}
+/* Retain the translucent glass colors without continuously blurring the page behind fixed surfaces. */
+@media(max-width:760px){
+  html[data-theme="light"] body #appScreen>.topbar,
+  html[data-theme="light"] body #appScreen>.bottom-nav,
+  html[data-theme="light"] body #appScreen #homeView :is(.zyro-atlas-legend,#mapZoomControls,#mapStatus,#mapAttribution),
+  html[data-theme="light"] body #appScreen #liveMap :is(.map-zoom-controls,.zyro-map-brand){
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
+  html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-gl-location .zyro-gl-ring{
+    animation:none!important;
+  }
+}
