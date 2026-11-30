@@ -188,3 +188,17 @@
   height:var(--zyro-home-nav-footprint)!important;
   min-height:var(--zyro-home-nav-footprint)!important;
 }
+
+
+/* Android safe-area correction for the Home dock (Nov 30).
+   The Android WebView reports the system navigation inset; using that entire
+   inset as the tab bar's margin lifts the bar over the Home action cards.
+   Keep the dock just above Android navigation and reserve the matching space. */
+html[data-theme="light"] body #appScreen .bottom-nav{
+  bottom:0!important;
+  margin:0 10px 8px!important;
+}
+html[data-theme="light"] body #appScreen #homeView.home-map-view{
+  bottom:89px!important;
+  overflow:hidden!important;
+}
