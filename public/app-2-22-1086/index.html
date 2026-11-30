@@ -1145,11 +1145,34 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=222.1086-map-location-fix1" defer></script>
+<script src="/app.js?v=222.1086-map-layout-fix2" defer></script>
 <script src="/zyro-moderation-v1.js?v=2" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
 <script src="/zyro-chat-notifications-v1.js?v=2" defer></script>
 <script src="/zyro-remove-appearance-2-22-1079.js?v=1" defer></script>
+<script id="zyro-home-map-tabbar-fit-v1">
+(()=> {
+ const root=document.getElementById('appScreen');
+ const home=document.getElementById('homeView');
+ const nav=root?.querySelector('.bottom-nav');
+ if(!root||!home||!nav)return;
+ let scheduled=false;
+ const update=()=>{
+  scheduled=false;
+  if(home.classList.contains('hidden')||root.classList.contains('hidden'))return;
+  const top=nav.getBoundingClientRect().top;
+  const height=window.innerHeight;
+  if(top>0&&top<height)home.style.bottom=(Math.ceil(height-top+8))+'px';
+ };
+ const queue=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(update);}};
+ new ResizeObserver(queue).observe(nav);
+ new MutationObserver(queue).observe(home,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(queue).observe(root,{attributes:true,attributeFilter:['class']});
+ window.addEventListener('resize',queue,{passive:true});
+ window.addEventListener('orientationchange',queue,{passive:true});
+ queue();
+})();
+</script>
 </body>
 </html>
 
