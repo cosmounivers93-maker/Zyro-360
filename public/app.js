@@ -897,8 +897,15 @@ function renderChatRooms(){
   const rooms=[];
   const showCircle=(group)=>group.kind!=='direct'&&(chatCategory==='all'||chatCategory==='group'||chatCategory==='circle');
   const summaryFor=(type,id)=>confirmed.find(room=>room.type===type&&room.id===id);
-  const roomCard=(type,id,name,icon,fallback)=>
-    `<button type="button" class="chat-room" data-typ="${type}" data-id="${escapeHtml(id)}"><span class="chat-room-icon ${type==='circle'?'family-room-icon':'person-room-icon'}">${icon}</span><span class="chat-room-text"><b>${escapeHtml(name)}</b><small data-chat-fallback="${escapeHtml(fallback)}">${escapeHtml(fallback)}</small></span><span class="chat-room-chevron">${roomArrow}</span></button>`;
+  const roomCard=(type,id,name,icon,fallback)=>{
+    const summary=summaryFor(type,id);
+    const at=summary?.lastAt?new Date(summary.lastAt):null;
+    const timeLabel=at&&!Number.isNaN(at.getTime())?at.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'';
+    const unread=Math.max(0,Number(summary?.unread)||0);
+    const timeMarkup=timeLabel?'<time datetime="'+at.toISOString()+'">'+timeLabel+'</time>':'';
+    const unreadMarkup=unread?'<span class="chat-room-dot" role="img" aria-label="'+unread+' messaggi non letti"></span>':'';
+    return `<button type="button" class="chat-room" data-typ="${type}" data-id="${escapeHtml(id)}"><span class="chat-room-icon ${type==='circle'?'family-room-icon':'person-room-icon'}">${icon}</span><span class="chat-room-text"><b>${escapeHtml(name)}</b><small data-chat-fallback="${escapeHtml(fallback)}">${escapeHtml(fallback)}</small></span><span class="chat-room-meta">${timeMarkup}${unreadMarkup}<span class="chat-room-chevron">${roomArrow}</span></span></button>`;
+  };
   if(chatCategory!=='direct')for(const group of groups.filter(group=>showCircle(group)&&matching(group.name)))rooms.push(roomCard('circle',group.id,group.name,roomGroupIcon,`${group.kind==='chat'?'Chat di gruppo':'Cerchia'} · ${group.members.length} partecipanti`));
   if(chatCategory==='all'||chatCategory==='direct')for(const u of directUsers.filter(u=>matching(u.name)))rooms.push(roomCard('direct',u.id,u.name,avatarHTML(u),'Chat singola · solo voi due'));
   const hasAny = groups.length||directUsers.length;
@@ -3113,7 +3120,6 @@ async function init(){
   $('avatarRemove').addEventListener('click',()=>action(async()=>{await post('/api/profile/avatar',{avatar:null});await refresh();toast('Foto profilo rimossa.');}));
   document.querySelectorAll('[data-chat-filter]').forEach(b=>b.addEventListener('click',()=>{chatCategory=b.dataset.chatFilter;document.querySelectorAll('[data-chat-filter]').forEach(t=>{const on=t===b;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));});renderChatRooms();}));
   $('chatSearch').addEventListener('input',e=>{chatSearch=e.target.value.trim();renderChatRooms();});
-  $('chatManageCirclesButton').addEventListener('click',()=>showView('circles'));
   $('chatGroupInviteButton').addEventListener('click',()=>void action(makeChatGroupInvite));
   $('chatGroupCopy').addEventListener('click',()=>void action(async()=>{
     await copyInvite($('chatGroupInviteCode').textContent,'Codice del gruppo copiato.');
