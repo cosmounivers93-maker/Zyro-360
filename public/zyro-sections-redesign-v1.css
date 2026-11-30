@@ -638,3 +638,45 @@ html[data-theme="light"] body #appScreen
    transition:none!important;transform:none!important;
   }
 }
+
+/* Continuous app backdrop: one fixed canvas avoids the visible seams between repeated viewport bands. */
+html[data-theme="light"]{
+  background-color:#eaf4ff!important;
+  background-image:
+    radial-gradient(ellipse at 5% 13%,rgba(158,116,239,.36),transparent 49%),
+    radial-gradient(ellipse at 95% 27%,rgba(35,203,220,.34),transparent 50%),
+    radial-gradient(ellipse at 42% 88%,rgba(152,175,250,.22),transparent 52%),
+    linear-gradient(135deg,#f8f1ff 0%,#d5edfb 53%,#e8defc 100%)!important;
+  background-size:cover!important;background-position:center center!important;
+  background-repeat:no-repeat!important;background-attachment:fixed!important;
+}
+html[data-theme="light"] body{
+  background:transparent!important;background-image:none!important;
+  background-color:transparent!important;
+}
+/* Tinted gradient edges make the glass outlines blend into the app background. */
+html[data-theme="light"] body #appScreen #circlesView
+ :is(.page-heading,.circle-card,.zyro-group-code-panel,.panel),
+html[data-theme="light"] body #appScreen #modesView
+ :is(.mode-heading,.circle-location-status,#sosRecipientsPanel,#pickPanel,#journeyPanel,#checkinPanel,.emergency-card),
+html[data-theme="light"] body #appScreen #chatsView
+ :is(.chat-hub,.chat-room,.chat-private-footnote),
+html[data-theme="light"] body #appScreen #settingsView
+ :is(.profile-heading,.profile-identity-card,.profile-photo-editor,.zyro-report-panel,.zyro-my-reports,.panel){
+  border:1px solid transparent!important;
+  background-image:
+    linear-gradient(135deg,rgba(255,255,255,.76),rgba(230,240,255,.61) 55%,rgba(220,246,247,.57)) padding-box,
+    linear-gradient(115deg,rgba(155,123,232,.40),rgba(74,195,220,.46),rgba(147,131,229,.36)) border-box!important;
+}
+/* Widen Chat slightly while keeping comfortable text gutters. */
+html[data-theme="light"] body #appScreen main.container:has(> #chatsView:not(.hidden)){
+  padding-left:4px!important;padding-right:4px!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hub{
+  padding-left:12px!important;padding-right:12px!important;
+}
+@media(max-width:390px){
+  html[data-theme="light"] body #appScreen #chatsView .chat-hub{
+    padding-left:10px!important;padding-right:10px!important;
+  }
+}
