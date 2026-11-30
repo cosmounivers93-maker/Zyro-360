@@ -202,3 +202,47 @@ html[data-theme="light"] body #appScreen #homeView.home-map-view{
   bottom:89px!important;
   overflow:hidden!important;
 }
+
+/* Home full-bleed correction: keep the live map flush to the display edges. */
+html[data-theme="light"] body #appScreen #homeView.home-map-view{
+  left:0!important;right:0!important;width:auto!important;max-width:none!important;
+  margin:0!important;padding:0!important;transform:none!important;
+  border-radius:0!important;box-sizing:border-box!important;
+}
+html[data-theme="light"] body #appScreen #homeView .geo-immersive,
+html[data-theme="light"] body #appScreen #homeView #liveMap,
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap{
+  width:100%!important;max-width:none!important;margin:0!important;
+  padding:0!important;border:0!important;border-radius:0!important;
+  box-sizing:border-box!important;
+}
+html[data-theme="light"] body #appScreen #homeView #liveMap{
+  height:100%!important;min-height:0!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap{inset:0!important}
+
+/* Keep the five destinations on one level, with equal centered touch areas. */
+html[data-theme="light"] body #appScreen>.bottom-nav{
+  left:0!important;right:0!important;bottom:0!important;
+  width:auto!important;margin:0 0 8px!important;
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  grid-auto-flow:column!important;gap:0!important;
+  align-items:stretch!important;justify-content:stretch!important;
+  transform:none!important;box-sizing:border-box!important;
+}
+html[data-theme="light"] body #appScreen>.bottom-nav>.nav-item{
+  width:auto!important;min-width:0!important;max-width:none!important;
+  flex:none!important;justify-self:stretch!important;align-self:stretch!important;
+  display:grid!important;grid-template-rows:28px auto!important;
+  align-content:center!important;justify-items:center!important;align-items:center!important;
+  gap:3px!important;margin:0!important;padding:5px 2px!important;
+  text-align:center!important;transform:none!important;
+}
+html[data-theme="light"] body #appScreen>.bottom-nav>.nav-item>.nav-icon{
+  width:100%!important;min-height:26px!important;display:grid!important;
+  place-items:center!important;transform:none!important;
+}
+html[data-theme="light"] body #appScreen>.bottom-nav>.nav-item>span:not(.nav-icon){
+  display:block!important;max-width:100%!important;text-align:center!important;
+  white-space:nowrap!important;line-height:1.2!important;transform:none!important;
+}
