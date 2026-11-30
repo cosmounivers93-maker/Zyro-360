@@ -664,7 +664,7 @@ html[data-theme="light"] body #appScreen #chatsView
 html[data-theme="light"] body #appScreen #settingsView
  :is(.profile-heading,.profile-identity-card,.profile-photo-editor,.zyro-report-panel,.zyro-my-reports,.panel){
   border:1px solid transparent!important;
-  background-image:
+  background:
     linear-gradient(135deg,rgba(255,255,255,.76),rgba(230,240,255,.61) 55%,rgba(220,246,247,.57)) padding-box,
     linear-gradient(115deg,rgba(155,123,232,.40),rgba(74,195,220,.46),rgba(147,131,229,.36)) border-box!important;
 }
