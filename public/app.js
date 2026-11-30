@@ -1691,7 +1691,7 @@ function stableMarker(isSelf,heading,user,alert=false){
 class ZyroRasterMap{
  constructor(container,center,zoom,onTile,onError){
   this.el=container;this.zoom=zoom;this.center={...center};this.tiles=new Map();this.onTile=onTile;this.onError=onError;
-  this.failed=0;this.loaded=0;this.removed=false;this.pending=null;this.pointers=new Map();this.pinNodes=new Map();this.pinchStart=0;
+  this.failed=0;this.loaded=0;this.removed=false;this.pending=null;this.panPending=null;this.panDX=0;this.panDY=0;this.pointers=new Map();this.pinNodes=new Map();this.pinchStart=0;
   this.layer=document.createElement('div');this.layer.className='zyro-raster-tiles';
   this.pinLayer=document.createElement('div');this.pinLayer.className='zyro-raster-markers';
   this.routeLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -1756,7 +1756,7 @@ class ZyroRasterMap{
   this.onMove=e=>{
    if(!this.pointers.has(e.pointerId))return;
    const prev=this.pointers.get(e.pointerId),next={x:e.clientX,y:e.clientY};this.pointers.set(e.pointerId,next);
-   if(this.pointers.size===1){this.shift(next.x-prev.x,next.y-prev.y);}
+   if(this.pointers.size===1){this.queuePan(next.x-prev.x,next.y-prev.y);}
    else if(this.pointers.size===2){
     const arr=[...this.pointers.values()],dist=Math.hypot(arr[0].x-arr[1].x,arr[0].y-arr[1].y);
     if(!this.pinchStart){this.pinchStart=dist;return;}
@@ -1792,6 +1792,19 @@ class ZyroRasterMap{
  shift(dx,dy){
   const p=toWorld(this.center.lat,this.center.lon,this.zoom),n=fromWorld(p.x-dx,p.y-dy,this.zoom);
   this.center=n;this.schedule();
+ }
+ queuePan(dx,dy){
+  this.panDX+=dx;this.panDY+=dy;
+  if(this.panPending!==null)return;
+  this.panPending=requestAnimationFrame(()=>{
+   this.panPending=null;
+   if(this.removed)return;
+   const moveX=this.panDX,moveY=this.panDY;this.panDX=0;this.panDY=0;
+   const p=toWorld(this.center.lat,this.center.lon,this.zoom);
+   this.center=fromWorld(p.x-moveX,p.y-moveY,this.zoom);
+   if(this.pending!==null){cancelAnimationFrame(this.pending);this.pending=null;}
+   this.draw();
+  });
  }
  resize(){this.viewportWidth=this.el.clientWidth;this.viewportHeight=this.el.clientHeight;this.schedule();}
  schedule(){if(this.removed||this.pending!==null||document.hidden||activeView!=='home')return;this.pending=requestAnimationFrame(()=>{this.pending=null;this.draw();});}
@@ -1936,7 +1949,7 @@ class ZyroRasterMap{
   for(const [id,pin]of this.pinNodes)if(!present.has(id)){pin.remove();this.pinNodes.delete(id);}
  }
  remove(){
-  this.removed=true;this.previewPin?.remove();this.sizeObserver?.disconnect();if(this.pending!==null)cancelAnimationFrame(this.pending);this.el.removeEventListener('pointerdown',this.onDown);this.el.removeEventListener('pointermove',this.onMove);this.el.removeEventListener('pointerup',this.onUp);this.el.removeEventListener('pointercancel',this.onUp);this.el.removeEventListener('wheel',this.onWheel);this.el.replaceChildren();this.tiles.clear();this.pinNodes.clear();this.pointers.clear();}
+  this.removed=true;this.previewPin?.remove();this.sizeObserver?.disconnect();if(this.pending!==null)cancelAnimationFrame(this.pending);if(this.panPending!==null)cancelAnimationFrame(this.panPending);this.el.removeEventListener('pointerdown',this.onDown);this.el.removeEventListener('pointermove',this.onMove);this.el.removeEventListener('pointerup',this.onUp);this.el.removeEventListener('pointercancel',this.onUp);this.el.removeEventListener('wheel',this.onWheel);this.el.replaceChildren();this.tiles.clear();this.pinNodes.clear();this.pointers.clear();}
 }
 function syncStableMarkers(){stableMap?.schedule();}
 function focusStableMap(lat,lon,zoom=16){if(!stableMap||!mapValidPoint({lat,lon}))return;stableMap.easeTo({center:[Number(lon),Number(lat)],zoom});}
