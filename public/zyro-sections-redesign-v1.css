@@ -698,3 +698,115 @@ html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-t
     animation:none!important;
   }
 }
+
+/* UI Light experiment — opaque surfaces, no backdrop sampling, existing layout and safety states. */
+html[data-theme="light"],html[data-theme="light"] body {
+  background:#f3f5fa!important;background-image:none!important;background-attachment:scroll!important;
+}
+html[data-theme="light"] body #appScreen{
+  --zyro-section-ink:#202b40;--zyro-section-muted:#53637a;
+  --zyro-section-line:#dce2ed;--zyro-section-glass:#fff;--zyro-section-lilac:#f2effc;
+  --zyro-section-shadow:none;--zyro-glass-surface:#fff;--zyro-glass-nested:#f5f7fb;
+  --zyro-glass-edge:#dce2ed;--zyro-glass-depth:none;
+}
+html[data-theme="light"] body #appScreen > :is(.topbar,.bottom-nav),
+html[data-theme="light"] body #appScreen:has(#homeView:not(.hidden)) > .topbar,
+html[data-theme="light"] body #appScreen #homeView .geo-panel,
+html[data-theme="light"] body #appScreen #homeView .zyro-command-row,
+html[data-theme="light"] body #appScreen #circlesView :is(.page-heading,.circle-card,.zyro-group-code-panel,.panel),
+html[data-theme="light"] body #appScreen #modesView :is(.mode-heading,.top-cards,.stat-card,.circle-location-status,#sosRecipientsPanel,#pickPanel,#journeyPanel,#checkinPanel,.zyro-mode-details,.zyro-modes-quicknav,.pick-panel,.zyro-v15-panel),
+html[data-theme="light"] body #appScreen #chatsView :is(.chat-hub,.chat-room,.chat-conversation,.chat-search,.chat-filter-bar,.chat-header,.chat-compose,.chat-private-footnote),
+html[data-theme="light"] body #appScreen #chatsView #chatRooms .zyro-chat-line,
+html[data-theme="light"] body #appScreen #settingsView :is(.profile-heading,.profile-identity-card,.profile-photo-editor,.zyro-report-panel,.zyro-my-reports,.zyro-admin-panel,.panel,.zyro-settings-pane,.zyro-settings-detail,.zyro-access-card,.how-it-works){
+  background:#fff!important;border-color:#dce2ed!important;
+  box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hero{
+  background:#edeafb!important;border:1px solid #dcd5f5!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hero::after{background:none!important}
+html[data-theme="light"] body #appScreen #chatsView :is(.chat-hero-glow,.hero-bubble),
+html[data-theme="light"] body #appScreen #chatsView .hero-bubble::after{
+  filter:none!important;animation:none!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #circlesView :is(.page-heading,.panel,.circle-card),
+html[data-theme="light"] body #appScreen #modesView :is(.mode-heading,#sosRecipientsPanel,#pickPanel,#journeyPanel,#checkinPanel),
+html[data-theme="light"] body #appScreen #chatsView :is(.chat-hero,.chat-hub,.chat-room),
+html[data-theme="light"] body #appScreen #settingsView :is(.profile-heading,.profile-identity-card,.profile-photo-editor,.panel){
+  border-radius:18px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav>button{
+  background:#f4f3fc!important;border-color:#e0dcf2!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #circlesView :is(.panel-icon,.zyro-group-code-symbol),
+html[data-theme="light"] body #appScreen #modesView :is(.mode-heading-emblem,.zyro-mode-quick-icon),
+html[data-theme="light"] body #appScreen #settingsView :is(.profile-photo-icon,.profile-avatar-camera){
+  background:#eeeafa!important;border-color:#ded6f5!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen>.bottom-nav .nav-item.active,
+html[data-theme="light"] body #appScreen>.bottom-nav .nav-item[aria-current="page"]{
+  background:#eeeafa!important;border-color:#d9d1f6!important;color:#5541a3!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .btn-primary,
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-actions button{
+  background:#6151b7!important;color:#fff!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView) :is(button,.btn){
+  transition:background-color 100ms ease,color 100ms ease!important;
+}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView) :is(button,.btn):active:not(:disabled){
+  transform:none!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hub{padding-inline:10px!important}
+html[data-theme="light"] body #appScreen main.container:has(> #chatsView:not(.hidden)){
+  padding-inline:4px!important;
+}
+/* Map chrome inspired by clean modern cartography. Keep OSM tile provider, attribution,
+   GPS avatars, heading, SOS state, hit testing, pan/zoom and Home layout unchanged. */
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tile{
+  filter:none!important;opacity:1!important;will-change:auto!important;transform:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tiles{
+  background:#e9ede9!important;filter:none!important;opacity:1!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tiles::after{
+  background:none!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView :is(.zyro-atlas-legend,#mapZoomControls,#mapStatus,#mapAttribution){
+  background:#fff!important;color:#273646!important;border-color:#d5dde3!important;
+  box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView #mapZoomControls button{
+  background:#fff!important;color:#26364b!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-gl-location .zyro-gl-ring{
+  animation:none!important;box-shadow:none!important;filter:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-gl-location .zyro-gl-core{
+  border-color:#fff!important;background:#2563eb!important;box-shadow:0 0 0 2px #2563eb!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-gl-contact:not(.zyro-contact-alert) .zyro-atlas-initial{
+  border-color:#fff!important;background:#6551b9!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-gl-contact .zyro-atlas-contact-name{
+  background:#fff!important;color:#26364b!important;border-color:#d5dde3!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView .zyro-command-row .zyro-command-share{
+  background:#6151b7!important;border-color:#6151b7!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView .zyro-command-row .zyro-command-share.is-sharing{
+  background:#146b80!important;border-color:#146b80!important;
+}
+html[data-theme="light"] body #appScreen #homeView .zyro-command-row .zyro-command-locate{
+  background:#285fbc!important;border-color:#285fbc!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView .zyro-command-row .zyro-command-sos{
+  background:#b92854!important;border-color:#b92854!important;box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView .zyro-command-row .zyro-command-btn:active{
+  filter:none!important;transform:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-theme="light"] body #appScreen :is(button,.btn){transition:none!important}
+}
