@@ -1,0 +1,49 @@
+/* Zyro 360 chat refresh: frosted-glass hero, compact list, fast rows. */
+.zyro-chat-page{padding:10px 15px 24px!important}
+.zyro-chat-page .chat-hero{min-height:202px!important;margin:10px 0 12px!important;padding:25px 21px!important;border:1px solid rgba(255,255,255,.92)!important;border-radius:29px!important;color:#172d55!important;isolation:isolate!important;overflow:hidden!important;background:radial-gradient(ellipse at 88% 12%,rgba(161,143,255,.32),transparent 48%),radial-gradient(ellipse at 10% 90%,rgba(65,218,222,.30),transparent 48%),linear-gradient(130deg,rgba(255,255,255,.62),rgba(220,244,252,.40) 52%,rgba(235,226,255,.53))!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 12px 24px rgba(58,96,156,.11),inset 0 1.5px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(255,255,255,.75)!important}
+.zyro-chat-page .chat-hero::after{content:""!important;position:absolute!important;inset:1px!important;border-radius:inherit!important;pointer-events:none!important;z-index:0!important;background:linear-gradient(118deg,rgba(255,255,255,.50),rgba(255,255,255,.14) 29%,transparent 53%,rgba(255,255,255,.22))!important}
+.zyro-chat-page .chat-hero-glow{filter:none!important;opacity:.22!important;animation:none!important}
+.zyro-chat-page .chat-hero-copy{max-width:65%!important;z-index:2!important}
+.zyro-chat-page .chat-eyebrow,.zyro-chat-page .mini-overline{color:#4e68a1!important}
+.zyro-chat-page .chat-live-indicator{background:#36cbbd!important;box-shadow:0 0 0 5px rgba(54,203,189,.14)!important}
+.zyro-chat-page .chat-hero h1{font-size:37px!important;line-height:1.02!important;letter-spacing:-1.5px!important;color:#263861!important;margin:13px 0 10px!important}
+.zyro-chat-page .chat-hero h1 em{background:linear-gradient(100deg,#7562ce,#319ccb,#39cfc1);background-clip:text;-webkit-background-clip:text;color:transparent!important}
+.zyro-chat-page .chat-hero p:not(.chat-eyebrow){color:#536785!important;font-size:12.5px!important}
+.zyro-chat-page .chat-hero-graphic{right:9px!important;top:20px!important;transform:scale(.91)!important;transform-origin:right top!important}
+.zyro-chat-page .hero-bubble{box-shadow:inset 0 1px 1px rgba(255,255,255,.92),0 8px 18px rgba(83,132,192,.15)!important;border-color:rgba(255,255,255,.92)!important}
+.zyro-chat-page .hero-bubble-one{color:#317fbd!important;background:linear-gradient(140deg,rgba(255,255,255,.80),rgba(126,220,239,.42),rgba(171,151,255,.38))!important}
+.zyro-chat-page .hero-bubble-two{color:#7365b5!important;background:linear-gradient(140deg,rgba(255,255,255,.86),rgba(219,210,255,.60))!important;border-color:rgba(255,255,255,.95)!important}
+.zyro-chat-page .hero-bubble-three{color:#6877a6!important;background:linear-gradient(140deg,rgba(255,255,255,.86),rgba(171,224,246,.58))!important;border-color:rgba(255,255,255,.95)!important}
+.zyro-chat-page .chat-hub{margin:0!important;padding:12px 3px 16px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.zyro-chat-page .chat-heading-row{margin-bottom:12px!important}
+.zyro-chat-page .chat-heading-row h2{font-size:25px!important;color:#20365d!important}
+.zyro-chat-page .chat-heading-emblem{width:44px!important;height:44px!important;color:#318dbb!important;background:linear-gradient(140deg,rgba(255,255,255,.82),rgba(195,235,250,.65),rgba(224,215,255,.65))!important;border:1px solid rgba(255,255,255,.95)!important}
+.zyro-chat-page .chat-filter-bar{gap:7px!important;margin-bottom:9px!important}
+.zyro-chat-page .chat-filter{min-height:40px!important;border-radius:15px!important;background:rgba(255,255,255,.60)!important;border:1px solid rgba(255,255,255,.96)!important;color:#506184!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.86)!important}
+.zyro-chat-page .chat-filter.active{background:linear-gradient(105deg,#8872e7,#4e94df,#39c8c0)!important;border-color:rgba(255,255,255,.78)!important;color:#fff!important;box-shadow:0 6px 15px rgba(100,122,215,.19)!important}
+.zyro-chat-page .zyro-group-toolbar{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:9px!important;margin:0 0 9px!important;padding:0 2px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.zyro-chat-page .zyro-group-toolbar p{margin:0!important;min-width:0!important;color:#60748d!important;font-size:10px!important;line-height:1.35!important}
+.zyro-chat-page .zyro-group-tool-btn{flex:none!important;padding:8px 10px!important;min-height:34px!important;border-radius:13px!important;background:rgba(255,255,255,.64)!important;color:#4d6393!important;border:1px solid rgba(255,255,255,.95)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.92)!important;font-size:10px!important}
+.zyro-chat-page .chat-search{height:44px!important;margin:0 0 9px!important;border-radius:16px!important;background:rgba(255,255,255,.68)!important;border:1px solid rgba(255,255,255,.96)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.95)!important}
+.zyro-chat-page .chat-search input{font-size:13px!important;color:#293d66!important}
+.zyro-chat-page .chat-rooms{display:grid!important;gap:8px!important}
+.zyro-chat-page .chat-room-shell{display:flex!important;align-items:stretch!important;gap:6px!important;min-width:0!important;border:1px solid rgba(255,255,255,.96)!important;border-radius:21px!important;background:linear-gradient(112deg,rgba(255,255,255,.70),rgba(223,242,251,.53),rgba(234,225,255,.53))!important;box-shadow:0 6px 15px rgba(63,97,158,.08),inset 0 1px 0 rgba(255,255,255,.95)!important;overflow:hidden!important}
+.zyro-chat-page .chat-room{flex:1!important;min-width:0!important;min-height:69px!important;padding:10px 11px!important;gap:10px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#25395f!important;touch-action:manipulation!important}
+.zyro-chat-page .chat-room:active{transform:none!important}
+.zyro-chat-page .chat-room-icon{width:45px!important;height:45px!important;border-radius:16px!important;color:#4e5599!important;background:linear-gradient(145deg,rgba(255,255,255,.9),rgba(211,220,255,.62))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.96)!important}
+.zyro-chat-page .family-room-icon{color:#348f9d!important;background:linear-gradient(145deg,rgba(255,255,255,.9),rgba(181,238,229,.60))!important}
+.zyro-chat-page .chat-room-text{gap:4px!important}
+.zyro-chat-page .chat-room-text b{font-size:14px!important;color:#283b63!important}
+.zyro-chat-page .chat-room-text small{font-size:11px!important;color:#6b7899!important;line-height:1.28!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.zyro-chat-page .chat-room-status{display:flex!important;flex:none!important;align-items:center!important;gap:6px!important;color:#7783a0!important;font-size:10px!important}
+.zyro-chat-page .chat-room-status time{font-variant-numeric:tabular-nums!important}
+.zyro-chat-page .chat-unread-badge{display:grid!important;place-items:center!important;min-width:18px!important;height:18px!important;padding:0 5px!important;border-radius:10px!important;background:linear-gradient(135deg,#59c9c4,#648de5)!important;color:#fff!important;font-size:10px!important;font-weight:800!important}
+.zyro-chat-page .chat-room-chevron{color:#7181ab!important}
+.zyro-chat-page .chat-room-more{display:grid!important;place-items:center!important;flex:none!important;width:40px!important;margin:5px!important;border:1px solid rgba(255,255,255,.94)!important;border-radius:15px!important;background:rgba(255,255,255,.54)!important;color:#596b9a!important;touch-action:manipulation!important}
+.zyro-chat-page .chat-room-more svg{width:19px!important;height:19px!important;fill:currentColor!important}
+.zyro-chat-page .chat-room-more:active{background:rgba(184,207,255,.45)!important}
+.zyro-chat-page .chat-private-footnote{margin:12px 4px 0!important;padding:9px 11px!important;border-radius:16px!important;background:rgba(255,255,255,.45)!important;border:1px solid rgba(255,255,255,.8)!important;color:#657694!important;font-size:10px!important}
+.zyro-chat-page .chat-private-footnote svg{color:#4baeb4!important}
+.zyro-chat-page .chat-room-more:focus-visible,.zyro-chat-page .chat-room:focus-visible,.zyro-chat-page .chat-filter:focus-visible{outline:2px solid rgba(57,180,201,.55)!important;outline-offset:1px!important}
+@media(max-width:390px){.zyro-chat-page .chat-hero{min-height:192px!important;padding:22px 17px!important}.zyro-chat-page .chat-hero-copy{max-width:67%!important}.zyro-chat-page .chat-hero h1{font-size:34px!important}.zyro-chat-page .chat-hero-graphic{right:2px!important;transform:scale(.80)!important}.zyro-chat-page .zyro-group-toolbar p{max-width:54%!important}.zyro-chat-page .chat-room-status time{display:none!important}.zyro-chat-page .chat-room-more{width:36px!important}}
+@media(prefers-reduced-motion:reduce){.zyro-chat-page .chat-room,.zyro-chat-page .chat-room-more{transition:none!important;animation:none!important}}

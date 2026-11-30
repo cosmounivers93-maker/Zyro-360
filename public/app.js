@@ -873,33 +873,54 @@ function renderChatRooms(){
   // A direct circle has a 1:1 chat only; group circles and dedicated chat groups share a multi-member room.
   const circles=current.circles||[], contacts=uniqueContacts();
   const confirmed=verifiedChatOwner===current.me.id?(verifiedChatRooms||[]):[];
-  const groups=circles.filter(c=>c.kind!=='direct');
-  const directUsers=[...contacts];
+  const hiddenRoom=(type,id)=>confirmed.some(room=>room.type===type&&room.id===id&&room.hidden===true);
+  const groups=circles.filter(c=>c.kind!=='direct'&&!hiddenRoom('circle',c.id));
+  const directUsers=[...contacts].filter(u=>!hiddenRoom('direct',u.id));
   const knownGroups=new Set(groups.map(c=>c.id)), knownContacts=new Set(contacts.map(u=>u.id));
   // A stale /api/state response must not hide a room authorized by /api/chat/summary.
   for(const room of confirmed){
-    if(room.type==='circle'&&!knownGroups.has(room.id)){
+    if(room.type==='circle'&&!room.hidden&&!knownGroups.has(room.id)){
       groups.push({id:room.id,name:room.title||'Cerchia di gruppo',kind:room.kind||'group',
         members:Array(Math.max(1,Math.min(20,Number(room.memberCount)||1))),
         memberLimit:Number(room.memberLimit)||20});
       knownGroups.add(room.id);
-    }else if(room.type==='direct'&&!knownContacts.has(room.id)){
+    }else if(room.type==='direct'&&!room.hidden&&!knownContacts.has(room.id)){
       directUsers.push({id:room.id,name:room.title||'Contatto',avatar:null});
       knownContacts.add(room.id);
     }
   }
   const list=$('chatRooms');
-  const sig=JSON.stringify([chatCategory,chatSearch,groups.map(c=>[c.id,c.name,c.kind,c.mine,c.members.length]),directUsers.map(u=>[u.id,u.name,u.avatar||''])]);
+  const sig=JSON.stringify([chatCategory,chatSearch,groups.map(c=>[c.id,c.name,c.kind,c.mine,c.members.length]),directUsers.map(u=>[u.id,u.name,u.avatar||'']),confirmed.map(r=>[r.type,r.id,r.hidden,r.preview,r.lastAt,r.unread])]);
   if(list._zyroSig===sig&&list.children.length)return;
   list._zyroSig=sig;
   const matching=(name)=>String(name).toLocaleLowerCase('it').includes(chatSearch.toLocaleLowerCase('it'));
   const rooms=[];
   const showCircle=(group)=>group.kind!=='direct'&&(chatCategory==='all'||chatCategory==='group'||chatCategory==='circle');
-  if(chatCategory!=='direct')for(const group of groups.filter(group=>showCircle(group)&&matching(group.name)))rooms.push(`<button type="button" class="chat-room" data-typ="circle" data-id="${escapeHtml(group.id)}"><span class="chat-room-icon family-room-icon">${roomGroupIcon}</span><span class="chat-room-text"><b>${escapeHtml(group.name)}</b><small>${group.kind==='chat'?'Chat di gruppo':'Cerchia di gruppo'} · ${group.members.length}/${group.memberLimit||20} partecipanti</small></span><span class="chat-room-chevron">${roomArrow}</span></button>`);
-  if(chatCategory==='all'||chatCategory==='direct')for(const u of directUsers.filter(u=>matching(u.name)))rooms.push(`<button type="button" class="chat-room" data-typ="direct" data-id="${escapeHtml(u.id)}"><span class="chat-room-icon person-room-icon">${avatarHTML(u)}</span><span class="chat-room-text"><b>${escapeHtml(u.name)}</b><small>Chat singola · solo voi due</small></span><span class="chat-room-chevron">${roomArrow}</span></button>`);
+  const summaryFor=(type,id)=>confirmed.find(room=>room.type===type&&room.id===id);
+  const roomCard=(type,id,name,icon,fallback)=>{
+    const summary=summaryFor(type,id), unread=Math.max(0,Number(summary?.unread)||0);
+    const preview=summary?.preview ? `${summary.lastName?`${summary.lastName}: `:''}${summary.preview}` : fallback;
+    const at=summary?.lastAt?new Date(Number(summary.lastAt)):null;
+    const time=at&&!Number.isNaN(at.getTime())?at.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'';
+    const timeMarkup=time||unread? `<span class="chat-room-status">${time?`<time>${time}</time>`:''}${unread?`<span class="chat-unread-badge">${unread>99?'99+':unread}</span>`:''}</span>` : '';
+    return `<div class="chat-room-shell"><button type="button" class="chat-room" data-typ="${type}" data-id="${escapeHtml(id)}"><span class="chat-room-icon ${type==='circle'?'family-room-icon':'person-room-icon'}">${icon}</span><span class="chat-room-text"><b>${escapeHtml(name)}</b><small>${escapeHtml(preview)}</small></span>${timeMarkup}<span class="chat-room-chevron">${roomArrow}</span></button><button type="button" class="chat-room-more" data-chat-more data-typ="${type}" data-id="${escapeHtml(id)}" aria-label="Opzioni chat: ${escapeHtml(name)}" title="Elimina chat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>`;
+  };
+  if(chatCategory!=='direct')for(const group of groups.filter(group=>showCircle(group)&&matching(group.name)))rooms.push(roomCard('circle',group.id,group.name,roomGroupIcon,`${group.kind==='chat'?'Chat di gruppo':'Cerchia'} · ${group.members.length} partecipanti`));
+  if(chatCategory==='all'||chatCategory==='direct')for(const u of directUsers.filter(u=>matching(u.name)))rooms.push(roomCard('direct',u.id,u.name,avatarHTML(u),'Chat privata · solo voi due'));
   const hasAny = groups.length||directUsers.length;
   $('chatRooms').innerHTML=rooms.length?rooms.join(''):chatSearch?`<div class="chat-empty-view"><span class="chat-empty-symbol">${roomChatIcon}</span><h3>Nessun risultato</h3><p>Prova a cercare un altro nome.</p></div>`:hasAny?`<div class="chat-empty-view"><span class="chat-empty-symbol">${roomChatIcon}</span><h3>Non ci sono chat qui</h3><p>Seleziona un'altra categoria.</p></div>`:`<div class="chat-empty-view"><span class="chat-empty-symbol">${roomChatIcon}</span><h3>Ogni legame inizia da qui</h3><p>Crea una cerchia o invita una persona fidata per iniziare una conversazione.</p><button type="button" class="btn btn-primary" id="chatInviteNow">Vai alle Cerchie <span aria-hidden="true">→</span></button></div>`;
   $('chatRooms').querySelectorAll('.chat-room').forEach(b=>b.addEventListener('click',()=>openChat(b.dataset.typ,b.dataset.id)));
+  $('chatRooms').querySelectorAll('[data-chat-more]').forEach(b=>b.addEventListener('click',event=>{
+    event.preventDefault();event.stopPropagation();
+    const type=b.dataset.typ,id=b.dataset.id,room=summaryFor(type,id);
+    const title=room?.title||b.getAttribute('aria-label')?.replace('Opzioni chat: ','')||'questa conversazione';
+    if(!confirm(`Rimuovere "${title}" dal tuo elenco chat? I messaggi degli altri partecipanti restano disponibili e la conversazione riapparirà se ricevi un nuovo messaggio.`))return;
+    void action(async()=>{
+      await post(`/api/chat/${encodeURIComponent(type)}/${encodeURIComponent(id)}/clear`);
+      await refreshChatDirectory();
+      toast('Chat rimossa dal tuo elenco.');
+    });
+  }));
   $('chatInviteNow')?.addEventListener('click',()=>showView('circles'));
 }
 // ZYRO 360 V15.3: full-screen chat and paginated history without deleting older messages.
