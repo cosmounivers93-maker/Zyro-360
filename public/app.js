@@ -585,13 +585,6 @@ async function adminReview(reportId){
 function uniqueContacts(){const contacts=new Map();for(const c of current?.circles||[])for(const m of c.members)if(m.id!==current.me.id)contacts.set(m.id,m);return [...contacts.values()];}
 function when(ts){if(!ts)return 'Nessuna posizione';const diff=Date.now()-ts;if(diff<60000)return 'Aggiornata ora';if(diff<3600000)return `${Math.round(diff/60000)} min fa`;return `${Math.round(diff/3600000)} ore fa`;}
 function locationUrl(p){return `https://www.openstreetmap.org/?mlat=${encodeURIComponent(p.lat)}&mlon=${encodeURIComponent(p.lon)}#map=16/${encodeURIComponent(p.lat)}/${encodeURIComponent(p.lon)}`;}
-function updateMyLocationText(){
-  const me=current?.me;if(!me)return;
-  const pick=me.alertKind==='pickpocket',sos=!!me.sos&&!pick,liveGPS=me.sharing||(pick&&me.theftShare);
-  const status=sos?'SOS attivo. Posizione condivisa solo se già autorizzata.':
-    (liveGPS?(geolocationError||(lastCoords?`GPS attivo · ${lastCoords.lat.toFixed(4)}, ${lastCoords.lon.toFixed(4)}`:'Ricerca posizione GPS...')):'Condivisione disattivata');
-  const node=$('myLocationText');if(node&&node.textContent!==status)node.textContent=status;
-}
 function renderHome(){
   if(!current)return;
   const me=current.me, contacts=uniqueContacts(), pick=me.alertKind==='pickpocket', sos=!!me.sos&&!pick;
@@ -600,7 +593,8 @@ function renderHome(){
   $('shareToggle').checked=!!me.sharing; $('shareToggle').disabled=!!me.sos;
   $('shareToggle').closest('.zyro-command-share')?.classList.toggle('is-sharing',!!me.sharing);
   $('shareState').textContent=me.sharing?'LIVE':'OFF';
-  updateMyLocationText();
+  const liveGPS=me.sharing||(pick&&me.theftShare);
+  $('myLocationText').textContent= sos?'SOS attivo. Posizione condivisa solo se già autorizzata.':(liveGPS ? (geolocationError || (lastCoords?`GPS attivo · ${lastCoords.lat.toFixed(4)}, ${lastCoords.lon.toFixed(4)}`:'Ricerca posizione GPS...')):'Condivisione disattivata');
   $('sosCard').classList.toggle('is-active',!!me.sos);
   $('sosTitle').textContent=pick?'Protezione antifurto attiva':sos?'SOS attivo · allarme registrato':'Hai bisogno di aiuto?';
   $('sosDescription').textContent=pick?'La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.':sos?(contacts.length?'Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.':'Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.'):'SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.';
@@ -1206,10 +1200,8 @@ function updateGeo(oldOn,newOn){
     const canShare=!!current?.me?.sharing || !!current?.me?.sos;
     if(canShare && !(window.ZyroNativeSafety?.running && window.ZyroNativeSafety?.sharing)
         && Date.now()-sentAt > 3500){sentAt=Date.now();try{await post('/api/position',lastCoords);}catch(e){if(e.message!=='Condivisione non attiva.')console.warn(e.message);}}
-    // GPS fixes arrive continuously. Refresh only the location label and map;
-    // rebuilding every Home card on each fix made map movement stutter.
-    updateMyLocationText();renderMap();
-  },err=>{geolocationError=`GPS: ${err.message||'permesso negato'}`;updateMyLocationText();renderMap();toast(geolocationError,true);},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+    renderHome();
+  },err=>{geolocationError=`GPS: ${err.message||'permesso negato'}`;renderHome();toast(geolocationError,true);},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
 async function refresh(){if(!current)return;const data=await api('/api/state');setState(data);}
 // The user opted-in in Profilo > Persone invitate. Begin requesting
