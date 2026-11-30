@@ -221,26 +221,28 @@ html[data-theme="light"] body #appScreen #modesView :is(.panel-icon,.sos-section
   color:#7555d0!important;background:linear-gradient(140deg,#eee9ff,#e0f6fa)!important;
   border:1px solid rgba(255,255,255,.94)!important;
 }
-html[data-theme="light"] body #appScreen #modesView :is(.sos-section,.pick-section,.zyro-v15-active,.zyro-v15-subhead){
+html[data-theme="light"] body #appScreen #modesView :is(.sos-section,.pick-section,.zyro-v15-active),
+html[data-theme="light"] body #appScreen #modesView :is(#journeyPanel .zyro-v15-subhead,#checkinPanel .zyro-v15-subhead){
   padding:13px!important;border-radius:19px!important;
   border:1px solid rgba(255,255,255,.82)!important;
   background:linear-gradient(135deg,rgba(255,255,255,.84),rgba(236,241,255,.71) 58%,rgba(226,248,249,.72))!important;
   box-shadow:0 4px 12px rgba(70,87,150,.055)!important;
 }
-html[data-theme="light"] body #appScreen #modesView :is(.pick-status,.zyro-v15-status,.sos-push-note){
+html[data-theme="light"] body #appScreen #modesView :is(.pick-status,.sos-push-note),
+html[data-theme="light"] body #appScreen #modesView :is(#journeyPanel .zyro-v15-status,#checkinPanel .zyro-v15-status){
   color:#526783!important;line-height:1.45!important;
 }
 html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-actions,.sos-actions){
   gap:9px!important;
 }
-html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-primary,.zyro-v15-secondary,.sos-section .btn,.pick-section .btn){
+html[data-theme="light"] body #appScreen #modesView :is(.sos-section .btn,.pick-section .btn,#journeyPanel .zyro-v15-primary,#journeyPanel .zyro-v15-secondary,#checkinPanel .zyro-v15-primary,#checkinPanel .zyro-v15-secondary){
   min-height:45px!important;border-radius:15px!important;font-weight:800!important;
 }
-html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-primary,.sos-section .btn-primary,.pick-section .btn-primary){
+html[data-theme="light"] body #appScreen #modesView :is(.sos-section .btn-primary,.pick-section .btn-primary,#journeyPanel .zyro-v15-primary,#checkinPanel .zyro-v15-primary){
   color:#fff!important;background:linear-gradient(120deg,#8058dc,#4aaed0)!important;
   border:1px solid rgba(255,255,255,.72)!important;box-shadow:0 5px 13px rgba(97,91,188,.16)!important;
 }
-html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-secondary,.sos-section .btn-dark,.pick-section .btn-dark){
+html[data-theme="light"] body #appScreen #modesView :is(.sos-section .btn-dark,.pick-section .btn-dark,#journeyPanel .zyro-v15-secondary,#checkinPanel .zyro-v15-secondary){
   color:#514a9a!important;background:linear-gradient(135deg,#f0edff,#e6f5fb)!important;
   border:1px solid rgba(141,150,221,.34)!important;
 }
