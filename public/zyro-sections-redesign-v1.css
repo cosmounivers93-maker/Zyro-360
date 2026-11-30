@@ -1,0 +1,491 @@
+/* ZYRO 360 — redesign visivo delle sezioni interne.
+   Solo presentazione: conserva testi dinamici, permessi, SOS, abbonamenti e flussi esistenti. */
+html[data-theme="light"] body #appScreen{
+  --zyro-section-ink:#26345f;
+  --zyro-section-muted:#647796;
+  --zyro-section-line:rgba(143,164,218,.35);
+  --zyro-section-glass:linear-gradient(135deg,rgba(255,255,255,.92),rgba(234,243,255,.82) 56%,rgba(228,249,249,.80));
+  --zyro-section-lilac:linear-gradient(135deg,rgba(255,255,255,.94),rgba(239,232,255,.84) 56%,rgba(227,247,251,.82));
+  --zyro-section-shadow:0 8px 22px rgba(67,83,151,.085),inset 0 1px 0 rgba(255,255,255,.95);
+}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView){
+  color:var(--zyro-section-ink)!important;
+  padding-bottom:max(132px,calc(112px + env(safe-area-inset-bottom,0px)))!important;
+}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView)
+  :is(h1,h2,h3,strong,b){color:#2c376e}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView)
+  :is(p,small,.setting-description,.eyebrow,.mini-overline){color:var(--zyro-section-muted)}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView)
+  :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea){
+  box-sizing:border-box!important;min-height:46px!important;
+  border:1px solid rgba(152,173,222,.48)!important;border-radius:15px!important;
+  background:rgba(255,255,255,.88)!important;color:#29375e!important;
+  box-shadow:inset 0 1px 2px rgba(65,84,145,.035)!important;
+}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView)
+  :is(input,textarea)::placeholder{color:#8796b2!important;opacity:1}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView)
+  :is(button,.btn,.zyro-v15-primary,.zyro-v15-secondary){
+  -webkit-tap-highlight-color:transparent!important;
+}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView)
+  :is(button,.btn,.zyro-v15-primary,.zyro-v15-secondary):focus-visible{
+  outline:2px solid #6d79e7!important;outline-offset:2px!important;
+}
+
+/* Cerchie */
+html[data-theme="light"] body #appScreen #circlesView .page-heading,
+html[data-theme="light"] body #appScreen #circlesView>.panel,
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-panel,
+html[data-theme="light"] body #appScreen #circlesView .circle-card{
+  color:var(--zyro-section-ink)!important;background:var(--zyro-section-glass)!important;
+  border:1px solid rgba(255,255,255,.94)!important;border-radius:25px!important;
+  box-shadow:var(--zyro-section-shadow)!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .page-heading{
+  padding:22px 19px!important;margin:8px 0 16px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .page-heading h1{
+  color:#303775!important;font-size:clamp(25px,7vw,32px)!important;
+  line-height:1.13!important;letter-spacing:-.55px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .page-heading .eyebrow{
+  color:#6554b0!important;letter-spacing:1.35px!important;font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #circlesView>.panel{
+  padding:17px!important;margin:0 0 14px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .panel-title{
+  align-items:center!important;gap:12px!important;margin-bottom:12px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .panel-title h2{
+  color:#303775!important;font-size:19px!important;line-height:1.2!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .panel-title p{
+  margin-top:5px!important;line-height:1.4!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .panel-icon,
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-symbol{
+  display:grid!important;place-items:center!important;width:44px!important;height:44px!important;
+  flex:0 0 44px!important;border-radius:16px!important;color:#7655d0!important;
+  background:linear-gradient(145deg,#f3efff,#e4f6fb)!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+  box-shadow:0 4px 12px rgba(98,88,174,.10)!important;
+}
+html[data-theme="light"] body #appScreen #circlesView :is(.zyro-circle-create-form,.zyro-profile-invite-form){
+  display:grid!important;gap:9px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView :is(.zyro-circle-create-form,.zyro-profile-invite-form)>label{
+  color:#536783!important;font-size:12px!important;font-weight:750!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .zyro-circle-create-row,
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-row{
+  display:flex!important;align-items:stretch!important;gap:8px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView :is(.zyro-circle-create-row,.zyro-group-code-row)>input{
+  flex:1 1 auto!important;min-width:0!important;
+}
+html[data-theme="light"] body #appScreen #circlesView :is(.btn-primary,.zyro-group-code-actions button){
+  border:1px solid rgba(255,255,255,.7)!important;border-radius:15px!important;
+  background:linear-gradient(120deg,#8058dc,#4aaed0)!important;color:#fff!important;
+  box-shadow:0 5px 13px rgba(97,91,188,.17)!important;font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .btn-dark{
+  border:1px solid rgba(141,150,221,.34)!important;border-radius:15px!important;
+  background:linear-gradient(135deg,#f0edff,#e6f5fb)!important;color:#514a9a!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .section-head{
+  margin:22px 2px 11px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .section-head h2{
+  color:#303775!important;font-size:21px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .circle-list{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .circle-card{
+  padding:15px!important;margin:0!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-panel{
+  padding:17px!important;margin-top:16px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-heading h3{
+  color:#303775!important;font-size:18px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-actions{
+  display:flex!important;flex-wrap:wrap!important;gap:8px!important;
+}
+html[data-theme="light"] body #appScreen #circlesView .zyro-group-code-actions button{
+  min-height:42px!important;flex:1 1 105px!important;
+}
+
+/* Modalità: impaginazione e schede delle protezioni. Il pannello abbonamenti resta invariato. */
+html[data-theme="light"] body #appScreen #modesView .mode-heading,
+html[data-theme="light"] body #appScreen #modesView .greeting,
+html[data-theme="light"] body #appScreen #modesView .stat-card,
+html[data-theme="light"] body #appScreen #modesView .circle-location-status,
+html[data-theme="light"] body #appScreen #modesView #sosRecipientsPanel,
+html[data-theme="light"] body #appScreen #modesView #pickPanel,
+html[data-theme="light"] body #appScreen #modesView #journeyPanel,
+html[data-theme="light"] body #appScreen #modesView #checkinPanel,
+html[data-theme="light"] body #appScreen #modesView .zyro-mode-contacts-details{
+  color:var(--zyro-section-ink)!important;background:var(--zyro-section-glass)!important;
+  border:1px solid rgba(255,255,255,.93)!important;border-radius:25px!important;
+  box-shadow:var(--zyro-section-shadow)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading{
+  padding:21px 19px!important;margin:8px 0 14px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading h1{
+  color:#303775!important;font-size:clamp(27px,7vw,34px)!important;
+  line-height:1.12!important;letter-spacing:-.55px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading h1 span{color:#7560d7!important}
+html[data-theme="light"] body #appScreen #modesView .mode-heading .eyebrow{
+  color:#6554b0!important;letter-spacing:1.35px!important;font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #modesView .mode-heading-emblem{
+  color:#7556d0!important;background:linear-gradient(145deg,#f1edff,#e2f5fb)!important;
+  border:1px solid rgba(255,255,255,.92)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:8px!important;margin:0 0 14px!important;padding:9px!important;
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:22px!important;
+  background:linear-gradient(130deg,rgba(255,255,255,.87),rgba(234,241,255,.72),rgba(225,248,249,.76))!important;
+  box-shadow:0 6px 16px rgba(67,83,151,.06)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav>button{
+  display:flex!important;min-width:0!important;min-height:70px!important;
+  flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:4px!important;padding:7px 3px!important;border:1px solid rgba(255,255,255,.92)!important;
+  border-radius:17px!important;background:rgba(255,255,255,.77)!important;
+  color:#414b86!important;box-shadow:0 3px 9px rgba(71,91,157,.06)!important;
+  font-size:11px!important;font-weight:800!important;text-align:center!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-mode-quick-icon{
+  display:grid!important;place-items:center!important;width:31px!important;height:31px!important;
+  border-radius:11px!important;background:linear-gradient(140deg,#eee9ff,#e1f7fa)!important;
+  color:#7654d2!important;font-size:17px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav small{
+  display:block!important;color:#71809e!important;font-size:9px!important;font-weight:650!important;
+}
+html[data-theme="light"] body #appScreen #modesView .greeting{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:12px!important;padding:15px!important;margin:0 0 12px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .greeting h1{
+  color:#303775!important;font-size:21px!important;line-height:1.2!important;
+}
+html[data-theme="light"] body #appScreen #modesView .greeting .avatar{
+  flex:0 0 48px!important;width:48px!important;height:48px!important;
+  border:2px solid rgba(255,255,255,.95)!important;
+  background:linear-gradient(140deg,#9a75eb,#46bfd0)!important;color:#fff!important;
+  box-shadow:0 5px 14px rgba(105,87,190,.18)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .top-cards{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:10px!important;margin:0 0 13px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .stat-card{
+  display:flex!important;align-items:center!important;gap:10px!important;
+  padding:13px!important;border-radius:21px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .stat-icon{
+  display:grid!important;place-items:center!important;width:39px!important;height:39px!important;
+  flex:0 0 39px!important;border-radius:14px!important;
+  background:linear-gradient(145deg,#eee9ff,#ddf5f8)!important;color:#7354cc!important;
+}
+html[data-theme="light"] body #appScreen #modesView .stat-card strong{
+  color:#303775!important;font-size:23px!important;line-height:1!important;
+}
+html[data-theme="light"] body #appScreen #modesView .circle-location-status,
+html[data-theme="light"] body #appScreen #modesView #sosRecipientsPanel,
+html[data-theme="light"] body #appScreen #modesView #pickPanel,
+html[data-theme="light"] body #appScreen #modesView #journeyPanel,
+html[data-theme="light"] body #appScreen #modesView #checkinPanel{
+  padding:16px!important;margin:0 0 14px!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-heading-v55,
+html[data-theme="light"] body #appScreen #modesView .zyro-v15-heading{
+  align-items:center!important;gap:11px!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.panel-title h2,.zyro-v15-heading h2,.pick-top h2){
+  color:#303775!important;font-size:19px!important;line-height:1.2!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.panel-icon,.sos-section-icon,.pick-section-icon,.zyro-v15-symbol){
+  display:grid!important;place-items:center!important;width:42px!important;height:42px!important;
+  flex:0 0 42px!important;border-radius:15px!important;
+  color:#7555d0!important;background:linear-gradient(140deg,#eee9ff,#e0f6fa)!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.sos-section,.pick-section,.zyro-v15-active,.zyro-v15-subhead){
+  padding:13px!important;border-radius:19px!important;
+  border:1px solid rgba(255,255,255,.82)!important;
+  background:linear-gradient(135deg,rgba(255,255,255,.84),rgba(236,241,255,.71) 58%,rgba(226,248,249,.72))!important;
+  box-shadow:0 4px 12px rgba(70,87,150,.055)!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.pick-status,.zyro-v15-status,.sos-push-note){
+  color:#526783!important;line-height:1.45!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-actions,.sos-actions){
+  gap:9px!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-primary,.zyro-v15-secondary,.sos-section .btn,.pick-section .btn){
+  min-height:45px!important;border-radius:15px!important;font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-primary,.sos-section .btn-primary,.pick-section .btn-primary){
+  color:#fff!important;background:linear-gradient(120deg,#8058dc,#4aaed0)!important;
+  border:1px solid rgba(255,255,255,.72)!important;box-shadow:0 5px 13px rgba(97,91,188,.16)!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.zyro-v15-secondary,.sos-section .btn-dark,.pick-section .btn-dark){
+  color:#514a9a!important;background:linear-gradient(135deg,#f0edff,#e6f5fb)!important;
+  border:1px solid rgba(141,150,221,.34)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-v15-field input,
+html[data-theme="light"] body #appScreen #modesView .zyro-v15-field select{
+  border-radius:14px!important;background:rgba(255,255,255,.92)!important;
+}
+html[data-theme="light"] body #appScreen #modesView :is(.pick-check-line,.pick-select-line,.zyro-v15-contact,.recipient-line){
+  border-radius:14px!important;background:rgba(255,255,255,.67)!important;
+}
+html[data-theme="light"] body #appScreen #modesView .zyro-mode-contacts-details{
+  padding:15px!important;margin-top:14px!important;
+}
+
+/* Chat */
+html[data-theme="light"] body #appScreen #chatsView .chat-hero{
+  min-height:190px!important;padding:23px 20px!important;margin:7px 0 14px!important;
+  border:1px solid rgba(255,255,255,.96)!important;border-radius:27px!important;
+  background:
+    radial-gradient(ellipse at 86% 16%,rgba(73,196,226,.22),transparent 43%),
+    radial-gradient(ellipse at 10% 88%,rgba(153,112,231,.20),transparent 45%),
+    linear-gradient(132deg,rgba(255,255,255,.91),rgba(234,242,255,.82) 54%,rgba(226,248,249,.78))!important;
+  box-shadow:var(--zyro-section-shadow)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-eyebrow{
+  color:#6c58ba!important;letter-spacing:1.15px!important;font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hero h1{
+  color:#2f3675!important;font-size:clamp(31px,8vw,40px)!important;
+  line-height:1.02!important;letter-spacing:-.8px!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hero h1 em{color:#775dd2!important}
+html[data-theme="light"] body #appScreen #chatsView .chat-hero-graphic .hero-bubble{
+  box-shadow:0 8px 18px rgba(91,89,174,.13)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hub{
+  padding:17px!important;margin:0 0 14px!important;border:1px solid rgba(255,255,255,.95)!important;
+  border-radius:24px!important;background:var(--zyro-section-glass)!important;
+  box-shadow:var(--zyro-section-shadow)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-heading-row h2{
+  color:#303775!important;font-size:22px!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-heading-emblem{
+  display:grid!important;place-items:center!important;width:43px!important;height:43px!important;
+  border-radius:15px!important;background:linear-gradient(140deg,#eee9ff,#e0f6fa)!important;
+  color:#7555d0!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-filter-bar{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:6px!important;padding:5px!important;border-radius:16px!important;
+  background:rgba(229,237,251,.66)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-filter{
+  min-height:40px!important;padding:7px 4px!important;border:1px solid transparent!important;
+  border-radius:12px!important;background:transparent!important;color:#5d6e8d!important;
+  font-size:11px!important;font-weight:750!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-filter.active{
+  color:#5f49b4!important;background:rgba(255,255,255,.94)!important;
+  border-color:rgba(255,255,255,.95)!important;
+  box-shadow:0 3px 9px rgba(74,85,151,.10)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-tools-row{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:9px!important;margin:12px 0!important;padding:11px 12px!important;
+  border-radius:15px!important;background:rgba(239,245,255,.78)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-tools-row p{
+  margin:0!important;font-size:11px!important;line-height:1.4!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatManageCircles{
+  flex:0 0 auto!important;min-height:38px!important;padding:7px 10px!important;
+  border:1px solid rgba(145,129,218,.27)!important;border-radius:12px!important;
+  background:rgba(255,255,255,.86)!important;color:#5a4aa0!important;
+  font-size:10px!important;font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-search{
+  min-height:48px!important;margin:10px 0 12px!important;padding:0 12px!important;
+  border:1px solid rgba(152,173,222,.42)!important;border-radius:15px!important;
+  background:rgba(255,255,255,.9)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatRooms{
+  display:grid!important;gap:10px!important;margin-top:10px!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatRooms .zyro-chat-line,
+html[data-theme="light"] body #appScreen #chatsView #chatRooms .chat-room{
+  min-height:76px!important;padding:11px!important;border:1px solid rgba(255,255,255,.95)!important;
+  border-radius:20px!important;background:var(--zyro-section-glass)!important;
+  box-shadow:0 5px 13px rgba(69,86,151,.065),inset 0 1px 0 rgba(255,255,255,.94)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatRooms .chat-room-icon{
+  width:47px!important;height:47px!important;border:2px solid rgba(255,255,255,.95)!important;
+  box-shadow:0 3px 9px rgba(89,96,164,.10)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatRooms :is(.chat-room-text,.zyro-chat-line-copy){
+  min-width:0!important;flex:1 1 auto!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatRooms :is(.chat-room-text b,.chat-room-text small,.zyro-chat-line-copy){
+  color:#33406b!important;line-height:1.35!important;overflow-wrap:anywhere!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatConversation:not(.hidden){
+  padding:0!important;border:1px solid rgba(255,255,255,.92)!important;border-radius:24px!important;
+  background:var(--zyro-section-glass)!important;box-shadow:var(--zyro-section-shadow)!important;
+  overflow:hidden!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-header{
+  min-height:62px!important;padding:11px 13px!important;
+  background:linear-gradient(120deg,rgba(255,255,255,.94),rgba(235,243,255,.86))!important;
+  border-bottom:1px solid rgba(153,170,219,.28)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-messages{
+  padding:14px!important;background:linear-gradient(180deg,rgba(246,249,255,.67),rgba(233,246,250,.54))!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-bubble{
+  max-width:86%!important;padding:10px 13px!important;border-radius:17px!important;
+  background:rgba(255,255,255,.95)!important;color:#344267!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  box-shadow:0 3px 9px rgba(69,86,151,.07)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-bubble.own,
+html[data-theme="light"] body #appScreen #chatsView .chat-bubble.outgoing{
+  background:linear-gradient(135deg,#ebe6ff,#e3f2ff)!important;color:#373a72!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-compose{
+  gap:8px!important;padding:10px!important;background:rgba(255,255,255,.96)!important;
+  border-top:1px solid rgba(153,170,219,.28)!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-compose textarea{
+  border-radius:14px!important;background:#f8faff!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{
+  padding:12px 14px!important;border-radius:17px!important;
+  background:linear-gradient(130deg,rgba(255,255,255,.84),rgba(228,243,250,.78))!important;
+  border:1px solid rgba(255,255,255,.91)!important;
+}
+
+/* Profilo */
+html[data-theme="light"] body #appScreen #settingsView .profile-heading,
+html[data-theme="light"] body #appScreen #settingsView .profile-identity-card,
+html[data-theme="light"] body #appScreen #settingsView .profile-photo-editor,
+html[data-theme="light"] body #appScreen #settingsView>.panel,
+html[data-theme="light"] body #appScreen #settingsView .zyro-report-panel,
+html[data-theme="light"] body #appScreen #settingsView .zyro-my-reports,
+html[data-theme="light"] body #appScreen #settingsView .how-it-works,
+html[data-theme="light"] body #appScreen #settingsView .zyro-admin-panel:not(.hidden){
+  color:var(--zyro-section-ink)!important;background:var(--zyro-section-glass)!important;
+  border:1px solid rgba(255,255,255,.94)!important;border-radius:24px!important;
+  box-shadow:var(--zyro-section-shadow)!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-heading{
+  position:relative!important;padding:20px 17px!important;margin:7px 0 13px!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-heading h1{
+  color:#303775!important;font-size:clamp(27px,7vw,33px)!important;
+  line-height:1.12!important;letter-spacing:-.6px!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-heading .mini-overline{
+  color:#6554b0!important;letter-spacing:1.3px!important;font-weight:800!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .zyro-profile-more{
+  min-height:38px!important;padding:7px 11px!important;border:1px solid rgba(145,129,218,.35)!important;
+  border-radius:13px!important;background:rgba(255,255,255,.82)!important;color:#57499a!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-identity-card{
+  display:flex!important;align-items:center!important;gap:15px!important;
+  padding:17px!important;margin:0 0 14px!important;
+  background:linear-gradient(132deg,rgba(255,255,255,.93),rgba(235,232,255,.79) 52%,rgba(220,247,249,.86))!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-avatar-wrap{
+  flex:0 0 82px!important;width:82px!important;height:82px!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-identity-card .profile-avatar{
+  width:82px!important;height:82px!important;border:3px solid rgba(255,255,255,.96)!important;
+  box-shadow:0 5px 15px rgba(86,91,165,.16)!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-id-copy{
+  flex:1 1 auto!important;min-width:0!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-id-copy strong{
+  color:#303775!important;font-size:21px!important;line-height:1.2!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-id-copy p{
+  margin:4px 0!important;color:#657792!important;overflow-wrap:anywhere!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .zyro-profile-access-label{
+  display:inline-flex!important;margin-top:5px!important;padding:5px 9px!important;
+  border-radius:999px!important;background:rgba(255,255,255,.78)!important;
+  color:#536997!important;font-size:10px!important;font-weight:750!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-photo-editor,
+html[data-theme="light"] body #appScreen #settingsView>.panel,
+html[data-theme="light"] body #appScreen #settingsView .zyro-report-panel,
+html[data-theme="light"] body #appScreen #settingsView .zyro-my-reports,
+html[data-theme="light"] body #appScreen #settingsView .how-it-works,
+html[data-theme="light"] body #appScreen #settingsView .zyro-admin-panel:not(.hidden){
+  padding:16px!important;margin:0 0 13px!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-photo-heading h2,
+html[data-theme="light"] body #appScreen #settingsView .panel-title h2,
+html[data-theme="light"] body #appScreen #settingsView .how-heading h2{
+  color:#303775!important;font-size:18px!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-photo-icon,
+html[data-theme="light"] body #appScreen #settingsView .how-icon{
+  display:grid!important;place-items:center!important;width:42px!important;height:42px!important;
+  border-radius:15px!important;background:linear-gradient(140deg,#eee9ff,#e0f6fa)!important;
+  color:#7555d0!important;border:1px solid rgba(255,255,255,.94)!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-action{
+  min-height:47px!important;padding:10px 12px!important;margin:7px 0!important;
+  border:1px solid rgba(255,255,255,.92)!important;border-radius:15px!important;
+  background:linear-gradient(130deg,rgba(255,255,255,.87),rgba(233,243,255,.75))!important;
+  color:#405376!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .profile-action .avatar-remove-action{
+  color:#b64a73!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .zyro-admin-tabs{
+  display:flex!important;flex-wrap:wrap!important;gap:7px!important;
+}
+html[data-theme="light"] body #appScreen #settingsView .zyro-admin-tabs button,
+html[data-theme="light"] body #appScreen #settingsView .zyro-admin-toolbar button{
+  min-height:40px!important;border-radius:13px!important;
+  background:linear-gradient(135deg,#f0edff,#e6f5fb)!important;color:#514a9a!important;
+  border:1px solid rgba(141,150,221,.34)!important;
+}
+
+/* Small phones */
+@media(max-width:390px){
+  html[data-theme="light"] body #appScreen #circlesView .page-heading,
+  html[data-theme="light"] body #appScreen #modesView .mode-heading,
+  html[data-theme="light"] body #appScreen #settingsView .profile-heading{padding:17px 15px!important}
+  html[data-theme="light"] body #appScreen #circlesView>.panel,
+  html[data-theme="light"] body #appScreen #modesView :is(#sosRecipientsPanel,#pickPanel,#journeyPanel,#checkinPanel),
+  html[data-theme="light"] body #appScreen #settingsView :is(.profile-identity-card,.profile-photo-editor,.panel,.how-it-works){
+    padding:13px!important;
+  }
+  html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav{gap:5px!important;padding:7px!important}
+  html[data-theme="light"] body #appScreen #modesView .zyro-modes-quicknav>button{font-size:10px!important}
+  html[data-theme="light"] body #appScreen #chatsView .chat-hero{min-height:176px!important;padding:19px 16px!important}
+  html[data-theme="light"] body #appScreen #chatsView .chat-hub{padding:13px!important}
+  html[data-theme="light"] body #appScreen #chatsView .chat-tools-row{align-items:flex-start!important;flex-direction:column!important}
+  html[data-theme="light"] body #appScreen #settingsView .profile-avatar-wrap,
+  html[data-theme="light"] body #appScreen #settingsView .profile-identity-card .profile-avatar{
+    width:72px!important;height:72px!important;flex-basis:72px!important;
+  }
+}
