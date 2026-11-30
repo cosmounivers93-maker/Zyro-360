@@ -698,3 +698,119 @@ html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-t
     animation:none!important;
   }
 }
+
+/* Zyro 360 — prova grafica leggera: superfici piatte per ridurre il lavoro del WebView. */
+html[data-theme="light"] body,
+html[data-theme="light"] body #appScreen{
+  --zyro-section-ink:#24364a;
+  --zyro-section-muted:#64788b;
+  --zyro-section-line:#d5e1eb;
+  --zyro-section-glass:#f7fbff;
+  --zyro-section-lilac:#f2f6fc;
+  --zyro-section-shadow:none;
+  color:#24364a!important;
+  background-color:#eef4f8!important;
+  background-image:none!important;
+  background-attachment:scroll!important;
+}
+html[data-theme="light"] body #appScreen{
+  background-color:transparent!important;
+}
+html[data-theme="light"] body #appScreen :is(
+  .topbar,.bottom-nav,.panel,.page-heading,.circle-card,.zyro-group-code-panel,
+  .mode-heading,.greeting,.stat-card,.circle-location-status,#sosRecipientsPanel,
+  #pickPanel,#journeyPanel,#checkinPanel,.zyro-mode-contacts-details,
+  .chat-hub,.chat-room,.chat-private-footnote,.profile-heading,
+  .profile-identity-card,.profile-photo-editor,.zyro-report-panel,.zyro-my-reports,
+  .emergency-card,[class*="card"]
+){
+  background:#f7fbff!important;
+  background-image:none!important;
+  border-color:#d5e1eb!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+html[data-theme="light"] body #appScreen>.topbar,
+html[data-theme="light"] body #appScreen>.bottom-nav{
+  background:rgba(247,251,255,.97)!important;
+  border-color:#d5e1eb!important;
+}
+html[data-theme="light"] body #appScreen :is(
+  .panel,.page-heading,.circle-card,.zyro-group-code-panel,.mode-heading,
+  .greeting,.stat-card,.circle-location-status,#sosRecipientsPanel,#pickPanel,
+  #journeyPanel,#checkinPanel,.zyro-mode-contacts-details,.chat-hub,.chat-room,
+  .chat-private-footnote,.profile-heading,.profile-identity-card,
+  .profile-photo-editor,.zyro-report-panel,.zyro-my-reports,.emergency-card,
+  [class*="card"]
+){
+  color:#24364a!important;
+}
+html[data-theme="light"] body #appScreen :is(h1,h2,h3,h4,strong,b,.panel-title){
+  color:#263f59!important;
+}
+html[data-theme="light"] body #appScreen :is(p,small,.setting-description,.eyebrow,.mini-overline){
+  color:#64788b!important;
+}
+html[data-theme="light"] body #appScreen :is(
+  input:not([type="checkbox"]):not([type="radio"]),select,textarea
+){
+  background:#fff!important;
+  background-image:none!important;
+  border:1px solid #cbd9e5!important;
+  box-shadow:none!important;
+  color:#24364a!important;
+}
+html[data-theme="light"] body #appScreen :is(
+  .btn-primary,.zyro-v15-primary,.zyro-group-code-actions button,
+  .zyro-v15-secondary,.btn-dark
+){
+  background:#347fb5!important;
+  background-image:none!important;
+  border:1px solid #347fb5!important;
+  box-shadow:none!important;
+  color:#fff!important;
+}
+html[data-theme="light"] body #appScreen :is(.btn-secondary,.btn-dark){
+  background:#e8f0f7!important;
+  border-color:#cbd9e5!important;
+  color:#31536d!important;
+}
+html[data-theme="light"] body #appScreen :is(.btn-danger,.sos-button,#sendSosButton){
+  background:#d94f61!important;
+  background-image:none!important;
+  border-color:#d94f61!important;
+  box-shadow:none!important;
+  color:#fff!important;
+}
+html[data-theme="light"] body #appScreen .bottom-nav :is(.active,.selected){
+  background:#e5eff8!important;
+  box-shadow:none!important;
+}
+html[data-theme="light"] body #appScreen :is(
+  .panel,.page-heading,.circle-card,.zyro-group-code-panel,.mode-heading,
+  .greeting,.stat-card,.circle-location-status,#sosRecipientsPanel,#pickPanel,
+  #journeyPanel,#checkinPanel,.zyro-mode-contacts-details,.chat-hub,.chat-room,
+  .chat-private-footnote,.profile-heading,.profile-identity-card,
+  .profile-photo-editor,.zyro-report-panel,.zyro-my-reports,.emergency-card,
+  [class*="card"],button,a
+){
+  animation:none!important;
+  transition:none!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap{
+  background:#eaf2f7!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tiles{
+  transform:none!important;
+  background:#eaf2f7!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tile{
+  filter:none!important;
+  opacity:1!important;
+  will-change:auto!important;
+}
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-pin{
+  filter:none!important;
+  box-shadow:none!important;
+}
