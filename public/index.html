@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f9ff">
-  <meta name="zyro-ui-build" content="v58-chat-final">
+<meta name="zyro-ui-build" content="v59-chat-final">
   <meta name="description" content="Zyro 360: una rete privata di persone fidate con posizione condivisa, SOS e ascolto audio consensuale.">
   <meta name="color-scheme" content="light">
   <link rel="manifest" href="/manifest.webmanifest?v=37">
@@ -349,6 +349,7 @@ html,body{overscroll-behavior-x:none}
 }
 </style>
 <link rel="stylesheet" href="/zyro-modes-v190.css?v=190.0">
+<link rel="stylesheet" href="/zyro-chat-final-v2.css?v=1">
 </head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
@@ -659,7 +660,7 @@ html,body{overscroll-behavior-x:none}
       <section class="chat-hub" id="chatHub">
         <div class="chat-heading-row"><div><span class="mini-overline">I TUOI MESSAGGI</span><h2>Conversazioni</h2></div><div class="chat-heading-emblem" aria-hidden="true"><svg class="zyro-chat-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.4a8.7 8.7 0 0 1-9.2 8.5 9.5 9.5 0 0 1-3.3-.65L3 21l1.8-5.12a8.4 8.4 0 0 1-1.8-4.48A8.8 8.8 0 0 1 12 3a8.7 8.7 0 0 1 9 8.4Z"/><path d="M8 11.8h.01M12 11.8h.01M16 11.8h.01"/></svg></div></div>
         <div class="chat-filter-bar" aria-label="Filtra le conversazioni"><button type="button" class="chat-filter active" data-chat-filter="all" aria-pressed="true">Tutte</button><button type="button" class="chat-filter" data-chat-filter="direct" aria-pressed="false">Chat singole</button><button type="button" class="chat-filter" data-chat-filter="group" aria-pressed="false">Chat di gruppo</button></div>
-        
+        <div class="chat-tools-row"><p>Le chat private e di gruppo compaiono quando entri in una cerchia.</p><button type="button" id="chatManageCircles"><span aria-hidden="true">⌘</span> Gestisci cerchie</button></div>
         <label class="chat-search"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg><input id="chatSearch" autocomplete="off" placeholder="Cerca una persona o un gruppo" aria-label="Cerca conversazioni"></label>
         <div id="chatRooms" class="chat-rooms" aria-live="polite"></div>
         <div class="chat-private-footnote"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-2.1A4.9 4.9 0 0 1 8.4 12h1.2a4.9 4.9 0 0 1 4.9 4.9V19H3.5Z"/><path d="M16 5a3 3 0 0 1 0 6M18 13c2.1.5 3 1.9 3 4v2h-4"/></svg><span>Le tue chat private e di gruppo, sempre qui.</span></div>
@@ -685,14 +686,6 @@ html,body{overscroll-behavior-x:none}
         </div>
         <button type="button" id="avatarRemove" class="avatar-remove-action">Rimuovi la foto attuale</button>
         <div class="photo-privacy-note"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1"/></svg><span>Solo le persone delle tue cerchie vedranno questa foto.</span></div>
-      </section>
-      <section class="zyro-appearance-panel" aria-labelledby="appearanceTitle">
-        <div class="zyro-appearance-header"><span class="appearance-emblem" aria-hidden="true">◐</span><div><h2 id="appearanceTitle">Aspetto dell'app</h2><p>Scegli il tema di ZYRO 360 e della mappa.</p></div></div>
-        <div class="zyro-theme-choices" role="group" aria-label="Tema dell'app">
-          <button id="themeLight" class="zyro-theme-option" data-theme-choice="light" type="button" aria-pressed="false"><span class="theme-preview theme-preview-light" aria-hidden="true"><span></span><i></i></span><span>☀️ Chiara</span><small>Colori luminosi</small></button>
-          <button id="themeDark" class="zyro-theme-option" data-theme-choice="dark" type="button" aria-pressed="true"><span class="theme-preview theme-preview-dark" aria-hidden="true"><span></span><i></i></span><span>🌙 Scura</span><small>Notte e neon</small></button>
-        </div>
-        <p class="appearance-note">Il tema rimane selezionato su questo dispositivo, anche dopo aver chiuso l'app. La mappa usa dati geografici reali.</p>
       </section>
       <div class="panel"><div class="panel-title"><span class="panel-icon">♧</span><div><h2>Avvisi SOS</h2><p>Ricevi notifiche se una persona della tua cerchia chiede aiuto</p></div></div><button id="pushButton" class="btn btn-dark btn-wide" type="button">Attiva notifiche</button><p id="pushStatus" class="setting-description">Le notifiche dipendono dal supporto del browser e dalle impostazioni del dispositivo.</p>
         <div class="zyro-push-test" aria-label="Notifica non di emergenza">
@@ -932,7 +925,7 @@ html,body{overscroll-behavior-x:none}
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=194.0" defer></script>
+<script src="/app.js?v=195.0" defer></script>
 <script src="/zyro-moderation-v1.js?v=2" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
 <script src="/zyro-chat-notifications-v1.js?v=2" defer></script>

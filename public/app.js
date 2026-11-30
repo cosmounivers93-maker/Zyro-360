@@ -2340,7 +2340,6 @@ function setupProfileSettings(){
  const candidates={
   permissions:permissionPanel,
   quickSos:$('zyroQuickSosSettings'),
-  appearance:document.querySelector('#settingsView .zyro-appearance-panel'),
   help:$('zyroHelp'), premium:$('premiumPanel'),
   emergency:[...document.querySelectorAll('#settingsView .panel')].find(x=>x.querySelector('h2')?.textContent.trim()==='Numeri di emergenza'),
   notifications:$('pushButton')?.closest('.panel'),
@@ -2350,7 +2349,7 @@ function setupProfileSettings(){
   deletion:$('deleteAccountPanel'),
   logout:$('logoutButton')?.closest('.panel')
  };
- const titles={appearance:"Aspetto dell'app",quickSos:'SOS rapido',help:'Come funziona ZYRO 360',premium:'Abbonamenti',emergency:'Numeri di emergenza',invitees:'Persone invitate',permissions:'Abilita permessi',notifications:'Notifiche SOS',privacy:'Privacy',reports:'Segnala un utente',admin:'Centro amministratore',deletion:'Elimina account',logout:'Esci dall’account'};
+ const titles={quickSos:'SOS rapido',help:'Come funziona ZYRO 360',premium:'Abbonamenti',emergency:'Numeri di emergenza',invitees:'Persone invitate',permissions:'Abilita permessi',notifications:'Notifiche SOS',privacy:'Privacy',reports:'Segnala un utente',admin:'Centro amministratore',deletion:'Elimina account',logout:'Esci dall’account'};
  for(const [key,title] of Object.entries(titles)){
    const pane=document.createElement('section');pane.className='zyro-settings-pane';pane.dataset.pane=key;pane.hidden=true;
    if(key==='invitees'){
@@ -3119,6 +3118,7 @@ async function init(){
   $('avatarGallery').addEventListener('change',e=>{const file=e.target.files?.[0];if(file)action(()=>saveAvatar(file));e.target.value='';});
   $('avatarRemove').addEventListener('click',()=>action(async()=>{await post('/api/profile/avatar',{avatar:null});await refresh();toast('Foto profilo rimossa.');}));
   document.querySelectorAll('[data-chat-filter]').forEach(b=>b.addEventListener('click',()=>{chatCategory=b.dataset.chatFilter;document.querySelectorAll('[data-chat-filter]').forEach(t=>{const on=t===b;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));});renderChatRooms();}));
+  $('chatManageCircles')?.addEventListener('click',()=>showView('circles'));
   $('chatSearch').addEventListener('input',e=>{chatSearch=e.target.value.trim();renderChatRooms();});
   $('chatGroupInviteButton').addEventListener('click',()=>void action(makeChatGroupInvite));
   $('chatGroupCopy').addEventListener('click',()=>void action(async()=>{

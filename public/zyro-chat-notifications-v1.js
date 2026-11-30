@@ -106,15 +106,7 @@ function updateLine(wrapper){
    if(snippet.textContent!==fallback)snippet.textContent=fallback;
   }
  }
- let stamp=wrapper.querySelector('.zyro-chat-time');
- const when=info?.lastAt?new Date(info.lastAt):null;
- if(when&&!Number.isNaN(when.getTime())){
-  if(!stamp){stamp=document.createElement('time');stamp.className='zyro-chat-time';const more=wrapper.querySelector('.zyro-chat-extra');wrapper.insertBefore(stamp,more||null);}
-  stamp.dateTime=when.toISOString();
-  const value=when.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-  if(stamp.textContent!==value)stamp.textContent=value;
- }else stamp?.remove();
- const label=nodeName(type,roomId)+(unread?' · '+unread+' messaggi non letti':'')+' · tocca per aprire, tieni premuto per eliminare';
+ const label=nodeName(type,roomId)+(unread?' · '+unread+' messaggi non letti':'')+' · tocca per aprire, usa il menu per eliminare';
  if(item.getAttribute('aria-label')!==label)item.setAttribute('aria-label',label);
 }
 function askToClear(type,id){
@@ -164,20 +156,6 @@ function hookRow(button){
  more.textContent='⋯';more.setAttribute('aria-label','Opzioni chat con '+nodeName(button.dataset.typ,button.dataset.id));
  wrapper.append(more);
  more.addEventListener('click',()=>askToClear(button.dataset.typ,button.dataset.id));
- let timer=null,held=false,startX=0,startY=0;
- button.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return;
-  startX=e.clientX;startY=e.clientY;held=false;
-  clearTimeout(timer);
-  timer=setTimeout(()=>{held=true;askToClear(button.dataset.typ,button.dataset.id);},620);
- });
- const cancel=()=>{clearTimeout(timer);timer=null;};
- button.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-startX)>14||Math.abs(e.clientY-startY)>14)cancel();});
- ['pointerup','pointerleave','pointercancel'].forEach(event=>button.addEventListener(event,cancel));
- button.addEventListener('contextmenu',e=>{e.preventDefault();cancel();held=true;askToClear(button.dataset.typ,button.dataset.id);});
- button.addEventListener('click',e=>{
-  if(!held)return;held=false;e.preventDefault();e.stopImmediatePropagation();
- },true);
 }
 let decorating=false;
 function scan(){
