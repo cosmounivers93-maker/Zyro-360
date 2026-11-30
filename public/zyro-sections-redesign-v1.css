@@ -587,3 +587,54 @@ html[data-theme="light"] body #appScreen #modesView :is(#sosRecipientsPanel,#pic
     flex-basis:36px!important;width:36px!important;height:36px!important;min-width:36px!important;
   }
 }
+
+/* Glass uniforme e leggero: superfici traslucide senza blur continuo durante lo scroll. */
+html[data-theme="light"] body #appScreen{
+  --zyro-glass-surface:linear-gradient(135deg,rgba(255,255,255,.82),rgba(230,239,255,.69) 54%,rgba(217,246,247,.63));
+  --zyro-glass-nested:linear-gradient(135deg,rgba(255,255,255,.72),rgba(235,240,255,.60) 56%,rgba(223,247,247,.54));
+  --zyro-glass-edge:rgba(255,255,255,.88);
+  --zyro-glass-depth:0 6px 16px rgba(67,83,151,.065),inset 0 1px 0 rgba(255,255,255,.88);
+}
+html[data-theme="light"] body #appScreen #circlesView
+ :is(.page-heading,.circle-card,.zyro-group-code-panel,.panel),
+html[data-theme="light"] body #appScreen #modesView
+ :is(.mode-heading,.circle-location-status,#sosRecipientsPanel,#pickPanel,#journeyPanel,#checkinPanel,.emergency-card,.zyro-mode-details),
+html[data-theme="light"] body #appScreen #chatsView
+ :is(.chat-hero,.chat-room,.chat-conversation,.chat-search,.chat-filter-bar),
+html[data-theme="light"] body #appScreen #settingsView
+ :is(.profile-heading,.profile-identity-card,.profile-photo-editor,.zyro-report-panel,.zyro-my-reports,.zyro-admin-panel,.panel,.zyro-settings-pane,.zyro-settings-detail,.zyro-access-card){
+  background:var(--zyro-glass-surface)!important;
+  border:1px solid var(--zyro-glass-edge)!important;
+  box-shadow:var(--zyro-glass-depth)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-theme="light"] body #appScreen #modesView
+ :is(.pick-section,.sos-section,.zyro-v15-active,.zyro-mode-details>summary),
+html[data-theme="light"] body #appScreen #circlesView
+ :is(.member-pill,.invite-code-box),
+html[data-theme="light"] body #appScreen #settingsView
+ :is(.profile-setting-row,.zyro-setting-row,.zyro-access-row){
+  background:var(--zyro-glass-nested)!important;
+  border:1px solid rgba(255,255,255,.76)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.78)!important;
+}
+html[data-theme="light"] body #appScreen #modesView #zyroQuickSosModeCard{
+  background:var(--zyro-glass-nested)!important;
+  border-color:rgba(255,255,255,.82)!important;
+}
+html[data-theme="light"] body #appScreen
+ :is(#circlesView,#modesView,#chatsView,#settingsView)
+ :is(button,.btn,.zyro-v15-primary,.zyro-v15-secondary){
+  transition:transform 120ms ease,box-shadow 120ms ease!important;
+}
+html[data-theme="light"] body #appScreen
+ :is(#circlesView,#modesView,#chatsView,#settingsView)
+ :is(button,.btn,.zyro-v15-primary,.zyro-v15-secondary):active:not(:disabled){
+  transform:scale(.985)!important;
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-theme="light"] body #appScreen
+  :is(#circlesView,#modesView,#chatsView,#settingsView) :is(button,.btn){
+   transition:none!important;transform:none!important;
+  }
+}
