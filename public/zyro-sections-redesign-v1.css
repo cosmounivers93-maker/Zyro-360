@@ -491,3 +491,9 @@ html[data-theme="light"] body #appScreen #settingsView .zyro-admin-toolbar butto
     width:72px!important;height:72px!important;flex-basis:72px!important;
   }
 }
+
+/* Home map: remove per-tile image filtering, which forces Android WebView to
+   reprocess every raster tile while panning and zooming. */
+html[data-theme="light"] body #appScreen #homeView #zyroVectorMap .zyro-raster-tile{
+  filter:none!important;
+}
