@@ -59,6 +59,7 @@ export function installReportMessaging({
       return res.status(404).json({error:'Pratica non disponibile.'});
     if (body.length<3) return res.status(400).json({error:'Scrivi un messaggio di almeno 3 caratteri.'});
     try {append(r,role,'admin',body,'reply');}catch(e){return res.status(e.status||400).json({error:e.message});}
+    if(r.adminArchivedAt){delete r.adminArchivedAt;r.status='in_review';recordAction('report-reopened-by-reply',req.user.id,r.id,role);}
     recordAction('report-user-reply',req.user.id,r.id,role);
     save();
     notify(null,'admin-report-reply',r.id,'Risposta a una segnalazione • Zyro 360');
