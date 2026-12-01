@@ -1,4 +1,5 @@
 import express from 'express';
+import {DAY,roleOf,banExpired,maySuspend,identifier,accountFor,newReset,validReset,smsVerifier,moderatorAccountView} from './account-security.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
@@ -140,6 +141,10 @@ const premiumActive = user => premiumPlan(user)!=='free';
 const familyActive = user => premiumActive(user);
 const planFeatures = user => ({sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user)});
 const isAdmin = user => Boolean(ADMIN_ID && user && user.id === ADMIN_ID && !user.bannedAt);
+const isModerator=u=>!!u&&!u.bannedAt&&roleOf(u,ADMIN_ID)!=='user';
+const moderatorIds=()=>Object.values(db.users).filter(isModerator).map(u=>u.id);
+function clearExpiredBan(u){if(banExpired(u,now())){delete u.bannedAt;delete u.banUntil;delete u.banReason;save();return true;}return false;}
+function suspensionNotice(u){return 'Account ZYRO 360 sospeso.'+(u.banReason?' Motivo: '+u.banReason+'.':'')+(u.banUntil?' Fino al '+new Date(u.banUntil).toLocaleString('it-IT',{timeZone:'Europe/Rome'})+' (ora italiana).':'')+' Per assistenza consulta i recapiti della privacy.';}
 const banNotice = 'A causa di una violazione delle norme e delle politiche di utilizzo, risulta che tu abbia utilizzato in modo scorretto ZYRO 360. Il tuo account è stato sospeso. Se ritieni si tratti di un errore, contatta l’assistenza tramite i recapiti dell’informativa privacy.';
 const allowedRecipients = (userId, ids) => Array.isArray(ids) && ids.length <= 60 && ids.every(x => typeof x==='string' && x.length < 100) ? [...new Set(ids)].filter(x=>x!==userId && sharedCircle(userId,x)) : null;
 function validCoords(point){const lat=Number(point?.lat),lon=Number(point?.lon),accuracy=Number(point?.accuracy||0);return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&Number.isFinite(accuracy)&&accuracy>=0&&accuracy<=100000?{lat,lon,accuracy,updatedAt:now()}:null;}
@@ -197,7 +202,7 @@ function save() {
 function passwordHash(p, salt) { return crypto.scryptSync(p, salt, 64).toString('hex'); }
 function verifyPassword(p, u) { const stored = Buffer.from(u.passwordHash, 'hex'); const calc = Buffer.from(passwordHash(p, u.salt), 'hex'); return stored.length === calc.length && crypto.timingSafeEqual(stored, calc); }
 function getCookie(req, key) { const raw = req.headers.cookie || ''; const part = raw.split(';').map(x => x.trim()).find(x => x.startsWith(`${key}=`)); return part ? decodeURIComponent(part.slice(key.length + 1)) : null; }
-function auth(req) { const sid = getCookie(req, 'cs_session'); const s = sid && db.sessions[hash(sid)]; return s && s.expiresAt > now() && !deletingAccounts.has(s.userId) ? db.users[s.userId] : null; }
+function auth(req) { const sid = getCookie(req, 'cs_session'); const s = sid && db.sessions[hash(sid)]; const u=s&&s.expiresAt>now()&&!deletingAccounts.has(s.userId)?db.users[s.userId]:null;if(u)clearExpiredBan(u);return u; }
 function setCookie(res, sid) { res.cookie('cs_session', sid, { httpOnly: true, secure: prod, sameSite: 'lax', path: '/', maxAge: SESSION_MAX_AGE }); }
 function loginUser(res, id) { const account=db.users[id]; if(account&&!account.profileNamePrefix)account.profileNamePrefix=profileSlug(account.name); const sid = token(32); db.sessions[hash(sid)] = { userId: id, expiresAt: now() + SESSION_MAX_AGE }; setCookie(res, sid); save(); }
 function memberIds(circleId) { return db.memberships.filter(m => m.circleId === circleId).map(m => m.userId); }
@@ -297,12 +302,12 @@ function stateFor(id) {
     direction:inv.to===id?'received':'sent',
     peerName:db.users[inv.to===id?inv.from:inv.to]?.name||'Utente'
   })).filter(inv=>inv.status==='pending'||inv.direction==='sent').sort((a,b)=>b.createdAt-a.createdAt).slice(0,60);
-  return { me: { ...publicUser(me), email: me.email, sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
+  return { me: { ...publicUser(me), email: me.email||'', phone:me.phoneVerified?me.phone||'':'', phoneVerified:me.phoneVerified===true, isCreator:isAdmin(me), role:roleOf(me,ADMIN_ID), sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
   sosAudioRecipients:(me.sosAudioRecipients||[]).filter(x=>sharedCircle(id,x)),
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteLockContacts:familyActive(me)?(me.pickRemoteLockContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
-  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isAdmin(me), premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
+  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isAdmin(me), premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isModerator(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 function pushState(id) { const payload = { type: 'state', data: stateFor(id) }; for (const ws of connections(id)) sendSocket(ws, payload); }
@@ -365,7 +370,7 @@ function limit(req, res, next) {
 function requireAuth(req, res, next) {
   req.user=auth(req);
   if (!req.user) return res.status(401).json({error:'Accedi per continuare.'});
-  if (req.user.bannedAt) return res.status(403).json({error:banNotice,banned:true});
+  if (req.user.bannedAt) return res.status(403).json({error:suspensionNotice(req.user),banned:true});
   // Refresh once after ~7 days of activity. A valid device stays signed in
   // for up to 30 days since its most recent renewal, not forever.
   const sid=getCookie(req,'cs_session'), session=sid && db.sessions[hash(sid)];
@@ -376,8 +381,9 @@ function requireAuth(req, res, next) {
   }
   next();
 }
+function requireModerator(req,res,next){if(!isModerator(req.user))return res.status(403).json({error:'Accesso riservato alla moderazione.'});next();}
 function requireAdmin(req,res,next){if(!isAdmin(req.user))return res.status(403).json({error:'Accesso riservato all’amministratore.'});next();}
-function adminPassword(req,res){if(!String(req.body?.password||'') || !verifyPassword(String(req.body.password),req.user)){res.status(403).json({error:'Conferma con la password del tuo account amministratore.'});return false;}return true;}
+function adminPassword(req,res){if(!String(req.body?.password||'') || String(req.body.password).length>128 || !verifyPassword(String(req.body.password),req.user)){res.status(403).json({error:'Conferma con la password del tuo account amministratore.'});return false;}return true;}
 function recordAction(kind,actor,target,detail=''){db.adminAudit.push({id:token(8),kind,by:actor,for:target,detail,at:now()});if(db.adminAudit.length>500)db.adminAudit.splice(0,db.adminAudit.length-500);}
 // Public address validation; never label an internal proxy as a visitor IP.
 function normalizedClientIp(value){
@@ -413,8 +419,7 @@ function visitorIp(req){
  return publicClientIp(peer);
 }
 function notifyAdminUsers(){
- if(!ADMIN_ID || !db.users[ADMIN_ID])return;
- for(const ws of connections(ADMIN_ID))sendSocket(ws,{type:'admin-users-changed'});
+ for(const id of moderatorIds())for(const ws of connections(id))sendSocket(ws,{type:'admin-users-changed'});
 }
 function deviceForRequest(req){
  const value=req.body?.device;
@@ -459,21 +464,39 @@ app.get('/api/map-tile/:z/:x/:y.png', requireAuth, async (req,res) => {
   } catch {res.status(502).json({error:'Mappa temporaneamente non raggiungibile.'});}
 });
 
-app.post('/api/register', limit, (req, res) => {
-  const name = cleanText(req.body.name, 36), email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
-  if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 160 || password.length < 10 || password.length > 128) return res.status(400).json({error:'Inserisci nome, email valida e una password di almeno 10 caratteri.'});
-  if (Object.values(db.users).some(u => u.email === email)) return res.status(409).json({error:'Email già registrata.'});
-  const id = token(12), salt = token(16);
-  db.users[id] = { id, name, profileNamePrefix:profileSlug(name), email, salt, passwordHash: passwordHash(password, salt), createdAt: now(), sharing: false, pushSubs: [], gpsRecipients: [], sosRecipients: [], sosAudioConsent: false, avatar: null };
-  auditLogin(req, db.users[id]);db.users[id].registrationIp=db.users[id].lastLoginIp;db.users[id].registrationDevice=db.users[id].lastDevice; loginUser(res, id);notifyAdminUsers(); res.json({ ok:true });
+const verifySms=smsVerifier();
+const smsLimits=new Map();let smsGlobal={until:0,n:0};
+function smsAllowance(phone){const t=now();for(const [k,v] of smsLimits)if(v.until<=t)smsLimits.delete(k);if(smsGlobal.until<=t)smsGlobal={until:t+3600000,n:0};const v=smsLimits.get(phone)||{until:t+3600000,n:0};if(v.n>=3||smsGlobal.n>=100||smsLimits.size>=5000)return false;v.n++;smsGlobal.n++;smsLimits.set(phone,v);return true;}
+app.get('/api/auth/options',(_,res)=>res.set('Cache-Control','no-store').json({phoneAvailable:verifySms.ready}));
+app.post('/api/auth/sms',limit,async(req,res)=>{
+ const phone=identifier(req.body?.phone)?.phone;
+ if(!phone)return res.status(400).json({error:'Inserisci il numero con prefisso internazionale (es. +39).'});
+ if(!verifySms.ready)return res.status(503).json({error:'Verifica SMS non ancora attiva.'});
+ if(!smsAllowance(phone))return res.status(429).json({error:'Troppi tentativi. Riprova più tardi.'});
+ try{if(!await verifySms.send(phone))throw Error();res.json({ok:true});}catch{res.status(503).json({error:'Impossibile inviare il codice SMS. Riprova più tardi.'});}
 });
-app.post('/api/login', limit, (req, res) => {
-  const email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
-  const u = Object.values(db.users).find(x => x.email === email);
-  if (!u || !verifyPassword(password, u)) return res.status(401).json({error:'Email o password non corretti.'});
-  if(u.bannedAt) return res.status(403).json({error:banNotice,banned:true});
-  if(deletingAccounts.has(u.id))return res.status(409).json({error:'Eliminazione account in corso.'});
-  auditLogin(req,u);loginUser(res, u.id);notifyAdminUsers(); res.json({ok:true});
+app.post('/api/register',limit,async(req,res)=>{
+ const name=cleanText(req.body.name,36),login=identifier(req.body.identifier||req.body.email),password=String(req.body.password||'');
+ if(name.length<2||!login||password.length<10||password.length>128)return res.status(400).json({error:'Inserisci nome, email o numero internazionale valido e password di almeno 10 caratteri.'});
+ if(login.phone){if(!verifySms.ready)return res.status(503).json({error:'Verifica SMS non ancora attiva.'});try{if(!await verifySms.check(login.phone,req.body.smsCode))return res.status(400).json({error:'Codice SMS non valido o scaduto.'});}catch{return res.status(503).json({error:'Verifica SMS non disponibile.'});}}
+ if(accountFor(db.users,login.email||login.phone))return res.status(409).json({error:'Account già registrato.'});
+ const id=token(12),salt=token(16);
+ db.users[id]={id,name,profileNamePrefix:profileSlug(name),email:login.email||null,phone:login.phone||null,phoneVerified:!!login.phone,salt,passwordHash:passwordHash(password,salt),createdAt:now(),sharing:false,pushSubs:[],gpsRecipients:[],sosRecipients:[],sosAudioConsent:false,avatar:null};
+ auditLogin(req,db.users[id]);db.users[id].registrationIp=db.users[id].lastLoginIp;db.users[id].registrationDevice=db.users[id].lastDevice;loginUser(res,id);notifyAdminUsers();res.json({ok:true});
+});
+app.post('/api/login',limit,(req,res)=>{
+ const u=accountFor(db.users,req.body.identifier||req.body.email),password=String(req.body.password||'');
+ if(!u||password.length>128||!verifyPassword(password,u))return res.status(401).json({error:'Email, telefono o password non corretti.'});
+ clearExpiredBan(u);if(u.bannedAt)return res.status(403).json({error:suspensionNotice(u),banned:true});
+ if(deletingAccounts.has(u.id))return res.status(409).json({error:'Eliminazione account in corso.'});
+ auditLogin(req,u);loginUser(res,u.id);notifyAdminUsers();res.json({ok:true});
+});
+app.post('/api/auth/reset',limit,(req,res)=>{
+ const u=accountFor(db.users,req.body.identifier),password=String(req.body.password||'');
+ if(!u||u.id===ADMIN_ID||!validReset(u.passwordReset,req.body.code,now())||password.length<10||password.length>128)return res.status(400).json({error:'Codice non valido o scaduto, oppure password non valida.'});
+ u.salt=token(16);u.passwordHash=passwordHash(password,u.salt);delete u.passwordReset;
+ for(const [k,v] of Object.entries(db.sessions))if(v.userId===u.id)delete db.sessions[k];
+ u.fcmTokens=[];for(const ws of connections(u.id))ws.close(1008,'Password reimpostata');recordAction('password-reset-completed',u.id,u.id);save();res.json({ok:true});
 });
 app.post('/api/logout', requireAuth, (req,res) => {
   const sid = getCookie(req, 'cs_session');
@@ -491,7 +514,7 @@ app.post('/api/logout', requireAuth, (req,res) => {
 // accepts the same credentials, including suspended accounts, without installing the APK.
 app.post('/api/account/delete',limit,async(req,res,next)=>{
  const email=String(req.body.email||'').trim().toLowerCase(),password=String(req.body.password||'');
- const user=Object.values(db.users).find(u=>u.email===email);
+ const user=accountFor(db.users,req.body.identifier||email);
  if(!user||password.length>128||!verifyPassword(password,user))return res.status(401).json({error:'Email o password non corretti.'});
  if(req.body.confirmation!=='ELIMINA')return res.status(400).json({error:'Scrivi ELIMINA per confermare la cancellazione definitiva.'});
  if(deletingAccounts.has(user.id))return res.status(409).json({error:'Eliminazione già in corso.'});
@@ -528,13 +551,14 @@ app.post('/api/legal/accept',requireAuth,(req,res)=>{
 });
 app.get('/api/state', requireAuth, (req,res) => res.json(stateFor(req.user.id)));
 // ZYRO 360 V15.4 — private moderation; never include IPs in public account/state data.
-const adminUser = u => ({id:u.id,profileId:publicProfileId(u),name:u.name,email:u.email,createdAt:u.createdAt||null,lastDevice:u.lastDevice?.at>now()-30*86400e3?u.lastDevice:null,registrationDevice:u.createdAt>now()-30*86400e3?u.registrationDevice||null:null,registrationIp:(u.createdAt && now()-u.createdAt<30*86400e3)?publicClientIp(u.registrationIp):null,lastLoginAt:u.lastLoginAt||null,lastLoginIp:(u.lastLoginAt && now()-u.lastLoginAt<30*86400e3)?publicClientIp(u.lastLoginIp):null,adminArchivedAt:u.adminArchivedAt||null,bannedAt:u.bannedAt||null,premiumGiftLifetime:u.premiumGiftLifetime===true,premiumActive:premiumActive(u),premiumUntil:premiumExpiry(u)});
+const adminUser = u => ({id:u.id,profileId:publicProfileId(u),name:u.name,email:u.email||'',phone:u.phoneVerified?u.phone||'':'',role:roleOf(u,ADMIN_ID),banUntil:u.banUntil||null,createdAt:u.createdAt||null,lastDevice:u.lastDevice?.at>now()-30*86400e3?u.lastDevice:null,registrationDevice:u.createdAt>now()-30*86400e3?u.registrationDevice||null:null,registrationIp:(u.createdAt && now()-u.createdAt<30*86400e3)?publicClientIp(u.registrationIp):null,lastLoginAt:u.lastLoginAt||null,lastLoginIp:(u.lastLoginAt && now()-u.lastLoginAt<30*86400e3)?publicClientIp(u.lastLoginIp):null,adminArchivedAt:u.adminArchivedAt||null,bannedAt:u.bannedAt||null,premiumGiftLifetime:u.premiumGiftLifetime===true,premiumActive:premiumActive(u),premiumUntil:premiumExpiry(u)});
 app.post('/api/settings/device',requireAuth,limit,(req,res)=>{
  const device=deviceForRequest(req);
  req.user.lastDevice=device;save();notifyAdminUsers();res.json({ok:true});
 });
 app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({ip:visitorIp(req),source:process.env.RENDER==='true'?'render-cloudflare':'direct',checkedAt:now()});});
-app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
+app.get('/api/admin/users',requireAuth,requireModerator,(req,res)=>{
+ if(!isAdmin(req.user)){const limited=u=>moderatorAccountView(adminUser(u));return res.set('Cache-Control','no-store').json({users:Object.values(db.users).map(limited),reports:db.userReports.slice(-100).reverse().map(r=>({...r,user:db.users[r.userId]?limited(db.users[r.userId]):null,reporter:db.users[r.reporterId]?limited(db.users[r.reporterId]):null})),audit:[]});}
  res.set('Cache-Control','no-store');
  res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice(-100).reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse()});
 });
@@ -566,33 +590,45 @@ app.post('/api/report',requireAuth,limit,(req,res)=>{
  reportMessaging.onCreated(report);
  if(db.userReports.length>300)db.userReports.splice(0,db.userReports.length-300);
  save();
- if (ADMIN_ID && db.users[ADMIN_ID]) {
-   for (const ws of connections(ADMIN_ID)) sendSocket(ws,{type:'admin-new-report'});
-   void sendEventPush([ADMIN_ID],'Nuova segnalazione • ZYRO 360','Un utente ha inviato una segnalazione da esaminare.');
- }
+ for(const id of moderatorIds()){for(const ws of connections(id))sendSocket(ws,{type:'admin-new-report'});void sendEventPush([id],'Nuova segnalazione • ZYRO 360','Un utente ha inviato una segnalazione da esaminare.');}
  res.json({ok:true,message:'Segnalazione ricevuta. Sarà esaminata dall’amministratore.'});
 });
 const reportMessaging=installReportMessaging({
- app,getDb:()=>db,requireAuth,requireAdmin,limit,now,token,cleanText,save,recordAction,isAdmin,
+ app,getDb:()=>db,requireAuth,requireAdmin:requireModerator,limit,now,token,cleanText,save,recordAction,isAdmin:isModerator,
  notify:(id,type,reportId,title)=>{
-   const recipient=id||ADMIN_ID;
-   if(!recipient||!db.users[recipient])return;
-   for(const ws of connections(recipient))sendSocket(ws,{type,reportId});
-   void sendEventPush([recipient],title,'Apri Zyro 360 per leggere il messaggio nel Centro segnalazioni.');
+   const recipients=id?[id]:moderatorIds();for(const recipient of recipients){if(!db.users[recipient])continue;for(const ws of connections(recipient))sendSocket(ws,{type,reportId});void sendEventPush([recipient],title,'Apri Zyro 360 per leggere il messaggio nel Centro segnalazioni.');}
  }
 });
-app.post('/api/admin/ban',requireAuth,requireAdmin,limit,(req,res)=>{
+app.post('/api/admin/role',requireAuth,requireAdmin,limit,(req,res)=>{
+ if(!adminPassword(req,res))return;
+ const u=db.users[String(req.body.userId||'')];if(!u||u.id===ADMIN_ID||typeof req.body.enabled!=='boolean'||u.bannedAt)return res.status(400).json({error:'Utente non valido.'});
+ u.delegatedAdmin=req.body.enabled;recordAction('admin-role-'+(u.delegatedAdmin?'grant':'revoke'),req.user.id,u.id);save();pushState(u.id);notifyAdminUsers();res.json({ok:true});
+});
+app.post('/api/admin/password-reset',requireAuth,requireAdmin,limit,(req,res)=>{
+ if(!adminPassword(req,res))return;
+ const u=db.users[String(req.body.userId||'')];if(!u||u.id===ADMIN_ID)return res.status(400).json({error:'Utente non valido.'});
+ const {code,record}=newReset(now());u.passwordReset=record;recordAction('password-reset-authorized',req.user.id,u.id);save();res.set('Cache-Control','no-store').json({ok:true,code,expiresAt:record.expiresAt});
+});
+app.post('/api/admin/ban',requireAuth,requireModerator,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
  const id=String(req.body.userId||''),ban=req.body.banned===true,u=db.users[id],reason=cleanText(req.body.reason,300);
- if(!u||id===ADMIN_ID)return res.status(403).json({error:'Non puoi sospendere questo account.'});
- if(ban && reason.length<8)return res.status(400).json({error:'Scrivi una motivazione (almeno 8 caratteri).'});
- if(ban){u.bannedAt=now();u.banReason=reason;u.sharing=false;locations.delete(id);for(const alert of Object.values(db.alerts))if(alert.userId===id && alert.active){alert.active=false;alert.endedAt=now();alert.hasAudio=false;}}
- else{delete u.bannedAt;delete u.banReason;}
- // Force sign-out on suspension so old cookies no longer work.
- if(ban){for(const [k,s] of Object.entries(db.sessions))if(s.userId===id)delete db.sessions[k];for(const ws of connections(id)){sendSocket(ws,{type:'account-banned',notice:banNotice});setTimeout(()=>ws.close(1008,'Account sospeso'),250).unref();}}
- recordAction(ban?'ban':'unban',req.user.id,id,reason);save();notifyAdminUsers();refreshRelated(id);if(ban)void sendEventPush([id],'Account sospeso • ZYRO 360',banNotice);
- res.json({ok:true,user:adminUser(u),notice:ban?banNotice:null});
+ if(u)clearExpiredBan(u);
+ const emergency=!!currentAlert(id)||['active','late'].includes(db.journeys[id]?.status)||db.checkins[id]?.status==='pending';
+ if(!maySuspend(req.user,u,ADMIN_ID,ban,ban&&emergency))return res.status(403).json({error:'Operazione non consentita: account protetto, già sospeso o modalità di sicurezza in corso.'});
+ if(ban&&reason.length<8)return res.status(400).json({error:'Scrivi una motivazione di almeno 8 caratteri.'});
+ let notice=null;
+ if(ban){
+  const at=now(),until=isAdmin(req.user)&&req.body.duration==='permanent'?null:at+DAY;
+  notice=suspensionNotice({banReason:reason,banUntil:until});
+  // Start delivery while valid device sessions still exist. Login also returns the stored reason.
+  void sendEventPush([id],'Account sospeso • ZYRO 360',notice,'admin-warning');
+  u.bannedAt=at;u.banUntil=until;u.banReason=reason;u.sharing=false;locations.delete(id);
+  for(const [k,s] of Object.entries(db.sessions))if(s.userId===id)delete db.sessions[k];
+  for(const ws of connections(id)){sendSocket(ws,{type:'account-banned',notice});setTimeout(()=>ws.close(1008,'Account sospeso'),250).unref();}
+ }else{delete u.bannedAt;delete u.banUntil;delete u.banReason;}
+ recordAction(ban?'ban':'unban',req.user.id,id,reason);save();notifyAdminUsers();refreshRelated(id);res.json({ok:true,notice});
 });
+setInterval(()=>{let changed=false;for(const u of Object.values(db.users))if(clearExpiredBan(u))changed=true;if(changed)notifyAdminUsers();},30000).unref();
 app.post('/api/admin/premium-gift',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
  const id=String(req.body.userId||''),u=db.users[id],enabled=req.body.enabled===true;
@@ -605,8 +641,9 @@ app.post('/api/admin/premium-gift',requireAuth,requireAdmin,limit,(req,res)=>{
  save();pushState(id);res.json({ok:true,user:adminUser(u)});
 });
 // Archiving only changes the owner's moderation list; accounts and bans remain intact.
-app.post('/api/admin/archive',requireAuth,requireAdmin,limit,(req,res)=>{
+app.post('/api/admin/archive',requireAuth,requireModerator,limit,(req,res)=>{
  const {kind,id,archived}=req.body||{};
+ if(kind==='user'&&!isAdmin(req.user))return res.status(403).json({error:'Riservato al creatore.'});
  if(!['user','report'].includes(kind)||typeof id!=='string'||typeof archived!=='boolean')return res.status(400).json({error:'Richiesta non valida.'});
  const item=kind==='user'?db.users[id]:db.userReports.find(r=>r.id===id);
  if(!item)return res.status(404).json({error:'Elemento non trovato.'});
@@ -617,7 +654,7 @@ app.post('/api/admin/archive',requireAuth,requireAdmin,limit,(req,res)=>{
  recordAction(archived?'archive-'+kind:'reopen-'+kind,req.user.id,kind==='user'?id:item.userId,kind==='report'?id:'');
  save();notifyAdminUsers();res.json({ok:true});
 });
-app.post('/api/admin/report-resolve',requireAuth,requireAdmin,limit,(req,res)=>{
+app.post('/api/admin/report-resolve',requireAuth,requireModerator,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
  const report=db.userReports.find(x=>x.id===String(req.body.reportId||''));
  if(!report)return res.status(404).json({error:'Segnalazione non trovata.'});
