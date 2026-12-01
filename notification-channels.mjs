@@ -12,7 +12,7 @@ export function notificationProfile(entry,kind){
 export function callPushPayload(entry,c,body,now,fallback=false){
  const title='ZYRO 360 • Chiamata in arrivo';
  const data={kind:'call',title,body,callId:c.id,accountId:c.callee,expiresAt:String(c.expires)};
- const native=['zyro-v2007','zyro-v2009','zyro-v2010'].includes(entry.channels)&&!fallback;
+ const native=entry.channels==='zyro-v2010'&&!fallback;
  const base={token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now)},data};
  if(!native){base.notification={title,body};base.android.notification={channelId:'zyro_call_v2007',sound:'zyro_call_ring',priority:'high',visibility:'private',tag:'zyro_voice'+c.id,defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,350,180,350]};}
  return base;
