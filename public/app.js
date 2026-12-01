@@ -922,11 +922,11 @@ async function imageData(file,maxPx=520,maxBytes=105000){
     const scale=Math.min(1,maxPx/Math.max(img.width,img.height));
     const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-    for(const q of [.78,.60,.44,.3]){const data=canvas.toDataURL('image/jpeg',q);if(data.length<=maxBytes*1.33)return data;}
+    for(const q of [.9,.83,.76,.68,.60,.50,.40,.30]){const data=canvas.toDataURL('image/jpeg',q);if(data.length<=maxBytes*1.33)return data;}
     throw Error('Foto ancora troppo grande. Scegline una più piccola.');
   }finally{URL.revokeObjectURL(url);}
 }
-async function saveAvatar(file){const avatar=await imageData(file,400,100000);await post('/api/profile/avatar',{avatar});await refresh();toast('Foto profilo aggiornata.');}
+async function saveAvatar(file){const avatar=await imageData(file,640,105000);await post('/api/profile/avatar',{avatar});await refresh();toast('Foto profilo aggiornata.');}
 // Each chat group is a private circle with its own multi-use invitation code.
 // Joining does not opt anyone in to location, SOS, or microphone sharing.
 function showChatGroupInviteCode(code){
