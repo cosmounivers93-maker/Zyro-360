@@ -809,8 +809,8 @@ html,body{overscroll-behavior-x:none}
         </div></details>
         <details id="zyroHelpRemoteControl"><summary>Pick Pocket: squillo e blocco da remoto <span aria-hidden="true">＋</span></summary><div class="how-content">
           <p><strong>1. Comandi remoti nell’abbonamento ZYRO 360:</strong> il proprietario deve avere un abbonamento ZYRO 360 attivo. Apri Profilo → Impostazioni aggiuntive → Persone invitate. Scegli la persona della cerchia e attiva separatamente «Può far squillare il mio telefono» e/o «Può bloccare il mio telefono da remoto». Per il blocco devi aver abilitato anche l’autorizzazione Android di amministrazione del dispositivo.</p>
-          <p><strong>2. Seleziona chi avvisare:</strong> in Modalità → Pick Pocket scegli anche i destinatari dell’avviso antifurto e attiva la protezione. Il contatto deve essere ancora nella tua cerchia e fra i destinatari dell’allarme.</p>
-          <p><strong>3. Quando arriva «Possibile furto»:</strong> il contatto autorizzato può trovare «Fai squillare» e/o «Blocca telefono» nell’avviso sulla Home e nella sezione Modalità. I pulsanti disponibili dipendono dai permessi individuali concessi dal proprietario. Prima dell’invio viene chiesta una conferma.</p>
+          <p><strong>2. Seleziona chi avvisare:</strong> in Modalità → Pick Pocket scegli anche i destinatari dell’avviso antifurto e attiva la protezione. Il contatto deve essere ancora nella tua cerchia e fra i destinatari dell’allarme. Per rendere disponibili i comandi remoti devi anche attivare «Blocca lo schermo automaticamente» in Protezione avanzata. Senza questa scelta, arriva soltanto l’avviso di possibile furto.</p>
+          <p><strong>3. Quando arriva «Possibile furto»:</strong> il contatto autorizzato può trovare «Fai squillare» e/o «Blocca telefono» nell’avviso sulla Home e nella sezione Modalità. I pulsanti compaiono solo se la Protezione avanzata era attiva al rilevamento e i rispettivi permessi sono ancora concessi. Puoi revocarli in qualsiasi momento dalle impostazioni aggiuntive. Prima dell’invio viene chiesta una conferma.</p>
           <p><strong>4. Il comando viene verificato:</strong> il server controlla allarme attivo, autorizzazione e identità del richiedente. Il telefono del proprietario deve essere raggiungibile e rispettare le impostazioni Android. L’invio della richiesta <strong>non conferma che lo squillo o il blocco sia stato eseguito</strong>.</p>
           <p><strong>Limiti:</strong> lo squillo segue le regole audio e Non disturbare di Android. Senza Internet, notifiche operative o autorizzazioni necessarie, i comandi possono arrivare in ritardo o non funzionare. Nessuno può usarli liberamente al di fuori di un allarme Pick Pocket valido.</p>
         </div></details>
@@ -939,7 +939,7 @@ html,body{overscroll-behavior-x:none}
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=222.1120-admin-archive" defer></script>
+<script src="/app.js?v=3.0.2011-pick-consent" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=1" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
