@@ -730,6 +730,18 @@ app.post('/api/circles', requireAuth, limit, (req,res) => {
 });
 // Recipient-controlled requests by permanent PUBLIC PROFILE ID. Nothing joins
 // a circle or grants location/SOS/audio/remote access before explicit consent.
+// Explicit owner-of-location consent for all CURRENT members of one group.
+app.post('/api/circles/share-gps',requireAuth,limit,(req,res)=>{
+ const c=db.circles[String(req.body?.circleId||'')];
+ if(!c||c.kind!=='group'||!memberIds(c.id).includes(req.user.id))return res.status(403).json({error:'Gruppo non disponibile.'});
+ const actual=memberIds(c.id).filter(id=>id!==req.user.id&&db.users[id]&&!db.users[id].bannedAt).sort();
+ const wanted=req.body?.memberIds;
+ if(!Array.isArray(wanted)||wanted.length!==actual.length||JSON.stringify([...wanted].sort())!==JSON.stringify(actual))return res.status(409).json({error:'I membri del gruppo sono cambiati. Aggiorna e conferma di nuovo.'});
+ const recipients=[...new Set([...gpsRecipientsFor(req.user),...actual])];
+ if(recipients.length>120)return res.status(409).json({error:'Limite destinatari GPS raggiunto.'});
+ req.user.gpsRecipients=recipients;save();refreshRelated(req.user.id);
+ res.json({ok:true,gpsRecipients:recipients,sharing:!!req.user.sharing});
+});
 app.post('/api/profile-invites', requireAuth, limit, (req,res)=>{
  const profileId=String(req.body?.profileId||'').trim().toUpperCase();
  const newDirect=req.body?.mode==='direct'&&!String(req.body?.circleId||'');
