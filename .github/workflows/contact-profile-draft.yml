@@ -12,6 +12,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: node --check server.mjs && node --check public/zyro-contact-profiles-v2005.js
       - run: node --test test/contact-profile.test.mjs test/chat-view.test.mjs test/contact-profile-http.test.mjs
