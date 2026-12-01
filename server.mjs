@@ -1024,10 +1024,11 @@ app.post('/api/push/android/register',requireAuth,limit,(req,res)=>{
   const sid=getCookie(req,'cs_session'),session=sid&&hash(sid);
   if(!session||!db.sessions[session]||db.sessions[session].userId!==req.user.id)
     return res.status(401).json({error:'Sessione non valida.'});
+  const previous=(req.user.fcmTokens||[]).find(x=>x.token===deviceToken&&x.session===session);
   // A phone moving between accounts must not continue receiving old accounts' alerts.
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
-  const registered={token:deviceToken,session,at:now(),channels:req.body?.notificationChannels==='zyro-v2007'?'zyro-v2007':'legacy'};
+  const registered={token:deviceToken,session,at:now(),channels:req.body?.notificationChannels==='zyro-v2007'?'zyro-v2007':previous?.channels==='zyro-v2007'?'zyro-v2007':'legacy'};
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true});
@@ -1816,6 +1817,12 @@ const voiceHttp=createHttpCalls({
   if(!urls.length||!secret)return [{urls:'stun:stun.l.google.com:19302'}];
   const username=String(Math.floor(now()/1000)+3600)+':zyro';
   return [{urls,username,credential:crypto.createHmac('sha1',secret).update(username).digest('base64')}];
+ },
+ ended:async c=>{
+   if(!fcmReady)return;
+   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>entry.channels==='zyro-v2007').map(entry=>firebaseAdmin.messaging().send({
+    token:entry.token,android:{priority:'high',ttl:40000},data:{kind:'call-ended',callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
+   })));
  },
  ring:async c=>{
   if(!fcmReady||!callsEnabled()||c.expires<=now())return;
