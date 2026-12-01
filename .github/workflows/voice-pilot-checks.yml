@@ -1,0 +1,21 @@
+name: Voice pilot checks
+on:
+  push:
+    branches: [feature/private-voice-calls-draft]
+  pull_request:
+    paths:
+      - voice-calls.mjs
+      - test/voice-calls.test.mjs
+      - public/zyro-voice-pilot.js
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs && node --check public/app.js && node --check public/zyro-voice-pilot.js
+      - run: node --test test/voice-calls.test.mjs

@@ -1,4 +1,5 @@
 import express from 'express';
+import {createVoiceCalls} from './voice-calls.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
@@ -1808,7 +1809,15 @@ function audioRelayOwnerUpdate(owner){
   relay(owner,{type:needed?'audio-relay-start':'audio-relay-stop'},true);
 }
 
-wss.on('connection', ws => {
+const voiceCalls=createVoiceCalls({
+  send:sendSocket,
+  findSocket:id=>[...connections(id)].reverse().find(ws=>ws.readyState===WebSocket.OPEN&&ws.voiceSessionValid?.()),
+  allowed:(a,b)=>a!==b&&!!db.users[a]&&!db.users[a].bannedAt&&!!db.users[b]&&!db.users[b].bannedAt&&!!chatAccess(a,'direct',b),
+  valid:ws=>ws.readyState===WebSocket.OPEN&&ws.voiceSessionValid?.()===true
+});
+setInterval(voiceCalls.sweep,1000).unref();
+wss.on('connection', (ws,req) => {
+  ws.voiceSessionValid=()=>auth(req)?.id===ws.userId&&!db.users[ws.userId]?.bannedAt;
   if (!sockets.has(ws.userId)) sockets.set(ws.userId,new Set());
   sockets.get(ws.userId).add(ws); ws.alive = true;
   ws.on('pong',()=>{ws.alive=true;});
@@ -1826,6 +1835,7 @@ wss.on('connection', ws => {
       sendSocket(ws,{type:'presence-pong'});
       return;
     }
+    if(voiceCalls.handle(ws,m))return;
     if (m.type==='audio-ready') {
       const a=currentAlert(self); if (!a) return;
       ws.microphoneReady = familyActive(db.users[self]) && m.ready === true && db.users[self]?.sosAudioConsent===true;
@@ -1890,6 +1900,7 @@ wss.on('connection', ws => {
     }
   });
   ws.on('close',()=>{
+    voiceCalls.disconnect(ws);
     const conn=sockets.get(ws.userId);
     if(conn){conn.delete(ws);if(!conn.size)sockets.delete(ws.userId);}
     const impacted=[];
