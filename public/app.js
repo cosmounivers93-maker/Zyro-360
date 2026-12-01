@@ -419,7 +419,7 @@ function renderAdminAccess(){
  const adminMenu=$('reportMenuItem');
  if(adminMenu){adminMenu.classList.remove('hidden');adminMenu.dataset.settingsTarget=admin?'admin':'reports';adminMenu.querySelector('span:nth-child(2)').innerHTML=admin?'Centro amministratore<small>Segnalazioni e utenti registrati</small>':'Segnala un utente<small>Invia una segnalazione privata</small>';}
 
- $('premiumPanel')?.classList.toggle('zyro-premium-owner',admin);
+ $('premiumPanel')?.classList.toggle('zyro-premium-owner',!!current?.me?.creatorPremium);
  // The owner's diagnostics should load even if the WebSocket never connects.
  if(admin && !adminLoaded && !adminLoadPending && Date.now()-adminLastAttemptAt>10000)scheduleAdminUsersRefresh();
  if(!admin){adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Mostra archiviate';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
@@ -447,14 +447,17 @@ function renderAdminUsers(){
  const users=adminUsersCache.filter(u=>Boolean(u.adminArchivedAt)===adminArchivedView).filter(u=>[u.name,u.email,u.id,u.profileId,u.lastLoginIp,u.registrationIp,u.lastDevice?.manufacturer,u.lastDevice?.model].some(v=>String(v||'').toLowerCase().includes(term)));
  $('adminUsers').innerHTML=users.length?users.map(u=>`<article class="zyro-admin-user">
  <div class="zyro-admin-user-title"><b>${escapeHtml(u.name)}</b><span class="zyro-admin-chip ${u.bannedAt?'is-banned':u.premiumGiftLifetime?'is-gift':''}">${u.bannedAt?'Sospeso':u.premiumGiftLifetime?'Accesso a vita':u.premiumActive?'Piano attivo':'Standard'}</span></div>
- <p>${escapeHtml(u.email)}</p><div class="zyro-admin-meta"><small>ID profilo</small><code>${escapeHtml(u.profileId||'Non disponibile')}</code><small>ID interno</small><code>${escapeHtml(u.id)}</code><small>IP alla registrazione</small><code>${escapeHtml(u.registrationIp||'Non disponibile')}</code><small>Registrato il</small><span>${escapeHtml(fmtAdminDate(u.createdAt))}</span><small>Ultimo IP rilevato</small><code>${escapeHtml(u.lastLoginIp||'Non disponibile')}</code><small>Dispositivo alla registrazione</small><span>${escapeHtml(adminDeviceLabel(u.registrationDevice))}</span><small>Ultimo dispositivo</small><span>${escapeHtml(adminDeviceLabel(u.lastDevice))}</span><small>Rilevato il</small><span>${escapeHtml(fmtAdminDate(u.lastDevice?.at))}</span><small>Origine dati</small><span>${u.lastDevice?.source==='android-app'?'App Android · dati del sistema dichiarati dall’app':'Browser · informazioni limitate'}</span><small>Ultimo accesso</small><span>${escapeHtml(fmtAdminDate(u.lastLoginAt))}</span></div>
+ <p>${escapeHtml(u.email||u.phone||'')} ${u.role==='admin'?' · ADMIN':''}</p><div class="zyro-admin-meta"><small>ID profilo</small><code>${escapeHtml(u.profileId||'Non disponibile')}</code><small>ID interno</small><code>${escapeHtml(u.id)}</code><small>IP alla registrazione</small><code>${escapeHtml(u.registrationIp||'Non disponibile')}</code><small>Registrato il</small><span>${escapeHtml(fmtAdminDate(u.createdAt))}</span><small>Ultimo IP rilevato</small><code>${escapeHtml(u.lastLoginIp||'Non disponibile')}</code><small>Dispositivo alla registrazione</small><span>${escapeHtml(adminDeviceLabel(u.registrationDevice))}</span><small>Ultimo dispositivo</small><span>${escapeHtml(adminDeviceLabel(u.lastDevice))}</span><small>Rilevato il</small><span>${escapeHtml(fmtAdminDate(u.lastDevice?.at))}</span><small>Origine dati</small><span>${u.lastDevice?.source==='android-app'?'App Android · dati del sistema dichiarati dall’app':'Browser · informazioni limitate'}</span><small>Ultimo accesso</small><span>${escapeHtml(fmtAdminDate(u.lastLoginAt))}</span></div>
  ${u.sameIpBannedAccounts?.length?`<p class="zyro-admin-ip-match">IP condiviso con ${u.sameIpBannedAccounts.length} account sospesi. Verifica gli account: una rete condivisa non dimostra la stessa identità.</p><small>ID: ${u.sameIpBannedAccounts.map(escapeHtml).join(', ')}</small>`:''}
- ${u.id===current.me.id?'<small>Account proprietario — non sospendibile.</small>':`<div class="zyro-admin-actions"><button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button><button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button></div>`}
+ ${u.id===current.me.id?'<small>Account proprietario — non sospendibile.</small>':`<div class="zyro-admin-actions"><button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>${current.me.creatorPremium?`<button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button><button type="button" data-admin-role="${escapeHtml(u.id)}">${u.role==='admin'?'Revoca ADMIN':'Nomina ADMIN'}</button><button type="button" data-admin-reset="${escapeHtml(u.id)}">Autorizza nuova password</button>`:''}</div>`}
  <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Riapri scheda':'Chiudi esaminazione'}</button>
  </article>`).join(''):'<p class="setting-description">Nessun account corrispondente alla ricerca.</p>';
  $('adminUsers').querySelectorAll('[data-archive-user]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('user',b.dataset.archiveUser))));
  $('adminUsers').querySelectorAll('[data-admin-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.adminBan))));
  $('adminUsers').querySelectorAll('[data-admin-gift]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeGift(b.dataset.adminGift))));
+ $('adminUsers').querySelectorAll('[data-admin-role]').forEach(b=>b.addEventListener('click',()=>action(()=>changeDelegatedRole(b.dataset.adminRole))));
+ $('adminUsers').querySelectorAll('[data-admin-reset]').forEach(b=>b.addEventListener('click',()=>action(()=>authorizeUserReset(b.dataset.adminReset))));
+ if(!current.me.creatorPremium){$('adminUsers').querySelectorAll('[data-archive-user]').forEach(b=>b.hidden=true);$('adminUsers').querySelectorAll('[data-admin-ban]').forEach(b=>{const u=adminUsersCache.find(x=>x.id===b.dataset.adminBan);if(u?.bannedAt||u?.role!=='user')b.hidden=true;else b.textContent='Sospendi 24 ore';});}
 }
 function showAdminTab(tab){
  if(!current?.me?.isAdmin)return;
@@ -573,15 +576,29 @@ function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Confe
 }
 async function adminChangeBan(id){
  const u=adminUsersCache.find(x=>x.id===id);if(!u)return;
- const ban=!u.bannedAt;
+ const ban=!u.bannedAt;if(current.me.role==='admin'&&(!ban||u.role!=='user')){toast('Operazione riservata al creatore.',true);return;}
  const reason=ban?await zyroOwnerDialog({title:`Sospendi ${u.name}`,description:'Scrivi la motivazione che giustifica la sospensione di questo account.',kind:'reason',submitLabel:'Continua'}):'Rimozione della sospensione';
  if(reason===null)return;
  const confirmed=await zyroOwnerDialog({title:ban?'Sospensione account':'Riattivazione account',description:`Vuoi davvero ${ban?'sospendere':'riattivare'} ${u.name}?`,submitLabel:ban?'Sospendi account':'Riattiva account'});
  if(!confirmed)return;
  const password=await zyroOwnerDialog({title:'Conferma amministratore',description:'Per sicurezza, inserisci la password del tuo account creatore.',kind:'password',submitLabel:'Conferma'});
  if(!password)return;
- await post('/api/admin/ban',{userId:id,banned:ban,reason,password});
+ const duration=ban&&current.me.creatorPremium&&confirm('Sospensione permanente? Annulla per sospendere per sole 24 ore.')?'permanent':'24h';await post('/api/admin/ban',{userId:id,banned:ban,reason,password,duration});
  await adminLoad();toast(ban?'Account sospeso. Accesso revocato.':'Account riattivato.');
+}
+async function changeDelegatedRole(id){
+ if(!current?.me?.creatorPremium)return;const u=adminUsersCache.find(x=>x.id===id);if(!u)return;
+ const enabled=u.role!=='admin';if(!confirm((enabled?'Nominare amministratore ':'Revocare amministratore ')+u.name+'?'))return;
+ const password=await zyroOwnerDialog({title:'Conferma creatore',description:'Conferma con la tua password.',kind:'password'});if(!password)return;
+ await post('/api/admin/role',{userId:id,enabled,password});await adminLoad();toast('Ruolo aggiornato.');
+}
+async function authorizeUserReset(id){
+ if(!current?.me?.creatorPremium)return;const u=adminUsersCache.find(x=>x.id===id);if(!u)return;
+ if(!confirm('Autorizza il recupero solo dopo aver verificato l’identità di '+u.name+'. Il codice è personale e scade dopo 15 minuti.'))return;
+ const password=await zyroOwnerDialog({title:'Conferma creatore',description:'Conferma con la tua password.',kind:'password'});if(!password)return;
+ const result=await post('/api/admin/password-reset',{userId:id,password});
+ const d=document.createElement('dialog'),heading=document.createElement('h3'),p=document.createElement('p'),code=document.createElement('input'),close=document.createElement('button');
+ heading.textContent='Codice monouso di recupero';p.textContent='Consegna questo codice esclusivamente al titolare verificato. Non è la sua password. Scade dopo 15 minuti.';code.value=result.code;code.readOnly=true;code.setAttribute('aria-label','Codice di recupero');close.textContent='Chiudi';close.addEventListener('click',()=>d.close());d.addEventListener('close',()=>d.remove(),{once:true});d.append(heading,p,code,close);document.body.append(d);d.showModal();code.select();
 }
 async function adminChangeGift(id){
  const u=adminUsersCache.find(x=>x.id===id);if(!u)return;
@@ -991,7 +1008,7 @@ async function loadChat(older=false){
 }
 async function sendChat(text,image){if(!chatRoom)return;await post(`/api/chat/${encodeURIComponent(chatRoom.type)}/${encodeURIComponent(chatRoom.id)}`,{text,image});chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';await loadChat();}
 
-function renderSettings(){if(!current)return;$('profileName').textContent=current.me.name;$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isAdmin?'Creatore · Premium incluso':'Account personale';setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();}
+function renderSettings(){if(!current)return;$('profileName').textContent=current.me.name;$('profileEmail').textContent=current.me.email||current.me.phone||'';$('profileAccessLabel').textContent=current.me.creatorPremium?'Creatore · Premium incluso':current.me.role==='admin'?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-admin',current.me.role==='admin');setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();}
 function renderPushTestContacts(){
   const select=$('pushTestRecipient'), button=$('pushTestButton');
   if(!select||!button)return;
@@ -1606,7 +1623,7 @@ async function enablePush(){
   $('pushStatus').textContent='Notifiche abilitate su questo dispositivo (compatibilità e consegna non garantite).';toast('Notifiche SOS abilitate.');
 }
 function base64ToBytes(base64){const padding='='.repeat((4-base64.length%4)%4);const binary=atob((base64+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(binary,x=>x.charCodeAt(0));}
-function setMode(m){authMode=m;document.querySelectorAll('.auth-tab').forEach(b=>{const yes=b.dataset.mode===m;b.classList.toggle('active',yes);b.setAttribute('aria-selected',String(yes));});$('nameField').classList.toggle('hidden',m==='login');$('name').required=m==='register';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authSubmit').innerHTML=m==='login'?'Entra nella tua cerchia <span>→</span>':'Crea il mio account <span>→</span>';}
+function setMode(m){authMode=m;queueMicrotask(syncPhoneFields);document.querySelectorAll('.auth-tab').forEach(b=>{const yes=b.dataset.mode===m;b.classList.toggle('active',yes);b.setAttribute('aria-selected',String(yes));});$('nameField').classList.toggle('hidden',m==='login');$('name').required=m==='register';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authSubmit').innerHTML=m==='login'?'Entra nella tua cerchia <span>→</span>':'Crea il mio account <span>→</span>';}
 // ZYRO 360 V14.2 — simple 2D cartography for browsers without WebGL or external JS libraries.
 // Real raster tiles, requested via the existing authenticated /api/map-tile route.
 // Map location is read from GPS; it is only sent to the server when the user opts into sharing.
@@ -2914,7 +2931,7 @@ async function init(){
   inviteFromLink=null;
   document.querySelectorAll('.auth-tab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
   $('authForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
-    const payload={email:$('email').value.trim(),password:$('password').value,device:currentDeviceInfo()};if(authMode==='register'){payload.name=$('name').value.trim();}
+    const payload={identifier:$('email').value.trim(),password:$('password').value,device:currentDeviceInfo()};if(authMode==='register'){payload.name=$('name').value.trim();payload.smsCode=$('zyroSmsCode')?.value.trim()||'';}
     $('authSubmit').disabled=true;try{await post(authMode==='login'?'/api/login':'/api/register',payload);const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');toast('Benvenuto in Zyro 360!');}finally{$('authSubmit').disabled=false;}
   });});
   document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
@@ -3213,7 +3230,7 @@ async function init(){
       if(!confirm('Eliminare definitivamente account e dati ZYRO 360? Posizione, SOS e protezioni si interromperanno. Questa operazione non può essere annullata.'))return;
       const button=event.currentTarget?.querySelector('button')||$('deleteAccountForm').querySelector('button');button.disabled=true;
       try{
-        await post('/api/account/delete',{email:current.me.email,password:$('deleteAccountPassword').value,confirmation:$('deleteAccountConfirmation').value});
+        await post('/api/account/delete',{identifier:current.me.email||current.me.phone,password:$('deleteAccountPassword').value,confirmation:$('deleteAccountConfirmation').value});
         stopListening();stopAudio();stopSiren();
         try{if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});}catch{}
         pickArmed=false;window.removeEventListener('devicemotion',motionListener);
@@ -3390,3 +3407,24 @@ init();
 
 
 
+
+let smsAvailable=false;
+function syncPhoneFields(){
+ const input=$('email'),wrap=$('zyroSmsFields');if(!input||!wrap)return;
+ const phone=authMode==='register'&&input.value.trim().startsWith('+');
+ wrap.hidden=!phone;const field=$('zyroSmsCode');field.required=phone;
+ if(!phone)field.value='';
+ $('zyroSmsSend').disabled=!smsAvailable;
+}
+function setupPhoneAuth(){
+ const input=$('email'),send=$('zyroSmsSend');if(!input||!send)return;
+ input.addEventListener('input',()=>{if($('zyroSmsCode'))$('zyroSmsCode').value='';syncPhoneFields();});
+ api('/api/auth/options').then(d=>{smsAvailable=d.phoneAvailable===true;syncPhoneFields();}).catch(()=>{});
+ send.addEventListener('click',()=>action(async()=>{send.disabled=true;try{await post('/api/auth/sms',{phone:input.value});$('zyroSmsStatus').textContent='Codice inviato. Inseriscilo qui sotto.';}finally{setTimeout(()=>{send.disabled=!smsAvailable;},60000);}}));
+ $('zyroForgotPassword')?.addEventListener('click',()=>{
+  const dialog=document.createElement('dialog'),form=document.createElement('form');dialog.setAttribute('aria-label','Reimposta password');
+  form.innerHTML='<h3>Reimposta password</h3><p>Chiedi al creatore un codice di recupero dopo la verifica della tua identità.</p><label>Email o telefono<input name="identifier" required autocomplete="username"></label><label>Codice monouso<input name="code" required autocomplete="one-time-code"></label><label>Nuova password<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label><button type="submit">Reimposta password</button><button type="button" data-cancel>Chiudi</button>';
+  form.elements.identifier.value=input.value;form.querySelector('[data-cancel]').onclick=()=>dialog.close();form.onsubmit=e=>{e.preventDefault();void action(async()=>{await post('/api/auth/reset',Object.fromEntries(new FormData(form)));dialog.close();toast('Password reimpostata. Accedi con la nuova password.');});};dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.append(form);document.body.append(dialog);dialog.showModal();
+ });syncPhoneFields();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupPhoneAuth,{once:true});else setupPhoneAuth();
