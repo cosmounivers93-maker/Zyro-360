@@ -1,3 +1,5 @@
+import {createHttpCalls} from './http-voice-calls.mjs';
+import {notificationProfile} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
 import {installReportMessaging} from './report-messaging.mjs';
@@ -946,12 +948,7 @@ async function sendFcm(recipients,title,body,kind='general') {
         notification:{title:String(title).slice(0,100),body:String(body).slice(0,300)},
         android:{
           priority:'high',ttl:kind==='sos'?300000:120000,
-          notification:{
-            channelId:kind==='sos'?'zyro_sos_alarm_v1062':kind==='pickpocket'?'zyro_sos_v2':kind==='chat'?'zyro_chat_v2':'zyro_updates',
-            priority:kind==='sos'||kind==='pickpocket'?'high':'default',
-            ...(kind==='sos'?{sound:'zyro_sos_alarm_1s',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,420,140,420]}:{defaultSound:true,defaultVibrateTimings:true}),
-            visibility:'private'
-          }
+          notification:notificationProfile(entry,kind)
         },
         data:{kind,destination:'/'}
       }).then(()=>{accepted++;}).catch(err=>{
@@ -1027,10 +1024,11 @@ app.post('/api/push/android/register',requireAuth,limit,(req,res)=>{
   const sid=getCookie(req,'cs_session'),session=sid&&hash(sid);
   if(!session||!db.sessions[session]||db.sessions[session].userId!==req.user.id)
     return res.status(401).json({error:'Sessione non valida.'});
+  const previous=(req.user.fcmTokens||[]).find(x=>x.token===deviceToken&&x.session===session);
   // A phone moving between accounts must not continue receiving old accounts' alerts.
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
-  const registered={token:deviceToken,session,at:now()};
+  const registered={token:deviceToken,session,at:now(),channels:req.body?.notificationChannels==='zyro-v2007'?'zyro-v2007':previous?.channels==='zyro-v2007'?'zyro-v2007':'legacy'};
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true});
@@ -1805,6 +1803,49 @@ app.post('/api/pickpocket/stop', requireAuth, limit, (req,res) => {
   for (const id of alertAudience(alert)) for (const ws of connections(id)) sendSocket(ws,{type:'sos-ended',userId:req.user.id});
   res.json({ok:true});
 });
+// Calls do not depend on premium and cannot bypass contact blocks.
+const callsEnabled=()=>process.env.ZYRO_VOICE_CALLS_ENABLED==='true';
+const voiceHttp=createHttpCalls({
+ allowed:(a,b)=>a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b)&&!privateContactBlocked(db.users[a],db.users[b]),
+ sessionLive:(u,s)=>!!s&&db.sessions[s]?.userId===u&&db.sessions[s].expiresAt>now()&&!deletingAccounts.has(u),
+ name:u=>cleanText(db.users[u]?.name||'Contatto',36),
+ iceServers:()=>{
+  // TURN credentials must be provisioned before live cross-network testing.
+  // Optional time-limited TURN credentials are generated on the server.
+  const urls=String(process.env.ZYRO_TURN_URLS||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:/.test(x)).slice(0,4);
+  const secret=String(process.env.ZYRO_TURN_SECRET||'');
+  if(!urls.length||!secret)return [{urls:'stun:stun.l.google.com:19302'}];
+  const username=String(Math.floor(now()/1000)+3600)+':zyro';
+  return [{urls,username,credential:crypto.createHmac('sha1',secret).update(username).digest('base64')}];
+ },
+ ended:async c=>{
+   if(!fcmReady)return;
+   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>entry.channels==='zyro-v2007').map(entry=>firebaseAdmin.messaging().send({
+    token:entry.token,android:{priority:'high',ttl:40000},data:{kind:'call-ended',callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
+   })));
+ },
+ ring:async c=>{
+  if(!fcmReady||!callsEnabled()||c.expires<=now())return;
+  const title='Chiamata in arrivo',body=cleanText(db.users[c.caller]?.name||'Contatto',36)+' ti sta chiamando';
+  await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>entry.channels==='zyro-v2007').map(entry=>firebaseAdmin.messaging().send({
+    token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now())},
+    data:{kind:'call',title,body,callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
+  })));
+ }
+});
+setInterval(voiceHttp.sweep,1000).unref();
+const callRate=new Map();
+app.post('/api/calls/:action',requireAuth,(req,res)=>{
+ if(!callsEnabled())return res.status(404).json({error:'Chiamate non ancora disponibili.'});
+ const sid=getCookie(req,'cs_session'),session=sid&&hash(sid),minute=Math.floor(now()/60000),key=req.user.id;
+ const bucket=callRate.get(key);const n=bucket?.minute===minute?bucket.n+1:1;
+ if(n>200)return res.status(429).json({error:'Troppe richieste di chiamata.'});
+ callRate.set(key,{minute,n});
+ const result=voiceHttp.handle(key,session,req.params.action,req.body||{});
+ if(result.error)return res.status(result.status).json({error:result.error});
+ res.json({ok:true,call:result.call});
+});
+setInterval(()=>{const minute=Math.floor(now()/60000);for(const [key,value] of callRate)if(value.minute<minute-1)callRate.delete(key);},60000).unref();
 app.use(express.static(path.join(root,'public'),{maxAge:0, etag:true}));
 app.get('*', (req,res) => res.sendFile(path.join(root,'public','index.html')));
 const server = http.createServer(app);
