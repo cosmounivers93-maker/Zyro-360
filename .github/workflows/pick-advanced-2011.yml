@@ -1,0 +1,17 @@
+name: Pick Pocket advanced consent 2011
+on:
+  push:
+    branches: [fix/pick-advanced-2011]
+  pull_request:
+    paths: ['server.mjs','pick-advanced-access.mjs','public/app.js','public/index.html','test/pick-advanced-2011.test.mjs']
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.mjs && node --check public/app.js
+      - run: node --test test/pick-advanced-2011.test.mjs test/background-call-2010.test.mjs test/contact-profile-http.test.mjs test/group-invite-http-2009.test.mjs test/voice-pilot-http-2008.test.mjs

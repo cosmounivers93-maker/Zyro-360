@@ -1,4 +1,5 @@
 import {createHttpCalls} from './http-voice-calls.mjs';
+import {advancedTheftAccess} from './pick-advanced-access.mjs';
 import {notificationProfile,callPushPayload} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
@@ -235,15 +236,8 @@ function pruneDisconnectedPermissions(){
        !(db.users[owner]?.pickRemoteContacts||[]).includes(cmd.by))
       delete db.pickRemoteCommands[owner];
 }
-function remoteAccessFor(owner,id){
-  const circle=owner&&id!==owner.id&&sharedCircle(owner.id,id);
-  const legacy=owner?.pickRemoteContacts||[];
-  const ring=owner?.pickRemoteRingContacts??legacy;
-  const lock=owner?.pickRemoteLockContacts??legacy;
-  return {
-    ring:!!circle && owner.pickRemoteEnabled===true && ring.includes(id) && familyActive(owner),
-    lock:!!circle && owner.pickRemoteEnabled===true && lock.includes(id) && familyActive(owner)
-  };
+function remoteAccessFor(owner,id,alert){
+  return advancedTheftAccess(owner,id,alert,Boolean(owner&&sharedCircle(owner.id,id)),Boolean(owner&&familyActive(owner)));
 }
 function sosAudioAccessFor(owner,id){
   return !!owner&&id!==owner.id&&sharedCircle(owner.id,id)&&
@@ -297,10 +291,8 @@ function stateFor(id) {
     id: a.id, userId: a.userId, name: db.users[a.userId]?.name || 'Contatto',
     startedAt: a.startedAt, kind: a.kind || 'sos',
     hasAudio:Boolean(a.hasAudio) && (a.userId===id || sosAudioAccessFor(db.users[a.userId],id)),
-    remoteActions:a.kind==='pickpocket'?remoteAccessFor(db.users[a.userId],id):{ring:false,lock:false},
-    remoteActionsAuthorized:a.kind==='pickpocket' &&
-      Object.values(remoteAccessFor(db.users[a.userId],id)).some(Boolean) &&
-      (a.recipients||[]).includes(id),
+    remoteActions:remoteAccessFor(db.users[a.userId],id,a),
+    remoteActionsAuthorized:Object.values(remoteAccessFor(db.users[a.userId],id,a)).some(Boolean),
     address:a.address||null, location: (mayViewSharedGps(db.users[a.userId],id) || a.recipients?.includes(id)) ? (locations.get(a.userId)||null) : null
   })).sort((a,b) => b.startedAt - a.startedAt);
   const myInvites = Object.values(db.profileInvites||{}).filter(inv => inv && inv.expiresAt>now() && (inv.to===id || inv.from===id)).map(inv=>({
@@ -1515,7 +1507,8 @@ app.post('/api/settings/contact-access',requireAuth,limit,(req,res)=>{
   req.user.pickRemoteLockContacts=[...lock].slice(0,60);
   req.user.pickRemoteContacts=[...new Set([...ring,...lock])].slice(0,60);
   req.user.pickRemoteEnabled=req.user.pickRemoteContacts.length>0;
-  if(!req.user.pickRemoteEnabled||!req.user.pickRemoteContacts.includes(otherId))
+  const pending=db.pickRemoteCommands[req.user.id];
+  if(pending&&!remoteAccessFor(req.user,pending.by,active)[pending.action])
     delete db.pickRemoteCommands[req.user.id];
   if(active?.kind==='sos'){
     // Revoke this listener on the server, including existing relayed audio.
@@ -1771,7 +1764,7 @@ app.post('/api/pickpocket/remote/request',requireAuth,limit,async(req,res)=>{
   const alert=owner&&currentAlert(ownerId);
   if(!owner||req.user.id===ownerId||!['lock','ring'].includes(action)||
      !familyActive(owner)||owner.pickRemoteEnabled!==true||
-     !remoteAccessFor(owner,req.user.id)[action]||
+     !remoteAccessFor(owner,req.user.id,alert)[action]||
      !sharedCircle(ownerId,req.user.id)||!alert||alert.kind!=='pickpocket'||
      !alert.active||!alert.recipients?.includes(req.user.id))
     return res.status(403).json({error:'Comando non autorizzato oppure allarme Pick Pocket non attivo.'});
@@ -1812,7 +1805,7 @@ app.post('/api/pickpocket/remote/consume',requireAuth,(req,res)=>{
   const valid=command.expiresAt>now() && alert?.active &&
      alert.id===command.alertId && alert.kind==='pickpocket' &&
      req.user.pickRemoteEnabled===true && familyActive(req.user) &&
-     remoteAccessFor(req.user,command.by)[command.action] &&
+     remoteAccessFor(req.user,command.by,alert)[command.action] &&
      alert.recipients?.includes(command.by) && sharedCircle(req.user.id,command.by);
   save();
   res.json(valid?{ok:true,action:command.action}:{ok:false});
@@ -1825,11 +1818,22 @@ app.post('/api/pickpocket/start', requireAuth, limit, (req,res) => {
   if (!Array.isArray(ids) || ids.length > 60 || !ids.every(id => typeof id === 'string' && id.length < 100)) return res.status(400).json({error:'Destinatari non validi.'});
   const recipients = [...new Set(ids)];
   if (recipients.some(id => id === req.user.id || !sharedCircle(req.user.id,id))) return res.status(403).json({error:'Puoi avvisare solo membri delle tue cerchie.'});
-  const alert = {id:token(12),userId:req.user.id,kind:'pickpocket',recipients,active:true,startedAt:now(),hasAudio:false};
+  // Old clients and missing/false flags never authorize remote actions.
+  const alert = {id:token(12),userId:req.user.id,kind:'pickpocket',recipients,active:true,startedAt:now(),hasAudio:false,advancedProtection:req.body.advancedProtection===true};
   db.alerts[alert.id]=alert;
   save(); refreshRelated(req.user.id);
   if (recipients.length) void notifyContacts(req.user.id,req.user.name, recipients, true).catch(()=>{});
   res.json({ok:true,id:alert.id,notifiedUsers:recipients.length});
+});
+// Revocation is one-way for an existing incident; only a new detection may opt in.
+app.post('/api/pickpocket/advanced/revoke', requireAuth, limit, (req,res) => {
+  const alert=currentAlert(req.user.id);
+  if(alert?.kind==='pickpocket'&&alert.advancedProtection===true){
+    alert.advancedProtection=false;
+    delete db.pickRemoteCommands[req.user.id];
+    save();refreshRelated(req.user.id);
+  }
+  res.json({ok:true});
 });
 app.post('/api/pickpocket/stop', requireAuth, limit, (req,res) => {
   const password=String(req.body.password || '');

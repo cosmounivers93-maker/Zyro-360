@@ -2834,8 +2834,8 @@ function renderInvitedPeople(){
    addToggle('gps','Può vedere il mio GPS','Solo quando attivo la posizione LIVE.',sets.gps.has(member.id));
    addToggle('sos','Riceve i miei SOS','Notifiche di emergenza selezionate da te.',sets.sos.has(member.id));
    addToggle('audio','Può ascoltare il mio microfono durante SOS','Piano unico ZYRO 360: consenso valido solo durante un SOS attivo e revocabile.',sets.audio.has(member.id)&&current.me.sosAudioConsent===true);
-   addToggle('ring','Può far squillare il mio telefono','Piano unico ZYRO 360: durante un allarme Pick Pocket attivo e con consenso.',sets.ring.has(member.id));
-   addToggle('lock','Può bloccare il mio telefono da remoto','Piano unico ZYRO 360: richiede il permesso di amministratore Android.',sets.lock.has(member.id));
+   addToggle('ring','Può far squillare il mio telefono','Solo durante un allarme con Protezione avanzata attiva. Permesso revocabile in qualsiasi momento.',sets.ring.has(member.id));
+   addToggle('lock','Può bloccare il mio telefono da remoto','Solo durante un allarme con Protezione avanzata attiva e autorizzazione Android. Permesso revocabile.',sets.lock.has(member.id));
    card.append(options);root.append(card);
  }
  if(current.me.sos){const n=document.createElement('p');n.className='setting-description';
@@ -3479,7 +3479,7 @@ async function zyroWelcomeBeforeStart(){
 // Copy compatibility for already-installed Android releases: the advanced
 // Pick Pocket panel is inserted asynchronously by its native WebView asset.
 (function zyroUnifiedPickPocketCopy(){
- const updated="Blocco automatico, squillo e blocco remoto inclusi nell’abbonamento unico ZYRO 360 da 2,99 €/mese, con autorizzazione del proprietario e permessi Android. Le protezioni sono facoltative.";
+ const updated="La protezione avanzata blocca automaticamente lo schermo in caso di possibile furto. Soltanto se è attiva, i contatti da te autorizzati possono richiedere squillo o blocco da remoto durante l’allarme. Gestisci e revoca i singoli permessi in Profilo → Impostazioni aggiuntive → Persone invitate. Tutto è facoltativo.";
  function patch(){
    const panel=document.getElementById('zyroPickAdvancedV137');
    if(!panel)return false;
