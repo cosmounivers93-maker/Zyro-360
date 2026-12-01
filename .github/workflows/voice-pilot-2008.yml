@@ -1,0 +1,17 @@
+name: Creator contact voice pilot 2008
+on:
+  push:
+    branches: ['fix/voice-pilot-2008']
+  pull_request:
+    paths: ['notification-channels.mjs','http-voice-calls.mjs','server.mjs','test/notification-voice-2007.test.mjs']
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.mjs && node --check public/app.js && node --check public/zyro-contact-profiles-v2005.js
+      - run: node --test test/notification-voice-2007.test.mjs test/contact-profile.test.mjs test/contact-profile-http.test.mjs test/chat-view.test.mjs test/voice-pilot-http-2008.test.mjs
