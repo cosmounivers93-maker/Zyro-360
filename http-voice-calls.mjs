@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 
 // Volatile audio-only calls. Session-bound signaling; no media or SDP persisted.
-export function createHttpCalls({allowed,sessionLive,name,ring=()=>{},clock=Date.now,id=randomUUID,iceServers=()=>[]}){
+export function createHttpCalls({allowed,sessionLive,name,ring=()=>{},ended=()=>{},clock=Date.now,id=randomUUID,iceServers=()=>[]}){
  const calls=new Map(),active=new Map(),lastStart=new Map();
  const fail=(status,message)=>({status,error:message});
  const ok=call=>({status:200,call});
@@ -11,6 +11,7 @@ export function createHttpCalls({allowed,sessionLive,name,ring=()=>{},clock=Date
   if(c.status==='ended')return;
   c.status='ended';c.reason=reason;c.finished=clock();c.signals={};c.last={};
   for(const u of [c.a,c.b])if(active.get(u)===c.id)active.delete(u);
+  Promise.resolve().then(()=>ended({id:c.id,callee:c.b,expires:c.expires})).catch(()=>{});
  }
  function sweep(){
   const t=clock();
@@ -55,7 +56,7 @@ export function createHttpCalls({allowed,sessionLive,name,ring=()=>{},clock=Date
   if(action==='end'){finish(c,c.status==='ringing'&&u===c.b?'declined':'ended');return ok(view(c,u));}
   if(action==='accept'){
    if(u!==c.b||c.status!=='ringing')return fail(409,'Chiamata non disponibile.');
-   c.bs=session;c.status='accepted';c.acceptedAt=t;c.last={[c.a]:t,[c.b]:t};return ok(view(c,u));
+   c.bs=session;c.status='accepted';Promise.resolve().then(()=>ended({id:c.id,callee:c.b,expires:c.expires})).catch(()=>{});c.acceptedAt=t;c.last={[c.a]:t,[c.b]:t};return ok(view(c,u));
   }
   if(c.status!=='accepted')return fail(409,'Rispondi prima alla chiamata.');
   const sig=body.signal,queue=c.signals[other(c,u)];
