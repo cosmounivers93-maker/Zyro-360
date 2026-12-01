@@ -1,0 +1,40 @@
+name: ZYRO 360 - Archivio condiviso 1120.3 e test permessi
+on:
+  push:
+    branches: ['feature/admin-archive-v1120-3']
+    paths:
+      - 'server.mjs'
+      - 'report-messaging.mjs'
+      - 'public/zyro-moderation-v1.js'
+      - '.github/workflows/admin-archive-v1120-3.yml'
+      - 'public/index.html'
+      - 'public/app.js'
+      - 'public/zyro-id-admin-v1.css'
+      - 'public/zyro-admin-glass-v1120.css'
+      - 'public/app-2-22-1086/index.html'
+      - 'tests/**'
+      - 'test/**'
+      - '.github/workflows/profile-id-admin-original.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  safe-original-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dipendenze backend
+        run: npm install --no-audit --no-fund
+      - name: Sintassi server e client originali
+        run: |
+          node --check server.mjs
+          node --check public/app.js
+          node --check play-billing.mjs
+      - name: Test reale con quattro account isolati e amministratore
+        run: node --test tests/profile-id-invites-owner-original-ui.test.mjs
+      - name: Controllo grafica riservata agli amministratori
+        run: node --test tests/admin-glass-v1120.test.mjs tests/report-messaging.test.mjs tests/admin-status-completion.test.mjs
