@@ -413,13 +413,16 @@ function setState(data){
 }
 // Admin UI is only an interface. Every admin endpoint separately verifies the owner's server-side user ID.
 function renderAdminAccess(){
- const admin=Boolean(current?.me?.isAdmin);
+ const admin=Boolean(current?.me?.isAdmin), owner=current?.me?.isOwner===true || current?.me?.creatorPremium===true;
+ const panel=$('zyroAdminPanel');panel.dataset.adminRole=owner?'owner':admin?'delegate':'user';
+ const role=$('zyroAdminRole');if(role){role.textContent=owner?'CREATORE · ADMIN':'ADMIN DELEGATO';role.hidden=!admin;}
+ const access=$('zyroAdminAccess');if(access)access.textContent=owner?'Gestione completa · nomina e revoca ADMIN · regali Premium':'Moderazione e dati account · ruoli e regali Premium riservati al creatore';
  $('zyroAdminPanel').classList.toggle('hidden',!admin);
  $('myAccountId').textContent=current?.me?.profileId||'';
  const adminMenu=$('reportMenuItem');
  if(adminMenu){adminMenu.classList.remove('hidden');adminMenu.dataset.settingsTarget=admin?'admin':'reports';adminMenu.querySelector('span:nth-child(2)').innerHTML=admin?'Centro amministratore<small>Segnalazioni e utenti registrati</small>':'Segnala un utente<small>Invia una segnalazione privata</small>';}
 
- $('premiumPanel')?.classList.toggle('zyro-premium-owner',admin);
+ $('premiumPanel')?.classList.toggle('zyro-premium-owner',owner);
  // The owner's diagnostics should load even if the WebSocket never connects.
  if(admin && !adminLoaded && !adminLoadPending && Date.now()-adminLastAttemptAt>10000)scheduleAdminUsersRefresh();
  if(!admin){adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Mostra archiviate';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
@@ -446,14 +449,15 @@ function renderAdminUsers(){
  const term=$('adminFilter').value.trim().toLowerCase();
  const users=adminUsersCache.filter(u=>Boolean(u.adminArchivedAt)===adminArchivedView).filter(u=>[u.name,u.email,u.id,u.profileId,u.lastLoginIp,u.registrationIp,u.lastDevice?.manufacturer,u.lastDevice?.model].some(v=>String(v||'').toLowerCase().includes(term)));
  $('adminUsers').innerHTML=users.length?users.map(u=>`<article class="zyro-admin-user">
- <div class="zyro-admin-user-title"><b>${escapeHtml(u.name)}</b><span class="zyro-admin-chip ${u.bannedAt?'is-banned':u.premiumGiftLifetime?'is-gift':''}">${u.bannedAt?'Sospeso':u.premiumGiftLifetime?'Accesso a vita':u.premiumActive?'Piano attivo':'Standard'}</span></div>
+ <div class="zyro-admin-user-title"><b>${escapeHtml(u.name)}${u.isOwner?' <span class="zyro-role-chip">CREATORE · ADMIN</span>':u.isDelegated?' <span class="zyro-role-chip">ADMIN</span>':''}</b><span class="zyro-admin-chip ${u.bannedAt?'is-banned':u.premiumGiftLifetime?'is-gift':''}">${u.bannedAt?'Sospeso':u.premiumGiftLifetime?'Accesso a vita':u.premiumActive?'Piano attivo':'Standard'}</span></div>
  <p>${escapeHtml(u.email)}</p><div class="zyro-admin-meta"><small>ID profilo</small><code>${escapeHtml(u.profileId||'Non disponibile')}</code><small>ID interno</small><code>${escapeHtml(u.id)}</code><small>IP alla registrazione</small><code>${escapeHtml(u.registrationIp||'Non disponibile')}</code><small>Registrato il</small><span>${escapeHtml(fmtAdminDate(u.createdAt))}</span><small>Ultimo IP rilevato</small><code>${escapeHtml(u.lastLoginIp||'Non disponibile')}</code><small>Dispositivo alla registrazione</small><span>${escapeHtml(adminDeviceLabel(u.registrationDevice))}</span><small>Ultimo dispositivo</small><span>${escapeHtml(adminDeviceLabel(u.lastDevice))}</span><small>Rilevato il</small><span>${escapeHtml(fmtAdminDate(u.lastDevice?.at))}</span><small>Origine dati</small><span>${u.lastDevice?.source==='android-app'?'App Android · dati del sistema dichiarati dall’app':'Browser · informazioni limitate'}</span><small>Ultimo accesso</small><span>${escapeHtml(fmtAdminDate(u.lastLoginAt))}</span></div>
  ${u.sameIpBannedAccounts?.length?`<p class="zyro-admin-ip-match">IP condiviso con ${u.sameIpBannedAccounts.length} account sospesi. Verifica gli account: una rete condivisa non dimostra la stessa identità.</p><small>ID: ${u.sameIpBannedAccounts.map(escapeHtml).join(', ')}</small>`:''}
- ${u.id===current.me.id?'<small>Account proprietario — non sospendibile.</small>':`<div class="zyro-admin-actions"><button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button><button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button></div>`}
- <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Riapri scheda':'Chiudi esaminazione'}</button>
+ ${u.isOwner||u.id===current.me.id?'<small>Account protetto — non sospendibile.</small>':`<div class="zyro-admin-actions">${(!u.isDelegated||current.me.isOwner)?`<button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}${current.me.isOwner?`<button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button>${(!u.bannedAt||u.isDelegated)?`<button type="button" class="zyro-admin-role-action" data-admin-role="${escapeHtml(u.id)}">${u.isDelegated?'Revoca ADMIN':'Nomina ADMIN'}</button>`:''}`:''}</div>`}
+ ${current.me.isOwner||(!u.isOwner&&!u.isDelegated)?`<button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Riapri scheda':'Chiudi esaminazione'}</button>`:''}
  </article>`).join(''):'<p class="setting-description">Nessun account corrispondente alla ricerca.</p>';
  $('adminUsers').querySelectorAll('[data-archive-user]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('user',b.dataset.archiveUser))));
  $('adminUsers').querySelectorAll('[data-admin-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.adminBan))));
+ $('adminUsers').querySelectorAll('[data-admin-role]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeRole(b.dataset.adminRole))));
  $('adminUsers').querySelectorAll('[data-admin-gift]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeGift(b.dataset.adminGift))));
 }
 function showAdminTab(tab){
@@ -507,14 +511,14 @@ async function adminLoad(){
   <dl class="zyro-admin-report-data"><dt>Email</dt><dd>${escapeHtml(u?.email||'Non disponibile')}</dd><dt>ID utente</dt><dd>${escapeHtml(r.userId)}</dd><dt>IP registrazione</dt><dd>${escapeHtml(u?.registrationIp||'Non disponibile')}</dd><dt>Ultimo IP rilevato</dt><dd>${escapeHtml(u?.lastLoginIp||'Non disponibile')}</dd><dt>Ultimo accesso</dt><dd>${escapeHtml(fmtAdminDate(u?.lastLoginAt))}</dd><dt>Dispositivo utente</dt><dd>${escapeHtml(adminDeviceLabel(u?.lastDevice))}</dd><dt>Ricevuta il</dt><dd>${escapeHtml(fmtAdminDate(r.at))}</dd></dl>
   <p class="zyro-admin-report-label">Messaggio della segnalazione</p><blockquote class="zyro-admin-message">${escapeHtml(r.reason)}</blockquote>
   <small>Inviata da ${escapeHtml(reporter?.name||r.reporterId)} · ID ${escapeHtml(r.reporterId)}</small>
-  <div class="zyro-admin-actions">${r.status==='open'?`<button type="button" data-admin-review="${escapeHtml(r.id)}">Segna come esaminata</button>`:''}${u && u.id!==current.me.id?`<button type="button" data-report-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}</div><button type="button" class="zyro-admin-archive" data-archive-report="${escapeHtml(r.id)}">${adminArchivedView?'Riapri segnalazione':'Chiudi esaminazione'}</button></article>`;
+  <div class="zyro-admin-actions">${r.status==='open'?`<button type="button" data-admin-review="${escapeHtml(r.id)}">Segna come esaminata</button>`:''}${u && u.id!==current.me.id && !u.isOwner && (!u.isDelegated||current.me.isOwner)?`<button type="button" data-report-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}</div><button type="button" class="zyro-admin-archive" data-archive-report="${escapeHtml(r.id)}">${adminArchivedView?'Riapri segnalazione':'Chiudi esaminazione'}</button></article>`;
  }).join(''):'<div class="zyro-admin-empty">Nessuna segnalazione ricevuta.</div>';
  $('adminReports').querySelectorAll('[data-archive-report]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('report',b.dataset.archiveReport))));
  $('adminReports').querySelectorAll('[data-admin-review]').forEach(b=>b.addEventListener('click',()=>action(()=>adminReview(b.dataset.adminReview))));
  $('adminReports').querySelectorAll('[data-report-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.reportBan))));
  window.ZyroModeration?.renderAdmin(reports,adminLoad);
  $('adminAudit').innerHTML=(data.audit||[]).map(a=>`<p><b>${escapeHtml(a.kind)}</b> · ${escapeHtml(a.for||'')} · ${escapeHtml(fmtAdminDate(a.at))}</p>`).join('')||'<p>Nessuna azione registrata.</p>';
- $('adminStatus').textContent=`${adminUsersCache.length} account registrati. Dati aggiornati alle ${new Date().toLocaleTimeString('it-IT')}. Accesso riservato al proprietario.`;
+ $('adminStatus').textContent=`${adminUsersCache.length} account registrati. Dati aggiornati alle ${new Date().toLocaleTimeString('it-IT')}. Accesso riservato agli amministratori autorizzati.`;
  }catch(error){
    if(current?.me?.isAdmin && current.me.id===expectedAdminId){
      const reason=controller.signal.aborted?'Il server non ha risposto entro 15 secondi':error.message;
@@ -578,12 +582,24 @@ async function adminChangeBan(id){
  if(reason===null)return;
  const confirmed=await zyroOwnerDialog({title:ban?'Sospensione account':'Riattivazione account',description:`Vuoi davvero ${ban?'sospendere':'riattivare'} ${u.name}?`,submitLabel:ban?'Sospendi account':'Riattiva account'});
  if(!confirmed)return;
- const password=await zyroOwnerDialog({title:'Conferma amministratore',description:'Per sicurezza, inserisci la password del tuo account creatore.',kind:'password',submitLabel:'Conferma'});
+ const password=await zyroOwnerDialog({title:'Conferma amministratore',description:'Per sicurezza, inserisci la password del tuo account amministratore.',kind:'password',submitLabel:'Conferma'});
  if(!password)return;
  await post('/api/admin/ban',{userId:id,banned:ban,reason,password});
  await adminLoad();toast(ban?'Account sospeso. Accesso revocato.':'Account riattivato.');
 }
+async function adminChangeRole(id){
+ if(current?.me?.isOwner!==true)return;
+ const u=adminUsersCache.find(x=>x.id===id);if(!u||u.isOwner)return;
+ const enabled=!u.isDelegated;
+ const confirmed=await zyroOwnerDialog({title:enabled?'Nomina ADMIN':'Revoca ADMIN',description:enabled?'Autorizzare '+u.name+' a moderare e consultare i dati amministrativi degli utenti? Non potrà assegnare ruoli o Premium gratuito.':'Revocare immediatamente tutti i permessi amministrativi di '+u.name+'?',submitLabel:enabled?'Nomina ADMIN':'Revoca ADMIN'});
+ if(!confirmed)return;
+ const password=await zyroOwnerDialog({title:'Conferma creatore',description:'Inserisci la password del tuo account creatore.',kind:'password',submitLabel:'Conferma'});
+ if(!password)return;
+ await post('/api/admin/role',{userId:id,enabled,password});
+ await adminLoad();toast(enabled?'Amministratore nominato.':'Permessi amministrativi revocati.');
+}
 async function adminChangeGift(id){
+ if(current?.me?.isOwner!==true)return;
  const u=adminUsersCache.find(x=>x.id===id);if(!u)return;
  const enabled=!u.premiumGiftLifetime;
  const confirmed=await zyroOwnerDialog({title:enabled?'Regala accesso a vita':'Revoca Premium a vita',description:`${enabled?'Assegnare Premium gratuito a vita a':'Revocare il regalo Premium a'} ${u.name}?`,submitLabel:enabled?'Regala Premium':'Revoca Premium'});
@@ -991,7 +1007,7 @@ async function loadChat(older=false){
 }
 async function sendChat(text,image){if(!chatRoom)return;await post(`/api/chat/${encodeURIComponent(chatRoom.type)}/${encodeURIComponent(chatRoom.id)}`,{text,image});chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';await loadChat();}
 
-function renderSettings(){if(!current)return;$('profileName').textContent=current.me.name;$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isAdmin?'Creatore · Premium incluso':'Account personale';setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();}
+function renderSettings(){if(!current)return;$('profileName').textContent=current.me.name;$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-chip',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();}
 function renderPushTestContacts(){
   const select=$('pushTestRecipient'), button=$('pushTestButton');
   if(!select||!button)return;

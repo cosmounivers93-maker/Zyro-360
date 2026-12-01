@@ -128,7 +128,7 @@ const now = () => Date.now();
 // Google Play receipts are verified by the backend; client flags cannot grant access.
 // Entitlements are server-owned. Subscription verification will set plan + expiry.
 const premiumPlan = user => {
- if(isAdmin(user)||user?.premiumGiftLifetime===true)return 'family';
+ if(isOwner(user)||user?.premiumGiftLifetime===true)return 'family';
  const receipt=paidReceipt(user);
  const legacy=Number(user?.premiumUntil||0)>now()?(user.premiumPlan==='family'?'family':'personal'):'free';
  if(receipt?.plan==='family'||legacy==='family')return 'family';
@@ -139,7 +139,10 @@ const premiumActive = user => premiumPlan(user)!=='free';
 // The new Google Play product/price migration is deliberately a separate final step.
 const familyActive = user => premiumActive(user);
 const planFeatures = user => ({sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user)});
-const isAdmin = user => Boolean(ADMIN_ID && user && user.id === ADMIN_ID && !user.bannedAt);
+const isOwner = user => Boolean(ADMIN_ID && user && user.id === ADMIN_ID && !user.bannedAt);
+const isAdmin = user => Boolean(user && !user.bannedAt && (isOwner(user) || (ADMIN_ID && user.adminDelegated === true)));
+const adminRole = user => isOwner(user) ? 'owner' : isAdmin(user) ? 'delegate' : 'user';
+const adminIds = () => Object.values(db.users).filter(isAdmin).map(u=>u.id);
 const banNotice = 'A causa di una violazione delle norme e delle politiche di utilizzo, risulta che tu abbia utilizzato in modo scorretto ZYRO 360. Il tuo account è stato sospeso. Se ritieni si tratti di un errore, contatta l’assistenza tramite i recapiti dell’informativa privacy.';
 const allowedRecipients = (userId, ids) => Array.isArray(ids) && ids.length <= 60 && ids.every(x => typeof x==='string' && x.length < 100) ? [...new Set(ids)].filter(x=>x!==userId && sharedCircle(userId,x)) : null;
 function validCoords(point){const lat=Number(point?.lat),lon=Number(point?.lon),accuracy=Number(point?.accuracy||0);return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&Number.isFinite(accuracy)&&accuracy>=0&&accuracy<=100000?{lat,lon,accuracy,updatedAt:now()}:null;}
@@ -302,7 +305,7 @@ function stateFor(id) {
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteLockContacts:familyActive(me)?(me.pickRemoteLockContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
-  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isAdmin(me), premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
+  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 function pushState(id) { const payload = { type: 'state', data: stateFor(id) }; for (const ws of connections(id)) sendSocket(ws, payload); }
@@ -377,6 +380,7 @@ function requireAuth(req, res, next) {
   next();
 }
 function requireAdmin(req,res,next){if(!isAdmin(req.user))return res.status(403).json({error:'Accesso riservato all’amministratore.'});next();}
+function requireOwner(req,res,next){if(!isOwner(req.user))return res.status(403).json({error:'Operazione riservata esclusivamente al creatore.'});next();}
 function adminPassword(req,res){if(!String(req.body?.password||'') || !verifyPassword(String(req.body.password),req.user)){res.status(403).json({error:'Conferma con la password del tuo account amministratore.'});return false;}return true;}
 function recordAction(kind,actor,target,detail=''){db.adminAudit.push({id:token(8),kind,by:actor,for:target,detail,at:now()});if(db.adminAudit.length>500)db.adminAudit.splice(0,db.adminAudit.length-500);}
 // Public address validation; never label an internal proxy as a visitor IP.
@@ -413,8 +417,7 @@ function visitorIp(req){
  return publicClientIp(peer);
 }
 function notifyAdminUsers(){
- if(!ADMIN_ID || !db.users[ADMIN_ID])return;
- for(const ws of connections(ADMIN_ID))sendSocket(ws,{type:'admin-users-changed'});
+ for(const id of adminIds())for(const ws of connections(id))sendSocket(ws,{type:'admin-users-changed'});
 }
 function deviceForRequest(req){
  const value=req.body?.device;
@@ -528,7 +531,7 @@ app.post('/api/legal/accept',requireAuth,(req,res)=>{
 });
 app.get('/api/state', requireAuth, (req,res) => res.json(stateFor(req.user.id)));
 // ZYRO 360 V15.4 — private moderation; never include IPs in public account/state data.
-const adminUser = u => ({id:u.id,profileId:publicProfileId(u),name:u.name,email:u.email,createdAt:u.createdAt||null,lastDevice:u.lastDevice?.at>now()-30*86400e3?u.lastDevice:null,registrationDevice:u.createdAt>now()-30*86400e3?u.registrationDevice||null:null,registrationIp:(u.createdAt && now()-u.createdAt<30*86400e3)?publicClientIp(u.registrationIp):null,lastLoginAt:u.lastLoginAt||null,lastLoginIp:(u.lastLoginAt && now()-u.lastLoginAt<30*86400e3)?publicClientIp(u.lastLoginIp):null,adminArchivedAt:u.adminArchivedAt||null,bannedAt:u.bannedAt||null,premiumGiftLifetime:u.premiumGiftLifetime===true,premiumActive:premiumActive(u),premiumUntil:premiumExpiry(u)});
+const adminUser = u => ({id:u.id,adminRole:adminRole(u),isOwner:u.id===ADMIN_ID,isDelegated:u.adminDelegated===true,profileId:publicProfileId(u),name:u.name,email:u.email,createdAt:u.createdAt||null,lastDevice:u.lastDevice?.at>now()-30*86400e3?u.lastDevice:null,registrationDevice:u.createdAt>now()-30*86400e3?u.registrationDevice||null:null,registrationIp:(u.createdAt && now()-u.createdAt<30*86400e3)?publicClientIp(u.registrationIp):null,lastLoginAt:u.lastLoginAt||null,lastLoginIp:(u.lastLoginAt && now()-u.lastLoginAt<30*86400e3)?publicClientIp(u.lastLoginIp):null,adminArchivedAt:u.adminArchivedAt||null,bannedAt:u.bannedAt||null,premiumGiftLifetime:u.premiumGiftLifetime===true,premiumActive:premiumActive(u),premiumUntil:premiumExpiry(u)});
 app.post('/api/settings/device',requireAuth,limit,(req,res)=>{
  const device=deviceForRequest(req);
  req.user.lastDevice=device;save();notifyAdminUsers();res.json({ok:true});
@@ -539,6 +542,17 @@ app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice(-100).reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse()});
 });
 // No chat bodies, microphone, private positions or recipient lists in owner diagnostics.
+app.post('/api/admin/role',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
+ if(!adminPassword(req,res))return;
+ const {userId,enabled}=req.body||{};
+ if(typeof userId!=='string'||typeof enabled!=='boolean')return res.status(400).json({error:'Richiesta non valida.'});
+ const u=db.users[userId];
+ if(!u||userId===ADMIN_ID|| (enabled && u.bannedAt))return res.status(403).json({error:'Account non idoneo.'});
+ if(enabled)u.adminDelegated=true;else delete u.adminDelegated;
+ recordAction(enabled?'admin-grant':'admin-revoke',req.user.id,userId);
+ save();pushState(userId);notifyAdminUsers();
+ res.json({ok:true,user:adminUser(u)});
+});
 app.get('/api/admin/overview',requireAuth,requireAdmin,(req,res)=>{
  const users=Object.values(db.users),messages=Object.values(db.messages||{});
  const activeSos=Object.values(db.alerts).filter(a=>a.active && a.kind!=='pickpocket').length;
@@ -552,13 +566,13 @@ app.get('/api/admin/overview',requireAuth,requireAdmin,(req,res)=>{
    reportsToReview:db.userReports.filter(r=>r.status==='open'&&!r.adminArchivedAt).length,
    services:{persistentDatabase:storageKind==='postgres',notifications:fcmReady,billingVerifier:billingReady(),realtime:true},
    // Version is a code label, not proof the Android APK or FCM delivery works.
-   webVersion:'original-ui-id-invites-admin-v1'
+   webVersion:'delegated-admin-v1119'
  });
 });
 // Reports are accepted only for another user actually sharing a circle with the reporter.
 app.post('/api/report',requireAuth,limit,(req,res)=>{
  const target=String(req.body.userId||''),reason=cleanText(req.body.reason,400);
- if(isAdmin(req.user))return res.status(403).json({error:'Il proprietario riceve e gestisce le segnalazioni nel Centro amministratore.'});
+ if(isAdmin(req.user))return res.status(403).json({error:'Gli amministratori ricevono e gestiscono le segnalazioni nel Centro amministratore.'});
  if(target===req.user.id||!db.users[target]||!sharedCircle(req.user.id,target))return res.status(403).json({error:'Puoi segnalare soltanto un altro membro della tua cerchia.'});
  if(reason.length<12)return res.status(400).json({error:'Descrivi brevemente il motivo della segnalazione (almeno 12 caratteri).'});
  const report={id:token(9),reporterId:req.user.id,userId:target,reason,at:now(),status:'open'};
@@ -566,25 +580,23 @@ app.post('/api/report',requireAuth,limit,(req,res)=>{
  reportMessaging.onCreated(report);
  if(db.userReports.length>300)db.userReports.splice(0,db.userReports.length-300);
  save();
- if (ADMIN_ID && db.users[ADMIN_ID]) {
-   for (const ws of connections(ADMIN_ID)) sendSocket(ws,{type:'admin-new-report'});
-   void sendEventPush([ADMIN_ID],'Nuova segnalazione • ZYRO 360','Un utente ha inviato una segnalazione da esaminare.');
- }
+ const recipients=adminIds();
+ for(const id of recipients)for(const ws of connections(id))sendSocket(ws,{type:'admin-new-report'});
+ if(recipients.length)void sendEventPush(recipients,'Nuova segnalazione • ZYRO 360','Un utente ha inviato una segnalazione da esaminare.');
  res.json({ok:true,message:'Segnalazione ricevuta. Sarà esaminata dall’amministratore.'});
 });
 const reportMessaging=installReportMessaging({
  app,getDb:()=>db,requireAuth,requireAdmin,limit,now,token,cleanText,save,recordAction,isAdmin,
  notify:(id,type,reportId,title)=>{
-   const recipient=id||ADMIN_ID;
-   if(!recipient||!db.users[recipient])return;
-   for(const ws of connections(recipient))sendSocket(ws,{type,reportId});
-   void sendEventPush([recipient],title,'Apri Zyro 360 per leggere il messaggio nel Centro segnalazioni.');
+   const recipients=id?(db.users[id]?[id]:[]):adminIds();
+   for(const recipient of recipients)for(const ws of connections(recipient))sendSocket(ws,{type,reportId});
+   if(recipients.length)void sendEventPush(recipients,title,'Apri Zyro 360 per leggere il messaggio nel Centro segnalazioni.');
  }
 });
 app.post('/api/admin/ban',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
  const id=String(req.body.userId||''),ban=req.body.banned===true,u=db.users[id],reason=cleanText(req.body.reason,300);
- if(!u||id===ADMIN_ID)return res.status(403).json({error:'Non puoi sospendere questo account.'});
+ if(!u||id===ADMIN_ID||id===req.user.id||(!isOwner(req.user)&&u.adminDelegated===true))return res.status(403).json({error:'Non puoi sospendere questo account.'});
  if(ban && reason.length<8)return res.status(400).json({error:'Scrivi una motivazione (almeno 8 caratteri).'});
  if(ban){u.bannedAt=now();u.banReason=reason;u.sharing=false;locations.delete(id);for(const alert of Object.values(db.alerts))if(alert.userId===id && alert.active){alert.active=false;alert.endedAt=now();alert.hasAudio=false;}}
  else{delete u.bannedAt;delete u.banReason;}
@@ -593,7 +605,7 @@ app.post('/api/admin/ban',requireAuth,requireAdmin,limit,(req,res)=>{
  recordAction(ban?'ban':'unban',req.user.id,id,reason);save();notifyAdminUsers();refreshRelated(id);if(ban)void sendEventPush([id],'Account sospeso • ZYRO 360',banNotice);
  res.json({ok:true,user:adminUser(u),notice:ban?banNotice:null});
 });
-app.post('/api/admin/premium-gift',requireAuth,requireAdmin,limit,(req,res)=>{
+app.post('/api/admin/premium-gift',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
  const id=String(req.body.userId||''),u=db.users[id],enabled=req.body.enabled===true;
  if(!u||id===ADMIN_ID)return res.status(403).json({error:'Utente non valido.'});
@@ -610,6 +622,7 @@ app.post('/api/admin/archive',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!['user','report'].includes(kind)||typeof id!=='string'||typeof archived!=='boolean')return res.status(400).json({error:'Richiesta non valida.'});
  const item=kind==='user'?db.users[id]:db.userReports.find(r=>r.id===id);
  if(!item)return res.status(404).json({error:'Elemento non trovato.'});
+ if(kind==='user'&&!isOwner(req.user)&&(id===ADMIN_ID||item.adminDelegated===true))return res.status(403).json({error:'Scheda riservata al creatore.'});
  if(archived)item.adminArchivedAt=now();else delete item.adminArchivedAt;
  if(kind==='report'&&archived&&['open','in_review'].includes(item.status)){
    item.status='reviewed';item.reviewedAt=now();item.reviewedBy=req.user.id;reportMessaging.onStatusChanged(item);
