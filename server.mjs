@@ -1,3 +1,4 @@
+import {createHttpCalls} from './http-voice-calls.mjs';
 import {notificationProfile} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
@@ -1801,6 +1802,43 @@ app.post('/api/pickpocket/stop', requireAuth, limit, (req,res) => {
   for (const id of alertAudience(alert)) for (const ws of connections(id)) sendSocket(ws,{type:'sos-ended',userId:req.user.id});
   res.json({ok:true});
 });
+// Calls do not depend on premium and cannot bypass contact blocks.
+const callsEnabled=()=>process.env.ZYRO_VOICE_CALLS_ENABLED==='true';
+const voiceHttp=createHttpCalls({
+ allowed:(a,b)=>a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b)&&!privateContactBlocked(db.users[a],db.users[b]),
+ sessionLive:(u,s)=>!!s&&db.sessions[s]?.userId===u&&db.sessions[s].expiresAt>now()&&!deletingAccounts.has(u),
+ name:u=>cleanText(db.users[u]?.name||'Contatto',36),
+ iceServers:()=>{
+  // TURN credentials must be provisioned before live cross-network testing.
+  // Optional time-limited TURN credentials are generated on the server.
+  const urls=String(process.env.ZYRO_TURN_URLS||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:/.test(x)).slice(0,4);
+  const secret=String(process.env.ZYRO_TURN_SECRET||'');
+  if(!urls.length||!secret)return [{urls:'stun:stun.l.google.com:19302'}];
+  const username=String(Math.floor(now()/1000)+3600)+':zyro';
+  return [{urls,username,credential:crypto.createHmac('sha1',secret).update(username).digest('base64')}];
+ },
+ ring:async c=>{
+  if(!fcmReady||!callsEnabled()||c.expires<=now())return;
+  const title='Chiamata in arrivo',body=cleanText(db.users[c.caller]?.name||'Contatto',36)+' ti sta chiamando';
+  await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>entry.channels==='zyro-v2007').map(entry=>firebaseAdmin.messaging().send({
+    token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now())},
+    data:{kind:'call',title,body,callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
+  })));
+ }
+});
+setInterval(voiceHttp.sweep,1000).unref();
+const callRate=new Map();
+app.post('/api/calls/:action',requireAuth,(req,res)=>{
+ if(!callsEnabled())return res.status(404).json({error:'Chiamate non ancora disponibili.'});
+ const sid=getCookie(req,'cs_session'),session=sid&&hash(sid),minute=Math.floor(now()/60000),key=req.user.id;
+ const bucket=callRate.get(key);const n=bucket?.minute===minute?bucket.n+1:1;
+ if(n>200)return res.status(429).json({error:'Troppe richieste di chiamata.'});
+ callRate.set(key,{minute,n});
+ const result=voiceHttp.handle(key,session,req.params.action,req.body||{});
+ if(result.error)return res.status(result.status).json({error:result.error});
+ res.json({ok:true,call:result.call});
+});
+setInterval(()=>{const minute=Math.floor(now()/60000);for(const [key,value] of callRate)if(value.minute<minute-1)callRate.delete(key);},60000).unref();
 app.use(express.static(path.join(root,'public'),{maxAge:0, etag:true}));
 app.get('*', (req,res) => res.sendFile(path.join(root,'public','index.html')));
 const server = http.createServer(app);
