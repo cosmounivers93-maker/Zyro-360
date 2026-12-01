@@ -706,11 +706,42 @@ app.post('/api/circles', requireAuth, limit, (req,res) => {
   if (name.length < 2) return res.status(400).json({error:'Dai un nome alla cerchia.'});
   if (userCircles(req.user.id).length >= MAX_USER_CIRCLES) return res.status(400).json({error:'Limite cerchie raggiunto.'});
   const kind = req.body?.kind === 'direct' ? 'direct' : 'group';
+  const raw=req.body.inviteUserIds??[];
+  if(!Array.isArray(raw)||raw.length>19||raw.some(x=>typeof x!=='string'||x.length>120)||kind!=='group'&&raw.length)
+   return res.status(400).json({error:'Seleziona al massimo 19 contatti per il gruppo.'});
+  const ids=[...new Set(raw)];
+  const pending=Object.values(db.profileInvites||{}).filter(i=>i.status==='pending'&&i.expiresAt>now());
+  if(pending.filter(i=>i.from===req.user.id).length+ids.length>30)return res.status(429).json({error:'Troppe richieste in sospeso.'});
+  for(const uid of ids){
+   const u=db.users[uid];
+   if(uid===req.user.id||!u||u.bannedAt||!sharedCircle(req.user.id,uid)||privateContactBlocked(req.user,u)||(u.inviteBlockedIds||[]).includes(req.user.id))
+    return res.status(403).json({error:'Uno dei contatti selezionati non è più disponibile. Aggiorna la lista.'});
+   if(pending.filter(i=>i.to===uid).length>=30||userCircles(uid).length>=MAX_USER_CIRCLES)
+    return res.status(409).json({error:'Uno dei contatti ha raggiunto il limite di inviti o cerchie.'});
+  }
   const id = token(12); db.circles[id] = {id, name, ownerId:req.user.id, kind, createdAt:now()};
-  db.memberships.push({circleId:id, userId:req.user.id, joinedAt:now()}); save(); refreshRelated(req.user.id); res.json({ok:true, circleId:id});
+  db.memberships.push({circleId:id, userId:req.user.id, joinedAt:now()});
+  for(const uid of ids){
+   const iid=token(12);db.profileInvites[iid]={id:iid,circleId:id,kind:'group',from:req.user.id,to:uid,status:'pending',createdAt:now(),expiresAt:now()+24*3600*1000};
+  }
+  save();refreshRelated(req.user.id);
+  for(const uid of ids){pushState(uid);void sendEventPush([uid],'Invito al gruppo • ZYRO 360',req.user.name+' ti invita in «'+name+'». Apri Cerchie per accettare o rifiutare.');}
+  res.json({ok:true,circleId:id,invitedCount:ids.length});
 });
 // Recipient-controlled requests by permanent PUBLIC PROFILE ID. Nothing joins
 // a circle or grants location/SOS/audio/remote access before explicit consent.
+// Explicit owner-of-location consent for all CURRENT members of one group.
+app.post('/api/circles/share-gps',requireAuth,limit,(req,res)=>{
+ const c=db.circles[String(req.body?.circleId||'')];
+ if(!c||c.kind!=='group'||!memberIds(c.id).includes(req.user.id))return res.status(403).json({error:'Gruppo non disponibile.'});
+ const actual=memberIds(c.id).filter(id=>id!==req.user.id&&db.users[id]&&!db.users[id].bannedAt).sort();
+ const wanted=req.body?.memberIds;
+ if(!Array.isArray(wanted)||wanted.length!==actual.length||JSON.stringify([...wanted].sort())!==JSON.stringify(actual))return res.status(409).json({error:'I membri del gruppo sono cambiati. Aggiorna e conferma di nuovo.'});
+ const recipients=[...new Set([...gpsRecipientsFor(req.user),...actual])];
+ if(recipients.length>120)return res.status(409).json({error:'Limite destinatari GPS raggiunto.'});
+ req.user.gpsRecipients=recipients;save();refreshRelated(req.user.id);
+ res.json({ok:true,gpsRecipients:recipients,sharing:!!req.user.sharing});
+});
 app.post('/api/profile-invites', requireAuth, limit, (req,res)=>{
  const profileId=String(req.body?.profileId||'').trim().toUpperCase();
  const newDirect=req.body?.mode==='direct'&&!String(req.body?.circleId||'');
@@ -771,8 +802,14 @@ app.post('/api/profile-invites/respond',requireAuth,limit,(req,res)=>{
      return res.status(410).json({error:'La cerchia non è più disponibile.'});
    if(userCircles(req.user.id).length>=MAX_USER_CIRCLES||memberIds(circle.id).length>=circleCapacity(circle))
      return res.status(409).json({error:'Limite cerchie o membri raggiunto.'});
-   if(!memberIds(circle.id).includes(req.user.id))
+   if(!memberIds(circle.id).includes(req.user.id)){
+     // Materialize legacy permissions BEFORE introducing new relationships.
+     // Joining a group grants chat membership, not automatic GPS or SOS access.
+     for(const uid of [...memberIds(circle.id),req.user.id]){
+       const u=db.users[uid];if(u&&!Array.isArray(u.gpsRecipients))u.gpsRecipients=gpsRecipientsFor(u);
+     }
      db.memberships.push({circleId:circle.id,userId:req.user.id,invitedBy:invite.from,joinedAt:now()});
+   }
  }
  invite.status=decision==='accept'?'accepted':'declined';
  invite.respondedAt=now();
@@ -780,7 +817,7 @@ app.post('/api/profile-invites/respond',requireAuth,limit,(req,res)=>{
    req.user.inviteBlockedIds=[...new Set([...(req.user.inviteBlockedIds||[]),invite.from])].slice(-200);
  }
  save();refreshRelated(req.user.id);refreshRelated(invite.from);
- res.json({ok:true,status:invite.status});
+ res.json({ok:true,status:invite.status,circleId:decision==='accept'?circle?.id:null});
 });
 app.post('/api/profile-invites/cancel',requireAuth,limit,(req,res)=>{
  const invite=db.profileInvites?.[String(req.body?.inviteId||'')];
@@ -1028,7 +1065,7 @@ app.post('/api/push/android/register',requireAuth,limit,(req,res)=>{
   // A phone moving between accounts must not continue receiving old accounts' alerts.
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
-  const registered={token:deviceToken,session,at:now(),channels:req.body?.notificationChannels==='zyro-v2007'?'zyro-v2007':previous?.channels==='zyro-v2007'?'zyro-v2007':'legacy'};
+  const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009'].includes(previous?.channels)?previous.channels:'legacy'};
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true});
@@ -1824,17 +1861,30 @@ const voiceHttp=createHttpCalls({
  },
  ended:async c=>{
    if(!fcmReady)return;
-   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>entry.channels==='zyro-v2007').map(entry=>firebaseAdmin.messaging().send({
+   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>['zyro-v2007','zyro-v2009'].includes(entry.channels)).map(entry=>firebaseAdmin.messaging().send({
     token:entry.token,android:{priority:'high',ttl:40000},data:{kind:'call-ended',callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
    })));
  },
  ring:async c=>{
   if(!fcmReady||!voicePilotPair(c.caller,c.callee)||c.expires<=now())return;
   const title='Chiamata in arrivo',body=cleanText(db.users[c.caller]?.name||'Contatto',36)+' ti sta chiamando';
-  await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>entry.channels==='zyro-v2007').map(entry=>firebaseAdmin.messaging().send({
-    token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now())},
-    data:{kind:'call',title,body,callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
-  })));
+  const entries=fcmEntriesFor(c.callee);
+  let accepted=0,modern=0;
+  await Promise.allSettled(entries.map(async entry=>{
+   try{
+    // 2007/2008 capable devices can build the action notification themselves.
+    // Unknown capability: ordinary notification fallback wakes no Activity.
+    if(entry.channels==='zyro-v2007'||entry.channels==='zyro-v2009'){
+     modern++;
+     await firebaseAdmin.messaging().send({token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now())},data:{kind:'call',title,body,callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}});
+    }else{
+     await firebaseAdmin.messaging().send({token:entry.token,notification:{title,body},android:{priority:'high',ttl:Math.max(1,c.expires-now()),notification:{channelId:'zyro_call_v2007',priority:'high',visibility:'private'}},data:{kind:'call',destination:'/'}});
+    }
+    accepted++;
+   }catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));}
+  }));
+  console.info('[ZYRO CALL PUSH]',{attempted:entries.length,modern,accepted});
+
  }
 });
 setInterval(voiceHttp.sweep,1000).unref();

@@ -777,8 +777,34 @@ function renderHomeJourneyRequests(){
 }
 // ID-based invitations keep the approved Zyro 360 card styling; circle
 // membership is granted by the server ONLY after the recipient accepts.
+function renderGroupInvitePicker(){
+ const form=$('createCircleForm');if(!form||!current?.me)return;
+ let picker=$('zyroGroupInvitePicker2009');
+ if(!picker){
+  picker=document.createElement('fieldset');picker.id='zyroGroupInvitePicker2009';picker.style.cssText='border:1px solid #c1d5ed;border-radius:16px;padding:12px;min-width:0;background:#f4f9ff;margin:8px 0';
+  form.append(picker);
+ }
+ picker.hidden=$('circleType').value!=='group';
+ const contacts=uniqueContacts().sort((a,b)=>String(a.name).localeCompare(String(b.name),'it'));
+ const signature=JSON.stringify([current.me.id,contacts.map(u=>[u.id,u.name])]);
+ if(picker._sig===signature)return;
+ const selected=picker._owner===current.me.id?new Set([...picker.querySelectorAll('input:checked')].map(e=>e.value)):new Set();
+ picker._owner=current.me.id;picker._sig=signature;picker.replaceChildren();
+ const legend=document.createElement('legend');legend.textContent='Invita i contatti della tua cerchia';picker.append(legend);
+ const hint=document.createElement('small');hint.textContent='Facoltativo · seleziona fino a 19 persone. Riceveranno un invito da accettare o rifiutare.';picker.append(hint);
+ const list=document.createElement('div');list.style.cssText='display:grid;gap:6px;max-height:230px;overflow:auto;margin-top:8px';
+ for(const u of contacts){
+  const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:10px;padding:9px;border-radius:10px;background:white';
+  const input=document.createElement('input');input.type='checkbox';input.value=u.id;input.checked=selected.has(u.id);input.style.cssText='width:20px;height:20px;flex:none';
+  const name=document.createElement('span');name.textContent=u.name||'Contatto';row.append(input,name);list.append(row);
+  input.addEventListener('change',()=>{if(picker.querySelectorAll('input:checked').length>19){input.checked=false;toast('Massimo 19 invitati.',true);}});
+ }
+ if(!contacts.length){const empty=document.createElement('p');empty.textContent='Non hai ancora contatti da invitare.';list.append(empty);}
+ picker.append(list);
+}
 function renderCircles(){
  if(!current)return;
+ renderGroupInvitePicker();
  const list=$('circlesList');
  const sig=JSON.stringify([current.me.id,$('profileInviteMode')?.value,(current.circles||[]).map(c=>[c.id,c.name,c.kind,c.mine,c.memberLimit,(c.members||[]).map(m=>[m.id,m.name])])]);
  if(list._zyroSig===sig&&list.children.length)return;
@@ -818,6 +844,7 @@ function renderCircles(){
   (c.kind==='chat'?'':c.members.length >= (c.memberLimit||(c.kind==='direct'?2:20))
       ?'<button type="button" disabled aria-disabled="true">Limite membri raggiunto</button>'
       :'<button type="button" data-profile-invite="'+escapeHtml(c.id)+'">✚ Invita tramite ID</button>')+
+  (c.kind==='group'&&c.members.length>1?'<button type="button" data-group-gps2009="'+escapeHtml(c.id)+'">Condividi GPS con i membri</button>':'')+
   (c.kind==='group'&&c.mine&&c.members.length<20?'<button type="button" class="zyro-circle-code-generate" data-group-code="'+escapeHtml(c.id)+'">🔑 Genera codice cerchia</button>':'')+
   (c.mine?'<button type="button" class="danger" data-delete="'+escapeHtml(c.id)+'">Elimina cerchia</button>':
     '<button type="button" class="danger" data-leave="'+escapeHtml(c.id)+'">Esci dalla cerchia</button>')+
@@ -853,6 +880,17 @@ function renderCircles(){
   await post('/api/circles/delete',{circleId:b.dataset.delete});await refresh();toast('Cerchia eliminata.');
  })));
 }
+document.addEventListener('click',e=>{
+ const button=e.target.closest?.('[data-group-gps2009]');if(!button)return;
+ void action(async()=>{
+  const circle=current?.circles?.find(c=>c.id===button.dataset.groupGps2009);
+  if(!circle||circle.kind!=='group')throw Error('Gruppo non disponibile.');
+  const members=circle.members.filter(u=>u.id!==current.me.id);
+  if(!confirm('Autorizzare '+members.map(u=>u.name).join(', ')+' a vedere la tua posizione quando GPS LIVE è attivo? I futuri membri non saranno autorizzati automaticamente.'))return;
+  await post('/api/circles/share-gps',{circleId:circle.id,memberIds:members.map(u=>u.id)});
+  await refresh();toast('GPS autorizzato per i membri attuali. Attiva Condividi nella Home per mostrarti sulla mappa.');
+ });
+});
 function renderProfileInvites(){
  if(!current)return;
  const incoming=$('profileIncomingInvites'),outgoing=$('profileOutgoingInvites');
@@ -3139,7 +3177,8 @@ async function init(){
   $('pickArm').addEventListener('click',()=>action(armPick));
   $('pickTest').addEventListener('click',()=>action(previewSiren));
   $('theftStop').addEventListener('click',()=>action(stopTheft));
-  $('createCircleForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const kind=$('circleType').value;await post('/api/circles',{name:$('circleName').value,kind});$('circleName').value='';if($('profileInviteMode'))$('profileInviteMode').value=kind;await refresh();toast(kind==='direct'?'Cerchia singola creata. Ora invita il tuo contatto tramite ID.':'Cerchia di gruppo creata. Puoi invitare fino a 19 persone.');});});
+  $('createCircleForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const kind=$('circleType').value;const picker=$('zyroGroupInvitePicker2009');const inviteUserIds=kind==='group'?[...(picker?.querySelectorAll('input:checked')||[])].map(e=>e.value):[];const result=await post('/api/circles',{name:$('circleName').value,kind,inviteUserIds});picker?.querySelectorAll('input:checked').forEach(e=>e.checked=false);$('circleName').value='';if($('profileInviteMode'))$('profileInviteMode').value=kind;await refresh();toast(kind==='direct'?'Cerchia singola creata. Ora invita il tuo contatto tramite ID.':'Gruppo creato. '+(result.invitedCount?result.invitedCount+' inviti inviati; attendi le risposte.':'Puoi invitare fino a 19 persone.'));});});
+  $('circleType')?.addEventListener('change',renderGroupInvitePicker);
   $('profileInviteMode')?.addEventListener('change',renderCircles);
   $('zyroGroupCodeJoinForm').addEventListener('submit',e=>{e.preventDefault();void action(async()=>{
     const code=$('zyroGroupCodeInput').value.trim();

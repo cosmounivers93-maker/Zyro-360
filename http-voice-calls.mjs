@@ -24,7 +24,7 @@ export function createHttpCalls({allowed,sessionLive,name,ring=()=>{},ended=()=>
   for(const [u,t0] of lastStart)if(t-t0>60000)lastStart.delete(u);
  }
  function view(c,u){
-  const base={id:c.id,status:c.status,direction:u===c.a?'outgoing':'incoming',peerId:other(c,u),peerName:name(other(c,u)),acceptedAt:c.acceptedAt||null,reason:c.reason||null};
+  const base={id:c.id,status:c.status,direction:u===c.a?'outgoing':'incoming',peerId:other(c,u),peerName:name(other(c,u)),acceptedAt:c.acceptedAt||null,expiresAt:c.expires,reason:c.reason||null};
   if(c.status==='accepted'){base.iceServers=iceServers(u);base.signals=c.signals[u]||[];}
   return base;
  }
