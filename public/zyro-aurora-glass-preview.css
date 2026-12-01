@@ -1,0 +1,35 @@
+/* Aurora Glass preview: static colors only; no map, geometry, visibility, or business logic changes. */
+html[data-theme="light"] body #appScreen{
+ --aurora-card:linear-gradient(145deg,rgba(255,255,255,.95),rgba(245,250,255,.84));
+ --aurora-line:rgba(129,157,196,.35);
+ --aurora-shadow:0 4px 14px rgba(40,79,128,.07);
+ background:radial-gradient(ellipse at 100% 0%,#dce7ff,transparent 45%),linear-gradient(155deg,#f8fbff,#e6f4f9)!important;
+}
+html[data-theme="light"] body #appScreen .container{background:transparent!important}
+html[data-theme="light"] body #appScreen #circlesView{background:radial-gradient(ellipse at 10% 12%,#d7f1f7,transparent 52%),linear-gradient(150deg,#f8fbff,#e9eaff)!important}
+html[data-theme="light"] body #appScreen #chatsView{background:radial-gradient(ellipse at 95% 10%,#e0dcfb,transparent 50%),radial-gradient(ellipse at 0% 85%,#d5f3f6,transparent 55%),#f4f8ff!important}
+html[data-theme="light"] body #appScreen #modesView{background:radial-gradient(ellipse at 100% 0%,#d2f3f4,transparent 48%),linear-gradient(155deg,#f9fcff,#e8edfb)!important}
+html[data-theme="light"] body #appScreen #settingsView{background:radial-gradient(ellipse at 0% 0%,#e6defb,transparent 44%),linear-gradient(155deg,#f9fbff,#eaf5fa)!important}
+html[data-theme="light"] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView) :is(.panel,.page-heading,.circle-card,.zyro-group-code-panel,.mode-heading,.chat-hub,.chat-room,.profile-identity-card,.profile-photo-editor,.zyro-v15-panel,.pick-panel,.zyro-plan-card):not(.zyro-admin-panel *){
+ background:var(--aurora-card)!important;border-color:var(--aurora-line)!important;box-shadow:var(--aurora-shadow)!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-theme="light"] body #appScreen #chatsView .chat-hero{background:radial-gradient(ellipse at 95% 0%,rgba(180,164,246,.30),transparent 55%),linear-gradient(130deg,#fff,#e0f6fa 65%,#ece7ff)!important;border-color:var(--aurora-line)!important;box-shadow:var(--aurora-shadow)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-theme="light"] body #appScreen #chatsView #chatRooms .chat-room{background:linear-gradient(145deg,#fff,#f0f7ff)!important;border-color:var(--aurora-line)!important}
+html[data-theme="light"] body #appScreen #chatConversation .chat-messages,html[data-theme="light"] body.zyro-chat-full #chatConversation .chat-messages{background:radial-gradient(ellipse at 90% 0%,#e5e0fc,transparent 55%),radial-gradient(ellipse at 0% 100%,#d8f4f7,transparent 60%),#f5f8ff!important}
+html[data-theme="light"] body #appScreen #modesView #sosRecipientsPanel{background:linear-gradient(145deg,#fff,#fff0f3)!important;border-color:#ecc3ca!important}
+html[data-theme="light"] body #appScreen #modesView #pickPanel{background:linear-gradient(145deg,#fff,#e1f7f8)!important;border-color:#b3dfe4!important}
+html[data-theme="light"] body #appScreen #modesView #journeyPanel{background:linear-gradient(145deg,#fff,#e7f2ff)!important}
+html[data-theme="light"] body #appScreen #modesView #checkinPanel{background:linear-gradient(145deg,#fff,#e4f7ef)!important}
+html[data-theme="light"] body #appScreen #modesView #premiumPanel{background:linear-gradient(145deg,#fff,#f0e9ff)!important}
+html[data-theme="light"] body #appScreen>.topbar,html[data-theme="light"] body #appScreen>.bottom-nav{background:rgba(249,252,255,.97)!important;border-color:var(--aurora-line)!important}
+html[data-theme="light"] body #profileSettingsDrawer{background:radial-gradient(ellipse at 100% 0%,#e5ddfa,transparent 50%),linear-gradient(155deg,#fcfdff,#e8f4fa)!important}
+html body #authScreen.auth-shell{background:radial-gradient(ellipse at 0% 0%,#cdeff9,transparent 50%),radial-gradient(ellipse at 100% 100%,#dfd5fa,transparent 52%),linear-gradient(155deg,#fcfdff,#edf3ff)!important}
+html body #authScreen .auth-card{background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(247,251,255,.86))!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-color:rgba(141,167,210,.42)!important;box-shadow:0 8px 24px rgba(40,79,128,.09)!important}
+html body .zyro-welcome-screen{background:radial-gradient(ellipse at 100% 0%,#dfd9fa,transparent 48%),linear-gradient(150deg,#fbfdff,#e0f5fa)!important;color:#182d4e!important}
+html body .zyro-welcome-screen :is(h1,h2,.zyro-welcome-brand){color:#182d4e!important}
+html body .zyro-welcome-screen :is(p,.zyro-welcome-note,.zyro-welcome-kicker){color:#435b78!important}
+html body .zyro-welcome-screen a,html body .zyro-welcome-brand span{color:#176c99!important}
+html body .zyro-welcome-screen .zyro-welcome-card{background:rgba(255,255,255,.88)!important;border-color:#c3d6e8!important}
+html body .zyro-welcome-screen .zyro-welcome-card>span{color:#176c99!important;border-color:#c3d6e8!important}
+html body .zyro-welcome-screen .zyro-welcome-actions button{background:linear-gradient(110deg,#1765a6,#5140a9)!important;color:#fff!important;border-color:transparent!important}
