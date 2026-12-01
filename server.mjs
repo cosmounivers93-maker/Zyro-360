@@ -1,5 +1,5 @@
 import {createHttpCalls} from './http-voice-calls.mjs';
-import {notificationProfile} from './notification-channels.mjs';
+import {notificationProfile,callPushPayload} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
 import {installReportMessaging} from './report-messaging.mjs';
@@ -1049,10 +1049,10 @@ app.get('/api/push/android/status',requireAuth,(req,res)=>{
   const devices=fcmEntriesFor(req.user.id);
   res.json({ok:true,firebaseConfigured:fcmReady,
     linkedToCurrentSession:Boolean(session&&devices.some(x=>x.session===session)),
-    devices:devices.length});
+    devices:devices.length,callNotificationsLinked:Boolean(session&&devices.some(x=>x.session===session&&['zyro-v2007','zyro-v2009','zyro-v2010'].includes(x.channels)))});
 });
 // The browser and Android must keep separate device registrations.
-app.post('/api/push/android/register',requireAuth,limit,(req,res)=>{
+function registerAndroidDevice(req,res){
   if(!fcmReady)return res.status(503).json({error:'Notifiche Firebase non configurate sul server.'});
   const deviceToken=req.body?.token;
   if(typeof deviceToken!=='string' || deviceToken.length<60 || deviceToken.length>4096 ||
@@ -1065,11 +1065,14 @@ app.post('/api/push/android/register',requireAuth,limit,(req,res)=>{
   // A phone moving between accounts must not continue receiving old accounts' alerts.
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
-  const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009'].includes(previous?.channels)?previous.channels:'legacy'};
+  const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010'].includes(previous?.channels)?previous.channels:'legacy'};
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
-  save();res.json({ok:true,enabled:true,linkedToCurrentSession:true});
-});
+  save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels});
+}
+app.post('/api/push/android/register',requireAuth,limit,registerAndroidDevice);
+// Same authenticated registration contract, separate rate bucket for native capability sync.
+app.post('/api/push/android/native-register',requireAuth,limit,registerAndroidDevice);
 app.post('/api/push/android/unregister',requireAuth,limit,(req,res)=>{
   const t=req.body?.token;
   if(typeof t!=='string'||t.length>4096)return res.status(400).json({error:'Token non valido.'});
@@ -1846,6 +1849,7 @@ const callsEnabled=()=>process.env.ZYRO_VOICE_CALLS_ENABLED==='true';
 // Does not grant unrelated accounts general access before TURN/media testing.
 const voicePilotPair=(a,b)=>callsEnabled()||isOwner(db.users[a])||isOwner(db.users[b]);
 const voicePilotUser=u=>callsEnabled()||isOwner(u)||Boolean(ADMIN_ID&&isOwner(db.users[ADMIN_ID])&&sharedCircle(u.id,ADMIN_ID)&&!privateContactBlocked(u,db.users[ADMIN_ID]));
+const callNoticeReceipts=new Map();
 const voiceHttp=createHttpCalls({
  allowed:(a,b)=>voicePilotPair(a,b)&&a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b)&&!privateContactBlocked(db.users[a],db.users[b]),
  sessionLive:(u,s)=>!!s&&db.sessions[s]?.userId===u&&db.sessions[s].expiresAt>now()&&!deletingAccounts.has(u),
@@ -1860,34 +1864,51 @@ const voiceHttp=createHttpCalls({
   return [{urls,username,credential:crypto.createHmac('sha1',secret).update(username).digest('base64')}];
  },
  ended:async c=>{
+   callNoticeReceipts.delete(c.id);
    if(!fcmReady)return;
-   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>['zyro-v2007','zyro-v2009'].includes(entry.channels)).map(entry=>firebaseAdmin.messaging().send({
+   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>['zyro-v2007','zyro-v2009','zyro-v2010'].includes(entry.channels)).map(entry=>firebaseAdmin.messaging().send({
     token:entry.token,android:{priority:'high',ttl:40000},data:{kind:'call-ended',callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
    })));
  },
  ring:async c=>{
   if(!fcmReady||!voicePilotPair(c.caller,c.callee)||c.expires<=now())return;
-  const title='Chiamata in arrivo',body=cleanText(db.users[c.caller]?.name||'Contatto',36)+' ti sta chiamando';
+  const body=cleanText(db.users[c.caller]?.name||'Contatto',36)+' ti sta chiamando';
   const entries=fcmEntriesFor(c.callee);
+  const receipts=new Set();callNoticeReceipts.set(c.id,receipts);
   let accepted=0,modern=0;
+  const send=async(entry,fallback)=>{
+   try{await firebaseAdmin.messaging().send(callPushPayload(entry,c,body,now(),fallback));return true;}
+   catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));return false;}
+  };
   await Promise.allSettled(entries.map(async entry=>{
-   try{
-    // 2007/2008 capable devices can build the action notification themselves.
-    // Unknown capability: ordinary notification fallback wakes no Activity.
-    if(entry.channels==='zyro-v2007'||entry.channels==='zyro-v2009'){
-     modern++;
-     await firebaseAdmin.messaging().send({token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now())},data:{kind:'call',title,body,callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}});
-    }else{
-     await firebaseAdmin.messaging().send({token:entry.token,notification:{title,body},android:{priority:'high',ttl:Math.max(1,c.expires-now()),notification:{channelId:'zyro_call_v2007',priority:'high',visibility:'private'}},data:{kind:'call',destination:'/'}});
-    }
-    accepted++;
-   }catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));}
+   const native=['zyro-v2007','zyro-v2009','zyro-v2010'].includes(entry.channels);
+   if(native)modern++;
+   if(await send(entry,!native))accepted++;
+   // Only the new client can acknowledge actual native posting.
+   // If it has not, or an older native client cannot acknowledge, Android
+   // gets a standard user-visible notification with the same stable tag.
+   if(native){
+    const t=setTimeout(async()=>{
+     if(receipts.has(entry.session)||!voiceHttp.isRingingFor(c.callee,c.id)||!fcmEntriesFor(c.callee).some(x=>x.session===entry.session&&x.token===entry.token))return;
+     const ok=await send(entry,true);
+     console.info('[ZYRO CALL PUSH FALLBACK]',{accepted:ok});
+    },3500);t.unref();
+   }
   }));
   console.info('[ZYRO CALL PUSH]',{attempted:entries.length,modern,accepted});
+  const cleanup=setTimeout(()=>{if(callNoticeReceipts.get(c.id)===receipts)callNoticeReceipts.delete(c.id);},45000);cleanup.unref();
 
  }
 });
 setInterval(voiceHttp.sweep,1000).unref();
+app.post('/api/push/android/call-receipt',requireAuth,(req,res)=>{
+ const id=req.body?.id;
+ if(typeof id!=='string'||id.length>64||!voiceHttp.isRingingFor(req.user.id,id))return res.status(404).json({error:'Chiamata non disponibile.'});
+ const sid=getCookie(req,'cs_session'),session=sid&&hash(sid),receipts=callNoticeReceipts.get(id);
+ if(!receipts||!fcmEntriesFor(req.user.id).some(e=>e.session===session&&e.channels==='zyro-v2010'))return res.status(403).json({error:'Dispositivo non registrato.'});
+ if(!receipts.has(session)){receipts.add(session);console.info('[ZYRO CALL PUSH RECEIPT] Android notification posted');}
+ res.json({ok:true});
+});
 const callRate=new Map();
 app.post('/api/calls/:action',requireAuth,(req,res)=>{
  if(!voicePilotUser(req.user))return res.status(404).json({error:'Chiamate in collaudo con il creatore.'});
