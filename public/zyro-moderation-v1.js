@@ -148,7 +148,10 @@
      <button type="button" data-report-send="${role}">Conferma e invia privatamente</button>
      </section>`;
  };
- function renderAdmin(reports,reload){
+ let latestAdminReports=[];
+ function renderAdmin(reports,reload,scope={}){
+   latestAdminReports=reports;
+   const canBan=u=>u&&u.id!==scope.accountId&&u.role!=='creator'&&(scope.owner||u.role==='user'&&!u.bannedAt);
    const root=$('adminReports');if(!root)return false;
    reloadAdmin=reload||(()=>{});
    const opened=new Set([...root.querySelectorAll('details[data-case][open]')].map(x=>x.dataset.case));
@@ -164,7 +167,7 @@
         <div class="zyro-case-actions">
          ${r.status==='open'?'<button data-report-action="take" type="button">Prendi in carico</button>':''}
          ${['open','in_review'].includes(r.status)?'<button data-report-action="resolve" type="button">Concludi verifica</button>':''}
-         <button data-report-action="ban" type="button">${r.user?.bannedAt?'Riattiva account':'Valuta sospensione'}</button>
+         ${canBan(r.user)?`<button data-report-action="ban" type="button">${r.user?.bannedAt?'Riattiva account':scope.owner?'Valuta sospensione':'Sospendi 24 ore'}</button>`:''}
          <button data-report-action="archive" type="button">${r.adminArchivedAt?'Ripristina pratica':'Archivia pratica'}</button>
         </div>
         <div class="zyro-case-conversations">${composer('reporter',r)}${composer('reported',r)}</div>
@@ -200,7 +203,7 @@
          if(cmd==='resolve' && window.adminReview)await window.adminReview(id);
          if(cmd==='archive' && window.adminArchive)await window.adminArchive('report',id);
          if(cmd==='ban'){
-           const report=reports.find(x=>x.id===id);
+           const report=latestAdminReports.find(x=>x.id===id);
            if(report?.userId && window.adminChangeBan)await window.adminChangeBan(report.userId);
          }
        });

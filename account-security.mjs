@@ -14,3 +14,9 @@ export function smsVerifier(env=process.env,fetcher=fetch){
  async function call(path,params){if(!ready)throw Error('Verifica SMS non configurata.');const res=await fetcher('https://verify.twilio.com/v2/Services/'+service+'/'+path,{method:'POST',headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params),signal:AbortSignal.timeout(10000)});if(!res.ok)return false;const d=await res.json();return path==='Verifications'?d.status==='pending':d.status==='approved'&&d.to===params.To;}
  return {ready,send:phone=>call('Verifications',{To:phone,Channel:'sms',Locale:'it'}),check:(phone,code)=>/^\d{4,10}$/.test(String(code||''))?call('VerificationCheck',{To:phone,Code:String(code)}):Promise.resolve(false)};
 }
+
+// Explicit read-only moderation projection. No credentials, payment data, GPS or session tokens.
+export function moderatorAccountView(u){
+ const device=d=>d?{manufacturer:d.manufacturer||'',model:d.model||'',platform:d.platform||'',osVersion:d.osVersion||'',source:d.source||'',at:d.at||null}:null;
+ return {id:u.id,name:u.name,profileId:u.profileId,email:u.email||'',role:u.role,bannedAt:u.bannedAt||null,banUntil:u.banUntil||null,createdAt:u.createdAt||null,lastLoginAt:u.lastLoginAt||null,registrationIp:u.registrationIp||null,lastLoginIp:u.lastLoginIp||null,registrationDevice:device(u.registrationDevice),lastDevice:device(u.lastDevice)};
+}

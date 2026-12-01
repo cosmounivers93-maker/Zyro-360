@@ -1,5 +1,5 @@
 import express from 'express';
-import {DAY,roleOf,banExpired,maySuspend,identifier,accountFor,newReset,validReset,smsVerifier} from './account-security.mjs';
+import {DAY,roleOf,banExpired,maySuspend,identifier,accountFor,newReset,validReset,smsVerifier,moderatorAccountView} from './account-security.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
@@ -302,7 +302,7 @@ function stateFor(id) {
     direction:inv.to===id?'received':'sent',
     peerName:db.users[inv.to===id?inv.from:inv.to]?.name||'Utente'
   })).filter(inv=>inv.status==='pending'||inv.direction==='sent').sort((a,b)=>b.createdAt-a.createdAt).slice(0,60);
-  return { me: { ...publicUser(me), email: me.email||'', phone:me.phoneVerified?me.phone||'':'', isCreator:isAdmin(me), role:roleOf(me,ADMIN_ID), sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
+  return { me: { ...publicUser(me), email: me.email||'', phone:me.phoneVerified?me.phone||'':'', phoneVerified:me.phoneVerified===true, isCreator:isAdmin(me), role:roleOf(me,ADMIN_ID), sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
   sosAudioRecipients:(me.sosAudioRecipients||[]).filter(x=>sharedCircle(id,x)),
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
@@ -558,7 +558,7 @@ app.post('/api/settings/device',requireAuth,limit,(req,res)=>{
 });
 app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({ip:visitorIp(req),source:process.env.RENDER==='true'?'render-cloudflare':'direct',checkedAt:now()});});
 app.get('/api/admin/users',requireAuth,requireModerator,(req,res)=>{
- if(!isAdmin(req.user)){const limited=u=>({id:u.id,name:u.name,profileId:publicProfileId(u),role:roleOf(u,ADMIN_ID),bannedAt:u.bannedAt||null,banUntil:u.banUntil||null});return res.set('Cache-Control','no-store').json({users:Object.values(db.users).map(limited),reports:db.userReports.slice(-100).reverse().map(r=>({...r,user:db.users[r.userId]?limited(db.users[r.userId]):null,reporter:db.users[r.reporterId]?limited(db.users[r.reporterId]):null})),audit:[]});}
+ if(!isAdmin(req.user)){const limited=u=>moderatorAccountView(adminUser(u));return res.set('Cache-Control','no-store').json({users:Object.values(db.users).map(limited),reports:db.userReports.slice(-100).reverse().map(r=>({...r,user:db.users[r.userId]?limited(db.users[r.userId]):null,reporter:db.users[r.reporterId]?limited(db.users[r.reporterId]):null})),audit:[]});}
  res.set('Cache-Control','no-store');
  res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice(-100).reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse()});
 });

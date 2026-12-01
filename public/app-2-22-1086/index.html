@@ -572,7 +572,37 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
 }
 </style>
   <link rel="stylesheet" href="/zyro-sections-redesign-v1.css?v=7.0">
-<style>.zyro-role-admin{background:linear-gradient(120deg,#c7192b,#d44712)!important;color:white!important;-webkit-text-fill-color:white!important;border:1px solid #fff!important;font-weight:850!important;letter-spacing:1px;text-align:center}.verified-dot{display:inline-grid!important;place-items:center;width:22px;height:22px;background:linear-gradient(145deg,#65b9ff,#1766ba)!important;border:2px solid white;color:white!important;-webkit-text-fill-color:white!important;border-radius:50%;box-shadow:0 0 0 1px #5b9dda;font-size:13px;font-weight:850}#zyroSmsFields[hidden]{display:none!important}#zyroSmsFields{display:grid;gap:8px}#zyroSmsStatus{font-size:12px}#zyroForgotPassword{margin-top:7px}</style></head>
+<style>.zyro-role-admin{background:linear-gradient(120deg,#c7192b,#d44712)!important;color:white!important;-webkit-text-fill-color:white!important;border:1px solid #fff!important;font-weight:850!important;letter-spacing:1px;text-align:center}.verified-dot{display:inline-grid!important;place-items:center;width:22px;height:22px;background:linear-gradient(145deg,#65b9ff,#1766ba)!important;border:2px solid white;color:white!important;-webkit-text-fill-color:white!important;border-radius:50%;box-shadow:0 0 0 1px #5b9dda;font-size:13px;font-weight:850}#zyroSmsFields[hidden]{display:none!important}#zyroSmsFields{display:grid;gap:8px}#zyroSmsStatus{font-size:12px}#zyroForgotPassword{margin-top:7px}</style><style>
+/* Scoped light admin design; preserve all other screens. */
+html[data-theme="light"] body #zyroAdminPanel{padding:10px!important;background:transparent!important;color:#24466f!important}
+#zyroAdminPanel .zyro-admin-role-hero{padding:16px;border:1px solid #b2cbea;border-radius:20px;background:linear-gradient(130deg,#f9fcff,#dbeafe);margin:0 0 12px}
+#zyroAdminPanel .zyro-admin-role-hero h2{margin:10px 0 5px;color:#23436d!important;font-size:23px}
+#zyroAdminPanel .zyro-admin-role-hero p{margin:6px 0;color:#415c7c!important;font-size:13px;line-height:1.45}
+#zyroAdminPanel .zyro-admin-confidential{font-size:11px!important}
+.zyro-admin-role-tag{display:inline-flex!important;align-items:center;justify-content:center;max-width:100%;width:fit-content;padding:5px 10px;border-radius:100px;border:1px solid #fff;background:linear-gradient(120deg,#c91835,#e15716)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:10px!important;font-weight:850!important;letter-spacing:.6px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.zyro-admin-role-tag.is-user{background:#e8f1ff!important;color:#355780!important;-webkit-text-fill-color:#355780!important}
+#zyroProfileRoleBadge{margin:6px 0 3px}#zyroProfileRoleBadge[hidden],#zyroProfileVerified[hidden],#zyroAdminDirectEntry[hidden],#zyroAdminPanel [hidden]{display:none!important}
+#zyroProfileVerified{border:2px solid #fff;box-shadow:0 0 0 1px #8cc9ff,0 2px 6px #2c70c633!important}#zyroProfileVerified svg{height:15px;width:15px;display:block}
+#zyroAdminPanel .zyro-admin-account-new{box-sizing:border-box;padding:13px!important;border:1px solid #abc8e8!important;background:linear-gradient(145deg,#f9fcff,#e6f0fc)!important;border-radius:18px!important;box-shadow:0 2px 8px #315d9510;margin:10px 0!important}
+#zyroAdminPanel .zyro-admin-account-head{display:flex;align-items:center;gap:8px;min-width:0}
+#zyroAdminPanel .zyro-admin-initial{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:12px;background:#d1e5fb;color:#235d9e!important;font-weight:800}
+#zyroAdminPanel .zyro-admin-account-copy{flex:1;min-width:0;display:grid;gap:3px}#zyroAdminPanel .zyro-admin-account-copy b{font-size:15px;color:#23446f!important}#zyroAdminPanel .zyro-admin-account-copy small{font-size:10px;color:#506989!important;overflow-wrap:anywhere}
+#zyroAdminPanel .zyro-admin-account-status,#zyroAdminPanel .zyro-admin-contact,#zyroAdminPanel .zyro-admin-protected{margin:7px 0;font-size:12px;color:#3b5d7d!important}
+#zyroAdminPanel .zyro-admin-account-status.is-banned{color:#ae2140!important;font-weight:750}
+#zyroAdminPanel .zyro-admin-actions-new{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;margin:10px 0!important}
+#zyroAdminPanel .zyro-admin-actions-new button{min-height:44px!important;width:100%!important;padding:9px 5px!important;border-radius:12px!important;font-size:11px!important;background:#f6fbff!important;color:#264b77!important;border:1px solid #b2cae9!important;line-height:1.35}
+#zyroAdminPanel .zyro-admin-actions-new .zyro-admin-role-action{background:linear-gradient(125deg,#bd2143,#ce4b18)!important;color:white!important;-webkit-text-fill-color:white!important;border-color:#fff!important}
+#zyroAdminPanel .zyro-admin-actions-new .zyro-admin-ban-action{background:#fff1f4!important;color:#ad2541!important;-webkit-text-fill-color:#ad2541!important;border-color:#e3bac7!important}
+#zyroAdminPanel[data-role="admin"] .zyro-admin-actions-new{grid-template-columns:1fr}
+#zyroAdminPanel .zyro-admin-account-details{border:1px solid #bfd4ed;background:#f5faff;border-radius:12px;padding:9px;margin-top:8px;color:#385778!important}
+#zyroAdminPanel .zyro-admin-account-details summary{cursor:pointer;font-size:12px;font-weight:750;line-height:1.5}
+#zyroAdminPanel .zyro-admin-account-details dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px 7px;font-size:11px;align-items:start}
+#zyroAdminPanel .zyro-admin-account-details dt,#zyroAdminPanel .zyro-admin-account-details dd{margin:0!important;color:#395878!important;opacity:1!important;overflow-wrap:anywhere}
+#zyroAdminPanel .zyro-admin-tabs button[aria-pressed=true]{background:linear-gradient(135deg,#2679c7,#2355a7)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#bad8fb!important}
+#zyroAdminPanel .zyro-case-card{border:1px solid #b2cbea!important;background:#f2f8ff!important;color:#23456d!important;border-radius:15px!important}
+#zyroAdminDirectEntry{display:flex;align-items:center;gap:12px;padding:13px;width:100%;border:1px solid #b4cbe9;border-radius:16px;background:linear-gradient(140deg,#f7fcff,#dceafa);color:#284b7b!important;text-align:left;margin:10px 0}
+#zyroAdminDirectEntry span:nth-child(2){flex:1;display:grid;gap:3px}#zyroAdminDirectEntry small{font-size:11px}
+</style></head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
 <div id="authScreen" class="auth-shell">
@@ -898,7 +928,7 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
       <section class="profile-identity-card">
         <div class="profile-orbit" aria-hidden="true"></div>
         <div class="profile-avatar-wrap"><div class="profile-avatar" id="profileAvatar">S</div><label class="profile-avatar-camera" title="Cambia foto dalla galleria" for="avatarGallery" aria-label="Cambia la tua foto profilo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.6-2h5.8l1.6 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.3"/></svg></label></div>
-        <div class="profile-id-copy"><span class="profile-id-caption">ACCOUNT PERSONALE <span class="verified-dot">✓</span></span><strong id="profileName">Utente</strong><p id="profileEmail">email</p><span id="profileAccessLabel" class="zyro-profile-access-label">Account personale</span></div>
+        <div class="profile-id-copy"><span class="profile-id-caption">ACCOUNT PERSONALE <span id="zyroProfileVerified" class="verified-dot" hidden aria-label="Verificato"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12l4 4 10-10" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><strong id="profileName">Utente</strong><span id="zyroProfileRoleBadge" class="zyro-admin-role-tag" hidden>ADMIN</span><p id="profileEmail">email</p><span id="profileAccessLabel" class="zyro-profile-access-label">Account personale</span></div>
       </section>
       <p id="profileStorageStatus" class="setting-description" role="status" aria-live="polite" style="margin:10px 0 14px;padding:11px 14px;border:1px solid #acd9d2;border-radius:14px">Verifica salvataggio del profilo…</p>
       <section class="profile-photo-editor">
@@ -933,8 +963,8 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
         <div id="zyroMyReportsList" aria-live="polite"><p>Caricamento messaggi…</p></div>
         <small>Le comunicazioni sono private. Non viene mostrato al segnalato chi ha inviato la segnalazione.</small>
       </section>
-      <section id="zyroAdminPanel" class="zyro-admin-panel hidden" aria-label="Gestione riservata amministratore">
-        <div class="zyro-admin-head"><span class="zyro-admin-lock">🔐</span><div><span class="mini-overline">ACCESSO ESCLUSIVO</span><h2>Centro amministratore</h2><p>Segnalazioni, messaggi ufficiali e gestione account. Accesso esclusivo del proprietario.</p></div></div>
+      <button id="zyroAdminDirectEntry" type="button" class="zyro-admin-direct-entry" hidden><span aria-hidden="true">◆</span><span><strong>Centro amministratore</strong><small>Utenti e segnalazioni</small></span><b aria-hidden="true">›</b></button><section id="zyroAdminPanel" class="zyro-admin-panel hidden" aria-label="Gestione riservata amministratore">
+        <div class="zyro-admin-role-hero"><span id="zyroAdminRoleBadge" class="zyro-admin-role-tag">ADMIN</span><h2 id="zyroAdminRoleHeading">Centro amministratore</h2><p id="zyroAdminRoleCopy">Gestione riservata</p><p class="zyro-admin-confidential">Dati riservati · uso esclusivo per sicurezza e moderazione.</p></div>
         <div id="zyroAdminOverview" class="zyro-admin-overview" aria-label="Riepilogo servizi e utenti"></div>
         <div class="zyro-admin-tabs" aria-label="Aree amministrazione"><button type="button" data-admin-tab="reports" aria-pressed="true" aria-controls="adminReportsSection">Segnalazioni <b id="adminReportCount">0</b></button><button type="button" data-admin-tab="users" aria-pressed="false" aria-controls="adminUsersSection">Utenti registrati <b id="adminUserCount">0</b></button></div>
         <div class="zyro-admin-toolbar"><button id="adminLoad" class="btn btn-dark" type="button">Aggiorna elenco</button><button id="adminArchiveToggle" class="btn btn-outline" type="button" aria-pressed="false">Mostra archiviate</button></div>
@@ -1147,8 +1177,8 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=222.1119-account-security" defer></script>
-<script src="/zyro-moderation-v1.js?v=2" defer></script>
+<script src="/app.js?v=222.1119-admin-center-v2" defer></script>
+<script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
 <script src="/zyro-chat-notifications-v1.js?v=2" defer></script>
 <script src="/zyro-remove-appearance-2-22-1079.js?v=1" defer></script>
