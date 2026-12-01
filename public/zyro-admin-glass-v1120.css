@@ -1,0 +1,55 @@
+
+/* Zyro 1120: approved admin-only glass skin; no live blur or animation. */
+html body #appScreen #settingsView .profile-identity-card.zyro-admin-identity1120{
+ background:radial-gradient(ellipse at 100% 100%,#ffb99166,transparent 48%),linear-gradient(135deg,#fff9,#e2e7ffb8 64%,#fbe3edaf)!important;
+ border:1px solid #fff!important;box-shadow:0 6px 16px #5277af26!important;
+}
+html body #appScreen #settingsView #profileAccessLabel.zyro-role-chip[data-role="owner"],
+html body #appScreen #settingsView #profileAccessLabel.zyro-role-chip[data-role="delegate"],
+html body #zyroAdminPanel[data-admin-role] .zyro-role-chip{
+ display:inline-flex!important;align-items:center;justify-content:center;gap:6px;max-width:100%;width:fit-content;
+ background:linear-gradient(115deg,#c64a00 0%,#d13a10 45%,#b70c3c 100%)!important;
+ color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #fff!important;
+ padding:8px 12px!important;border-radius:999px!important;box-shadow:0 3px 9px #bd341b35!important;
+ font-size:12px!important;font-weight:850!important;line-height:1.35!important;white-space:normal!important;text-align:center;
+}
+html body #appScreen #settingsView #profileAccessLabel.zyro-role-chip svg{width:19px;height:19px;flex:none;color:#fff!important;stroke:#fff!important}
+html body #zyroAdminPanel[data-admin-role] [hidden]{display:none!important}
+html body #profileSettingsDrawer[data-section="admin"]{width:min(100%,760px)!important;max-width:100%!important;padding-inline:10px!important;box-sizing:border-box!important}
+html body #profileSettingsDrawer[data-section="admin"] #zyroSettingsDetail{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+html body #zyroAdminPanel[data-admin-role]{background:linear-gradient(155deg,#f3f8ff,#e1eaff 70%,#eae6fa)!important;border:1px solid #fff!important;padding:12px!important;box-shadow:none!important;border-radius:24px!important;color:#23365d!important;min-width:0!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-head{border:1px solid white!important;background:linear-gradient(135deg,#fff9,#dce5fc)!important;border-radius:20px!important;padding:15px!important}
+html body #zyroAdminPanel[data-admin-role] #adminFilter{box-sizing:border-box!important;width:100%!important;min-height:48px!important;padding:13px 15px 13px 40px!important;border:1px solid white!important;border-radius:24px!important;background:linear-gradient(135deg,#fff,#e8effc)!important;color:#20335b!important;-webkit-text-fill-color:#20335b!important;box-shadow:0 3px 9px #6d8cc526!important;font-size:14px!important}
+html body #zyroAdminPanel[data-admin-role] #adminFilter::placeholder{color:#596e91!important;-webkit-text-fill-color:#596e91!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-search1120{position:relative;margin:10px 0 14px}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-search1120>svg{position:absolute;left:14px;top:15px;width:19px;height:19px;z-index:1;pointer-events:none;color:#536c9c}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user,
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-report{padding:13px!important;margin:12px 0 18px!important;min-width:0;border:1px solid #fff!important;border-radius:23px!important;background:radial-gradient(ellipse at 100% 0%,#dce4ffba,transparent 52%),linear-gradient(145deg,#fffdfd,#e1ebfc)!important;box-shadow:0 5px 14px #597bb329!important;color:#23365d!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-title{display:grid!important;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px!important;margin:2px 0 14px}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #fff;background:linear-gradient(145deg,#f7f5ff,#cbd9ff);color:#354c90;box-shadow:0 2px 6px #5174b624}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-icon svg{width:25px;height:25px}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-identity{min-width:0;overflow-wrap:anywhere}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-identity>b{display:block;color:#23365d!important;font-size:18px!important;font-weight:800!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-identity>p{margin:3px 0 6px!important;color:#4b6085!important;font-size:12px!important;overflow-wrap:anywhere}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-title .zyro-admin-chip{align-self:start;max-width:82px;white-space:normal;text-align:center;border-radius:999px!important;padding:6px 9px!important;background:#dce4ff!important;color:#3f378b!important;font-size:11px!important;font-weight:750!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-title .is-banned{background:#ffdae2!important;color:#981b42!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-user-title .is-gift{background:#d6f5ee!important;color:#115a53!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-meta{display:block!important;background:linear-gradient(145deg,#fffdfb,#f0f4ff)!important;border:1px solid #fff!important;border-radius:17px!important;padding:5px 9px!important;min-width:0;box-shadow:0 2px 7px #7390bd16}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-row{display:grid;grid-template-columns:24px minmax(68px,.9fr) minmax(0,1.35fr);gap:7px;align-items:center;min-height:35px;padding:7px 0;border-bottom:1px solid #c5d3eb99;min-width:0}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-row:last-child{border-bottom:0}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-row>small{font-size:11px!important;color:#465b80!important;line-height:1.4;overflow-wrap:anywhere}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-row>.zyro-admin-data-value{font-size:12px!important;line-height:1.4;color:#25385c!important;overflow-wrap:anywhere;white-space:normal!important;min-width:0;user-select:text}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-row code{font-family:ui-monospace,monospace!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-icon{width:23px;height:23px;display:grid;place-items:center;border-radius:7px;background:#dce6ff;color:#364f90}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-icon svg{width:15px;height:15px}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;margin-top:14px!important}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-actions>button,html body #zyroAdminPanel[data-admin-role] .zyro-admin-archive{min-height:48px!important;width:100%!important;max-width:100%!important;padding:10px 7px!important;border-radius:15px!important;border:1px solid #fff!important;font-size:12px!important;line-height:1.35!important;font-weight:750!important;white-space:normal!important;box-shadow:0 3px 8px #5778b020!important}
+html body #zyroAdminPanel[data-admin-role] button[data-admin-ban],html body #zyroAdminPanel[data-admin-role] button[data-report-ban]{background:linear-gradient(135deg,#fff2f5,#f4dce9)!important;color:#76244d!important;-webkit-text-fill-color:#76244d!important}
+html body #zyroAdminPanel[data-admin-role] button[data-admin-gift]{background:linear-gradient(135deg,#f2fffc,#d2eeef)!important;color:#155563!important;-webkit-text-fill-color:#155563!important}
+html body #zyroAdminPanel[data-admin-role="owner"] button[data-admin-role]{display:flex!important;align-items:center;justify-content:center;gap:9px;grid-column:1/-1;background:linear-gradient(115deg,#c64a00,#d63e11 48%,#b70c3c)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:14px!important;box-shadow:0 4px 11px #c34a3140!important}
+html body #zyroAdminPanel[data-admin-role="owner"] button[data-admin-role] svg{width:21px;height:21px;color:white!important;stroke:white!important;flex:none}
+html body #zyroAdminPanel[data-admin-role] .zyro-admin-archive{background:linear-gradient(135deg,#f9fbff,#e1e9fa)!important;color:#354b80!important;-webkit-text-fill-color:#354b80!important;margin-top:9px!important}
+html body #zyroAdminPanel[data-admin-role="delegate"] :is([data-admin-gift],[data-admin-role]):not(#zyroAdminPanel){display:none!important}
+html body #zyroAdminPanel[data-admin-role="delegate"] .zyro-admin-actions{grid-template-columns:1fr}
+html body #zyroAdminPanel[data-admin-role] button:focus-visible{outline:2px solid #244c86!important;outline-offset:2px}
+@media(max-width:360px){html body #zyroAdminPanel[data-admin-role]{padding:7px!important}html body #zyroAdminPanel[data-admin-role] .zyro-admin-user{padding:9px!important}html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-row{grid-template-columns:20px minmax(62px,.9fr) minmax(0,1.25fr);gap:5px}}

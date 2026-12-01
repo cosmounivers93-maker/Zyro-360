@@ -1,0 +1,37 @@
+name: ZYRO 360 - Admin glass 1120 e test permessi
+on:
+  push:
+    branches: ['feature/admin-glass-v1120']
+    paths:
+      - 'server.mjs'
+      - 'public/index.html'
+      - 'public/app.js'
+      - 'public/zyro-id-admin-v1.css'
+      - 'public/zyro-admin-glass-v1120.css'
+      - 'public/app-2-22-1086/index.html'
+      - 'tests/**'
+      - 'test/**'
+      - '.github/workflows/profile-id-admin-original.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  safe-original-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dipendenze backend
+        run: npm install --no-audit --no-fund
+      - name: Sintassi server e client originali
+        run: |
+          node --check server.mjs
+          node --check public/app.js
+          node --check play-billing.mjs
+      - name: Test reale con quattro account isolati e amministratore
+        run: node --test tests/profile-id-invites-owner-original-ui.test.mjs
+      - name: Controllo grafica riservata agli amministratori
+        run: node --test tests/admin-glass-v1120.test.mjs
