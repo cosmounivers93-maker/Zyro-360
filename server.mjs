@@ -1,3 +1,4 @@
+import {notificationProfile} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
 import {installReportMessaging} from './report-messaging.mjs';
@@ -946,12 +947,7 @@ async function sendFcm(recipients,title,body,kind='general') {
         notification:{title:String(title).slice(0,100),body:String(body).slice(0,300)},
         android:{
           priority:'high',ttl:kind==='sos'?300000:120000,
-          notification:{
-            channelId:kind==='sos'?'zyro_sos_alarm_v1062':kind==='pickpocket'?'zyro_sos_v2':kind==='chat'?'zyro_chat_v2':'zyro_updates',
-            priority:kind==='sos'||kind==='pickpocket'?'high':'default',
-            ...(kind==='sos'?{sound:'zyro_sos_alarm_1s',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,420,140,420]}:{defaultSound:true,defaultVibrateTimings:true}),
-            visibility:'private'
-          }
+          notification:notificationProfile(entry,kind)
         },
         data:{kind,destination:'/'}
       }).then(()=>{accepted++;}).catch(err=>{
@@ -1030,7 +1026,7 @@ app.post('/api/push/android/register',requireAuth,limit,(req,res)=>{
   // A phone moving between accounts must not continue receiving old accounts' alerts.
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
-  const registered={token:deviceToken,session,at:now()};
+  const registered={token:deviceToken,session,at:now(),channels:req.body?.notificationChannels==='zyro-v2007'?'zyro-v2007':'legacy'};
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true});
