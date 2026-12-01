@@ -1,4 +1,5 @@
 import express from 'express';
+import {createCalls} from './zyro-voice-calls.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
@@ -556,6 +557,17 @@ app.get('/api/admin/overview',requireAuth,requireAdmin,(req,res)=>{
  });
 });
 // Reports are accepted only for another user actually sharing a circle with the reporter.
+const voiceCalls=createCalls({
+ allowed:(a,b)=>a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b),
+ name:id=>db.users[id]?.name,
+ notify:(to,caller)=>sendEventPush([to],'Chiamata Zyro 360',caller+' ti sta chiamando. Apri Zyro per rispondere.','call'),
+ turnUrl:process.env.ZYRO_CALL_TURN_URL||'',turnSecret:process.env.ZYRO_CALL_TURN_SECRET||''
+});
+app.post('/api/calls/:action',requireAuth,(req,res)=>{
+ const sid=getCookie(req,'cs_session');if(!sid)return res.status(401).json({error:'Accedi per continuare.'});
+ const result=voiceCalls.run(req.user.id,hash(sid),req.params.action,req.body||{});
+ res.set('Cache-Control','no-store').status(result.status).json(result.body);
+});
 app.post('/api/report',requireAuth,limit,(req,res)=>{
  const target=String(req.body.userId||''),reason=cleanText(req.body.reason,400);
  if(isAdmin(req.user))return res.status(403).json({error:'Il proprietario riceve e gestisce le segnalazioni nel Centro amministratore.'});
@@ -917,11 +929,11 @@ async function sendFcm(recipients,title,body,kind='general') {
         token:entry.token,
         notification:{title:String(title).slice(0,100),body:String(body).slice(0,300)},
         android:{
-          priority:'high',ttl:kind==='sos'?300000:120000,
+          priority:'high',ttl:kind==='call'?35000:kind==='sos'?300000:120000,
           notification:{
-            channelId:kind==='sos'?'zyro_sos_alarm_v1062':kind==='pickpocket'?'zyro_sos_v2':kind==='chat'?'zyro_chat_v2':'zyro_updates',
-            priority:kind==='sos'||kind==='pickpocket'?'high':'default',
-            ...(kind==='sos'?{sound:'zyro_sos_alarm_1s',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,420,140,420]}:{defaultSound:true,defaultVibrateTimings:true}),
+            channelId:kind==='call'?'zyro_calls_v1117':kind==='sos'?'zyro_sos_alarm_v1062':kind==='pickpocket'?'zyro_sos_v2':kind==='chat'?'zyro_chat_v2':'zyro_updates',
+            priority:kind==='call'||kind==='sos'||kind==='pickpocket'?'high':'default',
+            ...(kind==='call'?{sound:'zyro_warning_chime',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,350,180,350]}:kind==='sos'?{sound:'zyro_sos_alarm_1s',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,420,140,420]}:{defaultSound:true,defaultVibrateTimings:true}),
             visibility:'private'
           }
         },
