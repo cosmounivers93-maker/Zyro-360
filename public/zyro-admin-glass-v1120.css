@@ -53,3 +53,62 @@ html body #zyroAdminPanel[data-admin-role="delegate"] :is([data-admin-gift],[dat
 html body #zyroAdminPanel[data-admin-role="delegate"] .zyro-admin-actions{grid-template-columns:1fr}
 html body #zyroAdminPanel[data-admin-role] button:focus-visible{outline:2px solid #244c86!important;outline-offset:2px}
 @media(max-width:360px){html body #zyroAdminPanel[data-admin-role]{padding:7px!important}html body #zyroAdminPanel[data-admin-role] .zyro-admin-user{padding:9px!important}html body #zyroAdminPanel[data-admin-role] .zyro-admin-data-row{grid-template-columns:20px minmax(62px,.9fr) minmax(0,1.25fr);gap:5px}}
+
+/* 1120.2: admin-only coordinated palette. Explicit text-fill defeats older WebView theme overrides. */
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role]{
+ --admin-ink:#243967;--admin-muted:#465b80;--admin-edge:#c7d7f0;--admin-primary:linear-gradient(115deg,#5146a6,#28578f);
+ --admin-glass:linear-gradient(145deg,#fff,#eaf1ff);--admin-lavender:linear-gradient(145deg,#f9f8ff,#e7e9fc);
+ background:linear-gradient(155deg,#f3f8ff,#e4edfc 66%,#eae8fa)!important;color:var(--admin-ink)!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-admin-head,.zyro-admin-stat,.zyro-admin-system,.zyro-case-card){
+ background:var(--admin-glass)!important;border-color:var(--admin-edge)!important;
+ color:var(--admin-ink)!important;box-shadow:0 2px 6px #395c9b12!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-admin-head h2,#zyroAdminOverview h3,.zyro-admin-system>strong,.zyro-case-summary-name,.zyro-case-conversation h4){
+ color:var(--admin-ink)!important;-webkit-text-fill-color:var(--admin-ink)!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] .zyro-admin-stat strong{color:#3f4b9b!important;-webkit-text-fill-color:#3f4b9b!important}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-admin-stat small,.zyro-admin-system p,.zyro-admin-system small,#adminStatus,#zyroAdminAccess,.zyro-case-summary-name small,.zyro-case-date,.zyro-case-parties small,.zyro-case-parties code,.zyro-case-message small){
+ color:var(--admin-muted)!important;-webkit-text-fill-color:var(--admin-muted)!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-admin-tabs button,#adminArchiveToggle,.zyro-admin-archive,.zyro-case-actions button,.zyro-case-conversation button){
+ background:var(--admin-lavender)!important;border:1px solid var(--admin-edge)!important;
+ color:var(--admin-ink)!important;-webkit-text-fill-color:var(--admin-ink)!important;
+ box-shadow:0 2px 5px #4566a316!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] .zyro-admin-tabs button b{
+ background:#dce5fa!important;color:#324a87!important;-webkit-text-fill-color:#324a87!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-admin-tabs button[aria-pressed="true"],#adminLoad,#adminArchiveToggle[aria-pressed="true"],button[data-report-action="take"],button[data-report-send]){
+ background:var(--admin-primary)!important;border:1px solid #fff!important;
+ color:#fff!important;-webkit-text-fill-color:#fff!important;
+ box-shadow:0 3px 8px #3856a32b!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] .zyro-admin-tabs button[aria-pressed="true"] b{
+ background:#263c79!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] .zyro-case-card>summary{
+ background:var(--admin-glass)!important;color:var(--admin-ink)!important;border-color:var(--admin-edge)!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-case-status,.zyro-admin-user-title .zyro-admin-chip){
+ background:#e2e7fb!important;color:#394787!important;-webkit-text-fill-color:#394787!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-case-reason,.zyro-case-parties>div,.zyro-case-conversation,.zyro-case-message){
+ background:var(--admin-glass)!important;border-color:var(--admin-edge)!important;color:var(--admin-ink)!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] .zyro-case-message.is-staff{background:#e8ecfc!important}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(.zyro-case-reason strong,.zyro-case-reason p,.zyro-case-parties strong,.zyro-case-message b,.zyro-case-message p){
+ color:var(--admin-ink)!important;-webkit-text-fill-color:var(--admin-ink)!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(button[data-report-action="resolve"],button[data-admin-gift],.zyro-admin-user-title .is-gift){
+ background:linear-gradient(135deg,#f2fffc,#d7efef)!important;color:#155563!important;-webkit-text-fill-color:#155563!important;
+}
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] :is(button[data-report-action="ban"],button[data-admin-ban],button[data-report-ban],.zyro-admin-user-title .is-banned){
+ background:linear-gradient(135deg,#fff4f7,#f3dfe9)!important;color:#76244d!important;-webkit-text-fill-color:#76244d!important;
+}
+/* Orange-red remains reserved for administrative role badges and nomination. */
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] .zyro-role-chip,
+html body #appScreen #profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role] button[data-admin-role]{
+ background:linear-gradient(115deg,#c64a00,#d13a10,#b70c3c)!important;
+ color:#fff!important;-webkit-text-fill-color:#fff!important;
+}

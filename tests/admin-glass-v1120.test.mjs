@@ -15,7 +15,22 @@ test('admin visual skin only touches server-authorized roles and admin drawer',(
  assert.ok(css.includes('#profileSettingsDrawer[data-section="admin"]'));
  for(const path of ['public/index.html','public/app-2-22-1086/index.html']){
   const html=readFileSync(path,'utf8');
-  assert.ok(html.includes('/zyro-admin-glass-v1120.css?v=1120.1'));
+  assert.ok(html.includes('/zyro-admin-glass-v1120.css?v=1120.2'));
   assert.ok(html.includes('222.1120-admin-glass'));
+ }
+});
+
+test('coordinated admin palette keeps active tab and counters readable',()=>{
+ const section=css.slice(css.indexOf('/* 1120.2:'));
+ assert.ok(section.includes('#profileSettingsDrawer[data-section="admin"] #zyroAdminPanel[data-admin-role]'));
+ assert.ok(section.includes('.zyro-admin-tabs button[aria-pressed="true"] b'));
+ assert.ok(section.includes('color:#fff!important;-webkit-text-fill-color:#fff!important'));
+ function luminance(hex){
+  const rgb=hex.match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+ }
+ for(const [fg,bg] of [['ffffff','5146a6'],['ffffff','28578f'],['ffffff','263c79'],['243967','e7e9fc'],['324a87','dce5fa'],['465b80','eaf1ff'],['155563','d7efef'],['76244d','f3dfe9']]){
+  const values=[luminance(fg),luminance(bg)].sort((a,b)=>b-a);
+  assert.ok((values[0]+.05)/(values[1]+.05)>=4.5,fg+' on '+bg);
  }
 });
