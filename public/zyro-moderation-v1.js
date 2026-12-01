@@ -19,7 +19,7 @@
      ['Ti informiamo che eventuali violazioni confermate delle regole possono comportare limitazioni o sospensioni dell’account. La tua posizione è ancora oggetto di verifica.','Possibile sospensione']
    ]
  };
- let reloadAdmin=()=>{}, lastInboxAt=0,lastUser='', busy=false;
+ let reloadAdmin=()=>{}, adminActions={}, visibleReports=[], lastInboxAt=0,lastUser='', busy=false;
  const request=async (url,body)=>{
    const response=await fetch(url,{method:body===undefined?'GET':'POST',
      credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},
@@ -148,11 +148,11 @@
      <button type="button" data-report-send="${role}">Conferma e invia privatamente</button>
      </section>`;
  };
- function renderAdmin(reports,reload){
+ function renderAdmin(reports,reload,actions={}){
    const root=$('adminReports');if(!root)return false;
-   reloadAdmin=reload||(()=>{});
+   reloadAdmin=reload||(()=>{});adminActions=actions;visibleReports=reports;
    const opened=new Set([...root.querySelectorAll('details[data-case][open]')].map(x=>x.dataset.case));
-   root.innerHTML=reports.length?reports.map(r=>`<details class="zyro-case-card" data-case="${safe(r.id)}" ${opened.has(r.id)?'open':''}>
+   root.innerHTML=reports.length?reports.map(r=>`<article class="zyro-case-entry" data-case="${safe(r.id)}"><details class="zyro-case-card" data-case="${safe(r.id)}" ${opened.has(r.id)?'open':''}>
       <summary><span class="zyro-case-summary-name">${safe(r.user?.name||'Utente non disponibile')}<small>Segnalato da ${safe(r.reporter?.name||'Utente')}</small></span><span class="zyro-case-status">${safe(labels[r.status]||r.status)}</span></summary>
       <div class="zyro-case-main">
         <div class="zyro-case-parties">
@@ -165,11 +165,10 @@
          ${r.status==='open'?'<button data-report-action="take" type="button">Prendi in carico</button>':''}
          ${['open','in_review'].includes(r.status)?'<button data-report-action="resolve" type="button">Concludi verifica</button>':''}
          <button data-report-action="ban" type="button">${r.user?.bannedAt?'Riattiva account':'Valuta sospensione'}</button>
-         <button data-report-action="archive" type="button">${r.adminArchivedAt?'Ripristina pratica':'Archivia pratica'}</button>
         </div>
         <div class="zyro-case-conversations">${composer('reporter',r)}${composer('reported',r)}</div>
       </div>
-     </details>`).join(''):'<p class="zyro-case-empty">Nessuna segnalazione in questa sezione.</p>';
+     </details><button class="zyro-admin-archive" data-report-action="archive" type="button">${r.adminArchivedAt?'Ripristina pratica':'Chiudi e archivia'}</button></article>`).join(''):'<p class="zyro-case-empty">Nessuna segnalazione in questa sezione.</p>';
    if(!root.dataset.caseBound){
      root.dataset.caseBound='yes';
      root.addEventListener('change',event=>{
@@ -186,8 +185,8 @@
          const body=card.querySelector(`[data-recipient="${role}"] textarea[data-compose]`)?.value.trim()||'';
          void withBusy(async()=>{
            if(body.length<10)throw Error('Il messaggio deve contenere almeno 10 caratteri.');
-           const confirmed=window.zyroOwnerDialog
-             ?await window.zyroOwnerDialog({title:'Invia messaggio ufficiale',description:role==='reporter'?'Il messaggio arriverà soltanto al segnalante.':'Il messaggio arriverà soltanto all’utente segnalato.',submitLabel:'Invia messaggio'})
+           const confirmed=adminActions.dialog
+             ?await adminActions.dialog({title:'Invia messaggio ufficiale',description:role==='reporter'?'Il messaggio arriverà soltanto al segnalante.':'Il messaggio arriverà soltanto all’utente segnalato.',submitLabel:'Invia messaggio'})
              :confirm('Confermi l’invio privato al destinatario selezionato?');
            if(!confirmed)return;
            await request('/api/admin/report-message',{reportId:id,recipient:role,body});
@@ -197,11 +196,15 @@
        const cmd=button.dataset.reportAction;
        void withBusy(async()=>{
          if(cmd==='take'){await request('/api/admin/report-take',{reportId:id});await reloadAdmin();}
-         if(cmd==='resolve' && window.adminReview)await window.adminReview(id);
-         if(cmd==='archive' && window.adminArchive)await window.adminArchive('report',id);
+         if(cmd==='resolve'){if(typeof adminActions.resolve!=='function')throw Error('Riapri il centro amministratore.');await adminActions.resolve(id);}
+         if(cmd==='archive'){
+           const report=visibleReports.find(x=>x.id===id);
+           if(!report||typeof adminActions.archive!=='function')throw Error('Pratica non disponibile: aggiorna l’elenco.');
+           await adminActions.archive('report',id,!Boolean(report.adminArchivedAt));
+         }
          if(cmd==='ban'){
-           const report=reports.find(x=>x.id===id);
-           if(report?.userId && window.adminChangeBan)await window.adminChangeBan(report.userId);
+           const report=visibleReports.find(x=>x.id===id);
+           if(report?.userId && typeof adminActions.ban==='function')await adminActions.ban(report.userId);
          }
        });
      });

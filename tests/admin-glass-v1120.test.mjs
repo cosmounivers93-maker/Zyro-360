@@ -15,8 +15,8 @@ test('admin visual skin only touches server-authorized roles and admin drawer',(
  assert.ok(css.includes('#profileSettingsDrawer[data-section="admin"]'));
  for(const path of ['public/index.html','public/app-2-22-1086/index.html']){
   const html=readFileSync(path,'utf8');
-  assert.ok(html.includes('/zyro-admin-glass-v1120.css?v=1120.2'));
-  assert.ok(html.includes('222.1120-admin-glass'));
+  assert.ok(html.includes('/zyro-admin-glass-v1120.css?v=1120.3'));
+  assert.ok(html.includes('222.1120-admin-archive'));
  }
 });
 
@@ -33,4 +33,14 @@ test('coordinated admin palette keeps active tab and counters readable',()=>{
   const values=[luminance(fg),luminance(bg)].sort((a,b)=>b-a);
   assert.ok((values[0]+.05)/(values[1]+.05)>=4.5,fg+' on '+bg);
  }
+});
+
+test('archive controls explicitly connected and service diagnostics hidden',()=>{
+ assert.ok(js.includes('archive:adminArchive,resolve:adminReview'));
+ assert.ok(js.includes('adminArchiveAll'));
+ assert.ok(!js.includes('<strong>Stato servizi</strong>'));
+ const moderation=readFileSync('public/zyro-moderation-v1.js','utf8');
+ assert.ok(moderation.includes('await adminActions.archive('));
+ assert.ok(!moderation.includes('window.adminArchive'));
+ assert.doesNotThrow(()=>new vm.Script(moderation));
 });

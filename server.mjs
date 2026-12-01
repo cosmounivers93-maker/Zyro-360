@@ -94,7 +94,13 @@ async function initializeStorage() {
       if (Object.hasOwn(alert,field)) { delete alert[field]; retiredAdminGpsChanged=true; }
     }
   }
-  if (retiredAdminGpsChanged) save();
+  let archiveMigrated=false;
+  for(const report of db.userReports){
+    if(['reviewed','dismissed'].includes(report.status)&&!report.adminArchivedAt){
+      report.adminArchivedAt=report.reviewedAt||report.at||Date.now();archiveMigrated=true;
+    }
+  }
+  if (retiredAdminGpsChanged||archiveMigrated) save();
 }
 // Admin identity is pinned by a server-side user ID, never by a browser flag or email address.
 const ADMIN_ID = String(process.env.ZYRO_ADMIN_USER_ID || '').trim();
@@ -539,7 +545,7 @@ app.post('/api/settings/device',requireAuth,limit,(req,res)=>{
 app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({ip:visitorIp(req),source:process.env.RENDER==='true'?'render-cloudflare':'direct',checkedAt:now()});});
 app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.set('Cache-Control','no-store');
- res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice(-100).reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse()});
+ res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse()});
 });
 // No chat bodies, microphone, private positions or recipient lists in owner diagnostics.
 app.post('/api/admin/role',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
@@ -563,10 +569,7 @@ app.get('/api/admin/overview',requireAuth,requireAdmin,(req,res)=>{
    activeSos, circles:Object.values(db.circles).filter(c=>c.kind!=='chat').length,
    chatGroups:Object.values(db.circles).filter(c=>c.kind==='chat').length,
    pendingInvites:Object.values(db.profileInvites||{}).filter(i=>i.status==='pending'&&i.expiresAt>now()).length,
-   reportsToReview:db.userReports.filter(r=>r.status==='open'&&!r.adminArchivedAt).length,
-   services:{persistentDatabase:storageKind==='postgres',notifications:fcmReady,billingVerifier:billingReady(),realtime:true},
-   // Version is a code label, not proof the Android APK or FCM delivery works.
-   webVersion:'delegated-admin-v1119'
+   reportsToReview:db.userReports.filter(r=>['open','in_review'].includes(r.status)&&!r.adminArchivedAt).length
  });
 });
 // Reports are accepted only for another user actually sharing a circle with the reporter.
@@ -616,19 +619,29 @@ app.post('/api/admin/premium-gift',requireAuth,requireAdmin,requireOwner,limit,(
  recordAction(enabled?'premium-gift':'premium-revoke',req.user.id,id);
  save();pushState(id);res.json({ok:true,user:adminUser(u)});
 });
-// Archiving only changes the owner's moderation list; accounts and bans remain intact.
+// Shared moderation archive: no account restrictions or deletions.
 app.post('/api/admin/archive',requireAuth,requireAdmin,limit,(req,res)=>{
- const {kind,id,archived}=req.body||{};
- if(!['user','report'].includes(kind)||typeof id!=='string'||typeof archived!=='boolean')return res.status(400).json({error:'Richiesta non valida.'});
- const item=kind==='user'?db.users[id]:db.userReports.find(r=>r.id===id);
- if(!item)return res.status(404).json({error:'Elemento non trovato.'});
- if(kind==='user'&&!isOwner(req.user)&&(id===ADMIN_ID||item.adminDelegated===true))return res.status(403).json({error:'Scheda riservata al creatore.'});
- if(archived)item.adminArchivedAt=now();else delete item.adminArchivedAt;
- if(kind==='report'&&archived&&['open','in_review'].includes(item.status)){
-   item.status='reviewed';item.reviewedAt=now();item.reviewedBy=req.user.id;reportMessaging.onStatusChanged(item);
+ const {kind,id,archived,all}=req.body||{};
+ if(!['user','report'].includes(kind)||typeof archived!=='boolean'||(all===true?(!archived||id!==undefined):typeof id!=='string'))return res.status(400).json({error:'Richiesta non valida.'});
+ const source=kind==='user'?Object.values(db.users):db.userReports;
+ const items=all===true?source.filter(item=>!item.adminArchivedAt):source.filter(item=>item.id===id);
+ if(all!==true&&!items.length)return res.status(404).json({error:'Elemento non trovato.'});
+ const changedIds=[];
+ for(const item of items){
+   if(Boolean(item.adminArchivedAt)===archived)continue;
+   if(archived)item.adminArchivedAt=now();else delete item.adminArchivedAt;
+   if(kind==='report'){
+     if(archived&&['open','in_review'].includes(item.status)){
+       item.status='reviewed';item.reviewedAt=now();item.reviewedBy=req.user.id;reportMessaging.onStatusChanged(item);
+     }else if(!archived){
+       item.status='in_review';item.takenAt=now();item.takenBy=req.user.id;
+     }
+   }
+   changedIds.push(item.id);
+   recordAction(archived?'archive-'+kind:'reopen-'+kind,req.user.id,kind==='user'?item.id:item.userId,kind==='report'?item.id:'');
  }
- recordAction(archived?'archive-'+kind:'reopen-'+kind,req.user.id,kind==='user'?id:item.userId,kind==='report'?id:'');
- save();notifyAdminUsers();res.json({ok:true});
+ if(changedIds.length){save();notifyAdminUsers();}
+ res.json({ok:true,archived,changedIds,count:changedIds.length});
 });
 app.post('/api/admin/report-resolve',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
@@ -636,8 +649,8 @@ app.post('/api/admin/report-resolve',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!report)return res.status(404).json({error:'Segnalazione non trovata.'});
  const nextStatus=req.body.status==='dismissed'?'dismissed':'reviewed';
  if(report.status!==nextStatus){report.status=nextStatus;reportMessaging.onStatusChanged(report);}
- report.reviewedAt=now();report.reviewedBy=req.user.id;
- recordAction('report-'+report.status,req.user.id,report.userId,report.id);save();res.json({ok:true});
+ report.reviewedAt=now();report.reviewedBy=req.user.id;report.adminArchivedAt=now();
+ recordAction('report-'+report.status,req.user.id,report.userId,report.id);save();notifyAdminUsers();res.json({ok:true,archived:true});
 });
 
 // Dedicated multi-member chat groups are represented as private circles, so

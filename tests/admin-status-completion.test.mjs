@@ -8,7 +8,8 @@ test('Admin frontend has valid JavaScript',()=>{
 });
 test('Admin status is deterministic and exits pending on success or failure',()=>{
  assert.match(app,/let adminLoadPending = false/);
- assert.match(app,/if\(!current\?\.me\?\.isAdmin \|\| adminLoadPending\)return/);
+ assert.match(app,/if\(!current\?\.me\?\.isAdmin\)return/);
+ assert.match(app,/if\(adminLoadPromise\)\{await adminLoadPromise;return adminLoad\(\);\}/);
  assert.match(app,/const controller=new AbortController\(\)/);
  assert.match(app,/setTimeout\(\(\)=>controller\.abort\(\),15000\)/);
  assert.match(app,/Dati aggiornati alle/);

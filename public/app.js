@@ -26,6 +26,9 @@ const $ = id => document.getElementById(id);
 let current = null;
 let zyroGroupCodeLastCircleId='';
 let adminUsersCache = [];
+let adminReportsCache=[];
+let adminTab='reports';
+let adminLoadPromise=null;
 let adminArchivedView=false;
 let adminLoaded = false;
 let adminLoadPending = false;
@@ -425,7 +428,7 @@ function renderAdminAccess(){
  $('premiumPanel')?.classList.toggle('zyro-premium-owner',owner);
  // The owner's diagnostics should load even if the WebSocket never connects.
  if(admin && !adminLoaded && !adminLoadPending && Date.now()-adminLastAttemptAt>10000)scheduleAdminUsersRefresh();
- if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Mostra archiviate';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
+ if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];adminReportsCache=[];adminTab='reports';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
 }
 function renderReportContacts(){
  const select=$('reportUser');if(!select)return;
@@ -467,7 +470,7 @@ function renderAdminUsers(){
  </div>
  ${u.sameIpBannedAccounts?.length?`<p class="zyro-admin-ip-match">IP condiviso con ${u.sameIpBannedAccounts.length} account sospesi. Verifica gli account: una rete condivisa non dimostra la stessa identità.</p><small>ID: ${u.sameIpBannedAccounts.map(escapeHtml).join(', ')}</small>`:''}
  ${u.isOwner||u.id===current.me.id?'<small>Account protetto — non sospendibile.</small>':`<div class="zyro-admin-actions">${(!u.isDelegated||current.me.isOwner)?`<button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}${current.me.isOwner?`<button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button>${(!u.bannedAt||u.isDelegated)?`<button type="button" class="zyro-admin-role-action" data-admin-role="${escapeHtml(u.id)}">${zyroAdminIcon1120('crown')}${u.isDelegated?'Revoca ADMIN':'Nomina ADMIN'}</button>`:''}`:''}</div>`}
- ${current.me.isOwner||(!u.isOwner&&!u.isDelegated)?`<button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Riapri scheda':'Chiudi esaminazione'}</button>`:''}
+ <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Ripristina scheda':'Chiudi e archivia scheda'}</button>
  </article>`).join(''):'<p class="setting-description">Nessun account corrispondente alla ricerca.</p>';
  $('adminUsers').querySelectorAll('[data-archive-user]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('user',b.dataset.archiveUser))));
  $('adminUsers').querySelectorAll('[data-admin-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.adminBan))));
@@ -476,9 +479,11 @@ function renderAdminUsers(){
 }
 function showAdminTab(tab){
  if(!current?.me?.isAdmin)return;
+ adminTab=tab;
  const reports=tab==='reports';
  $('adminReportsSection').hidden=!reports;$('adminUsersSection').hidden=reports;
  document.querySelectorAll('[data-admin-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.adminTab===tab)));
+ renderAdminArchiveControls();
 }
 let adminRefreshTimer=null;
 function scheduleAdminUsersRefresh(){if(adminRefreshTimer)return;adminRefreshTimer=setTimeout(()=>{adminRefreshTimer=null;if(current?.me?.isAdmin)void action(adminLoad);},350);}
@@ -492,57 +497,70 @@ function renderAdminOverview(data){
  ];
  root.innerHTML='<h3>Centro di controllo</h3><div class="zyro-admin-overview-grid">'+
   metrics.map(([label,value])=>'<div class="zyro-admin-stat"><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(label)+'</small></div>').join('')+
-  '</div><div class="zyro-admin-system"><strong>Stato servizi</strong>'+
-  '<p>Database persistente: '+(data.services?.persistentDatabase?'Configurato':'Da verificare')+'</p>'+
-  '<p>Notifiche Firebase: '+(data.services?.notifications?'Configurate':'Da verificare')+'</p>'+
-  '<p>Verifica acquisti: '+(data.services?.billingVerifier?'Configurata':'Da verificare')+'</p>'+
-  '<p>Backend: '+escapeHtml(data.webVersion||'Versione non disponibile')+'</p>'+
-  '<small>La diagnostica non garantisce la consegna di SOS o notifiche e non legge chat, posizioni o microfoni privati.</small></div>';
+  '</div>';
 }
-async function adminLoad(){
- if(!current?.me?.isAdmin || adminLoadPending)return;
- adminLoadPending=true;
- adminLastAttemptAt=Date.now();
- const expectedAdminId=current.me.id;
- const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),15000);
- $('adminStatus').textContent='Caricamento account e segnalazioni…';
- try{
- const data=await api('/api/admin/users',{signal:controller.signal});
- if(!current?.me?.isAdmin || current.me.id!==expectedAdminId)return;
- adminUsersCache=data.users||[];adminLoaded=true;renderAdminUsers();
- try {
-   const summary=await api('/api/admin/overview',{signal:controller.signal});
-   if(current?.me?.isAdmin&&current.me.id===expectedAdminId)renderAdminOverview(summary);
- }catch(error){if($('zyroAdminOverview'))$('zyroAdminOverview').textContent='Diagnostica non disponibile: '+error.message;}
- const allReports=data.reports||[];
- const reports=allReports.filter(r=>Boolean(r.adminArchivedAt)===adminArchivedView);
- $('adminReportCount').textContent=String(allReports.filter(r=>!r.adminArchivedAt&&['open','in_review'].includes(r.status)).length);
- $('adminUserCount').textContent=String(adminUsersCache.length);
+function renderAdminArchiveControls(){
+ if(!current?.me?.isAdmin)return;
+ const count=(items,archived)=>items.filter(x=>Boolean(x.adminArchivedAt)===archived).length;
+ $('adminReportCount').textContent=String(count(adminReportsCache,adminArchivedView));
+ $('adminUserCount').textContent=String(count(adminUsersCache,adminArchivedView));
+ const selected=adminTab==='reports'?adminReportsCache:adminUsersCache;
+ $('adminArchiveToggle').setAttribute('aria-pressed',String(adminArchivedView));
+ $('adminArchiveToggle').textContent=adminArchivedView?'Torna ai casi aperti':'Casi archiviati ('+count(selected,true)+')';
+ $('adminListHeading').textContent=(adminArchivedView?'Casi archiviati':'Da esaminare')+' · '+(adminTab==='reports'?'Segnalazioni':'Account registrati');
+ $('adminArchiveAll').hidden=adminArchivedView;
+ $('adminArchiveAll').disabled=!adminLoaded||count(selected,false)===0;
+ $('adminArchiveAll').textContent=adminTab==='reports'?'Chiudi e archivia tutte le segnalazioni':'Archivia tutte le schede account';
+}
+function renderAdminReports(){
+ if(!current?.me?.isAdmin)return;
+ const reports=adminReportsCache.filter(r=>Boolean(r.adminArchivedAt)===adminArchivedView);
+ if(window.ZyroModeration?.renderAdmin(reports,adminLoad,{archive:adminArchive,resolve:adminReview,ban:adminChangeBan,dialog:zyroOwnerDialog}))return;
  $('adminReports').innerHTML=reports.length?reports.map(r=>{
   const u=r.user,reporter=r.reporter;
   return `<article class="zyro-admin-report"><div class="zyro-admin-report-top"><b>${escapeHtml(u?.name||'Account non disponibile')}</b><span>${r.status==='open'?'Da esaminare':'Esaminata'}</span></div>
   <dl class="zyro-admin-report-data"><dt>Email</dt><dd>${escapeHtml(u?.email||'Non disponibile')}</dd><dt>ID utente</dt><dd>${escapeHtml(r.userId)}</dd><dt>IP registrazione</dt><dd>${escapeHtml(u?.registrationIp||'Non disponibile')}</dd><dt>Ultimo IP rilevato</dt><dd>${escapeHtml(u?.lastLoginIp||'Non disponibile')}</dd><dt>Ultimo accesso</dt><dd>${escapeHtml(fmtAdminDate(u?.lastLoginAt))}</dd><dt>Dispositivo utente</dt><dd>${escapeHtml(adminDeviceLabel(u?.lastDevice))}</dd><dt>Ricevuta il</dt><dd>${escapeHtml(fmtAdminDate(r.at))}</dd></dl>
   <p class="zyro-admin-report-label">Messaggio della segnalazione</p><blockquote class="zyro-admin-message">${escapeHtml(r.reason)}</blockquote>
   <small>Inviata da ${escapeHtml(reporter?.name||r.reporterId)} · ID ${escapeHtml(r.reporterId)}</small>
-  <div class="zyro-admin-actions">${r.status==='open'?`<button type="button" data-admin-review="${escapeHtml(r.id)}">Segna come esaminata</button>`:''}${u && u.id!==current.me.id && !u.isOwner && (!u.isDelegated||current.me.isOwner)?`<button type="button" data-report-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}</div><button type="button" class="zyro-admin-archive" data-archive-report="${escapeHtml(r.id)}">${adminArchivedView?'Riapri segnalazione':'Chiudi esaminazione'}</button></article>`;
- }).join(''):'<div class="zyro-admin-empty">Nessuna segnalazione ricevuta.</div>';
+  <div class="zyro-admin-actions">${r.status==='open'?`<button type="button" data-admin-review="${escapeHtml(r.id)}">Segna come esaminata</button>`:''}${u && u.id!==current.me.id && !u.isOwner && (!u.isDelegated||current.me.isOwner)?`<button type="button" data-report-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}</div><button type="button" class="zyro-admin-archive" data-archive-report="${escapeHtml(r.id)}">${adminArchivedView?'Riapri segnalazione':'Chiudi e archivia'}</button></article>`;
+ }).join(''):'<div class="zyro-admin-empty">Nessuna pratica in questa sezione.</div>';
  $('adminReports').querySelectorAll('[data-archive-report]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('report',b.dataset.archiveReport))));
  $('adminReports').querySelectorAll('[data-admin-review]').forEach(b=>b.addEventListener('click',()=>action(()=>adminReview(b.dataset.adminReview))));
  $('adminReports').querySelectorAll('[data-report-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.reportBan))));
- window.ZyroModeration?.renderAdmin(reports,adminLoad);
- $('adminAudit').innerHTML=(data.audit||[]).map(a=>`<p><b>${escapeHtml(a.kind)}</b> · ${escapeHtml(a.for||'')} · ${escapeHtml(fmtAdminDate(a.at))}</p>`).join('')||'<p>Nessuna azione registrata.</p>';
- $('adminStatus').textContent=`${adminUsersCache.length} account registrati. Dati aggiornati alle ${new Date().toLocaleTimeString('it-IT')}. Accesso riservato agli amministratori autorizzati.`;
+
+}
+function renderAdminLists(){renderAdminUsers();renderAdminReports();renderAdminArchiveControls();}
+async function adminLoad(){
+ if(!current?.me?.isAdmin)return;
+ if(adminLoadPromise){await adminLoadPromise;return adminLoad();}
+ adminLoadPending=true;
+ const job=adminLoadOnce();adminLoadPromise=job;
+ try{return await job;}finally{if(adminLoadPromise===job){adminLoadPromise=null;adminLoadPending=false;}}
+}
+async function adminLoadOnce(){
+ adminLastAttemptAt=Date.now();
+ const expectedAdminId=current.me.id;
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ $('adminStatus').textContent='Caricamento account e segnalazioni…';
+ try{
+  const data=await api('/api/admin/users',{signal:controller.signal});
+  if(!current?.me?.isAdmin||current.me.id!==expectedAdminId)return;
+  adminUsersCache=data.users||[];adminReportsCache=data.reports||[];adminLoaded=true;
+  renderAdminLists();
+  $('adminAudit').innerHTML=(data.audit||[]).map(a=>`<p><b>${escapeHtml(a.kind)}</b> · ${escapeHtml(a.for||'')} · ${escapeHtml(fmtAdminDate(a.at))}</p>`).join('')||'<p>Nessuna azione registrata.</p>';
+  $('adminStatus').textContent=`${adminUsersCache.length} account registrati. Dati aggiornati alle ${new Date().toLocaleTimeString('it-IT')}. Accesso riservato agli amministratori autorizzati.`;
+  try{
+   const summary=await api('/api/admin/overview',{signal:controller.signal});
+   if(current?.me?.isAdmin&&current.me.id===expectedAdminId)renderAdminOverview(summary);
+  }catch{if(current?.me?.isAdmin&&current.me.id===expectedAdminId)$('zyroAdminOverview').textContent='Contatori temporaneamente non disponibili.';}
  }catch(error){
-   if(current?.me?.isAdmin && current.me.id===expectedAdminId){
-     const reason=controller.signal.aborted?'Il server non ha risposto entro 15 secondi':error.message;
-     $('adminStatus').textContent='Caricamento non riuscito: '+reason+'. Premi «Aggiorna elenco» per riprovare.';
-     adminLoaded=false;
-   }
- }finally{
-   clearTimeout(timeout);
-   adminLoadPending=false;
- }
+  if(current?.me?.isAdmin&&current.me.id===expectedAdminId){
+   const reason=controller.signal.aborted?'Il server non ha risposto entro 15 secondi':error.message;
+   $('adminStatus').textContent='Caricamento non riuscito: '+reason+'. Premi «Aggiorna elenco» per riprovare.';
+   adminLoaded=false;renderAdminArchiveControls();
+  }
+ }finally{clearTimeout(timeout);}
 }
 /* V17.1: native browser confirm()/prompt() may be cancelled by Android WebView.
    Use accessible DOM dialogs; all privileged actions still require server-side
@@ -623,16 +641,41 @@ async function adminChangeGift(id){
  await post('/api/admin/premium-gift',{userId:id,enabled,password});
  await adminLoad();toast(enabled?'Premium a vita concesso.':'Regalo Premium revocato.');
 }
-async function adminArchive(kind,id){
+function adminApplyArchive(kind,ids,archived){
  if(!current?.me?.isAdmin)return;
- await post('/api/admin/archive',{kind,id,archived:!adminArchivedView});
- await adminLoad();toast(adminArchivedView?'Scheda riaperta nell’elenco principale.':'Esaminazione chiusa. Scheda spostata nelle archiviate.');
+ const items=kind==='report'?adminReportsCache:adminUsersCache;
+ for(const item of items)if(ids.includes(item.id)){
+  if(archived)item.adminArchivedAt=Date.now();else delete item.adminArchivedAt;
+  if(kind==='report')item.status=archived?(['open','in_review'].includes(item.status)?'reviewed':item.status):'in_review';
+ }
+ renderAdminLists();
+}
+async function adminArchive(kind,id,archived){
+ if(!current?.me?.isAdmin)return;
+ const item=(kind==='report'?adminReportsCache:adminUsersCache).find(x=>x.id===id);
+ if(!item)return;
+ if(typeof archived!=='boolean')archived=!Boolean(item.adminArchivedAt);
+ const result=await post('/api/admin/archive',{kind,id,archived});
+ adminApplyArchive(kind,result.changedIds||[id],archived);
+ await adminLoad();toast(archived?'Esaminazione chiusa. Spostata nei casi archiviati.':'Scheda ripristinata nell’elenco principale.');
+}
+async function adminArchiveAll(){
+ if(!current?.me?.isAdmin||adminArchivedView||!adminLoaded)return;
+ const kind=adminTab==='reports'?'report':'user';
+ const total=(kind==='report'?adminReportsCache:adminUsersCache).filter(x=>!x.adminArchivedAt).length;
+ if(!total)return;
+ const confirmed=await zyroOwnerDialog({title:'Archivia tutte le schede',description:kind==='report'?'Concludere e archiviare tutte le '+total+' segnalazioni aperte? I segnalanti riceveranno il normale aggiornamento di chiusura.':'Archiviare tutte le '+total+' schede account, anche quelle non visibili nella ricerca? Gli account resteranno attivi e recuperabili.',submitLabel:'Conferma archiviazione'});
+ if(!confirmed)return;
+ const result=await post('/api/admin/archive',{kind,all:true,archived:true});
+ adminApplyArchive(kind,result.changedIds||[],true);
+ await adminLoad();toast((result.count||0)+' schede archiviate.');
 }
 async function adminReview(reportId){
  const password=await zyroOwnerDialog({title:'Conferma amministratore',description:'Autorizza la revisione della segnalazione con la tua password.',kind:'password',submitLabel:'Segna come esaminata'});
  if(!password)return;
  await post('/api/admin/report-resolve',{reportId,password,status:'reviewed'});
- await adminLoad();toast('Segnalazione esaminata.');
+ adminApplyArchive('report',[reportId],true);
+ await adminLoad();toast('Segnalazione conclusa e archiviata.');
 }
 function uniqueContacts(){const contacts=new Map();for(const c of current?.circles||[])for(const m of c.members)if(m.id!==current.me.id)contacts.set(m.id,m);return [...contacts.values()];}
 function when(ts){if(!ts)return 'Nessuna posizione';const diff=Date.now()-ts;if(diff<60000)return 'Aggiornata ora';if(diff<3600000)return `${Math.round(diff/60000)} min fa`;return `${Math.round(diff/3600000)} ore fa`;}
@@ -2654,7 +2697,7 @@ async function handleZyroPermission(type){
 function showProfileSettingsPane(name){
  if(name==='admin' && !current?.me?.isAdmin)return;
  if(name==='reports' && current?.me?.isAdmin)name='admin';
- if(name==='admin')void action(adminLoad);
+ if(name==='admin'){adminArchivedView=false;showAdminTab('reports');renderAdminLists();void action(adminLoad);}
  const pane=document.querySelector('.zyro-settings-pane[data-pane="'+name+'"]');if(!pane)return;
  $('profileSettingsDrawer').dataset.section=name;activeSettingsPane=name;$('zyroSettingsMenu').hidden=true;$('zyroSettingsDetail').hidden=false;
  document.querySelectorAll('.zyro-settings-pane').forEach(x=>x.hidden=x!==pane);
@@ -3228,7 +3271,8 @@ async function init(){
   document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>action(()=>sendChat(b.dataset.quick,null))));
   $('reportSubmit').addEventListener('click',()=>action(submitReport));
   $('adminLoad').addEventListener('click',()=>action(adminLoad));
-  $('adminArchiveToggle').addEventListener('click',()=>{adminArchivedView=!adminArchivedView;$('adminArchiveToggle').setAttribute('aria-pressed',String(adminArchivedView));$('adminArchiveToggle').textContent=adminArchivedView?'Torna all’elenco principale':'Mostra archiviate';void action(adminLoad);});
+  $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin)return;adminArchivedView=!adminArchivedView;renderAdminLists();void action(adminLoad);});
+  $('adminArchiveAll').addEventListener('click',()=>action(adminArchiveAll));
   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>showAdminTab(b.dataset.adminTab)));
   $('adminFilter').addEventListener('input',renderAdminUsers);
   $('copyMyId').addEventListener('click',async()=>{if(!current)return;try{await copyAccountId(current.me.profileId);toast('ID profilo copiato.');}catch{toast('Copia non disponibile. Seleziona il codice e copialo manualmente.',true);}});
