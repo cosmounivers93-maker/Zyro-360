@@ -75,5 +75,6 @@ export function createHttpCalls({allowed,sessionLive,name,ring=()=>{},ended=()=>
   }else return fail(400,'Segnale non valido.');
   queue.push(clean);c.last[u]=t;return ok(view(c,u));
  }
- return {handle,sweep};
+ function isRingingFor(user,id){const c=calls.get(id);return !!c&&c.b===user&&c.status==='ringing'&&c.expires>clock()&&allowed(c.a,c.b)&&sessionLive(c.a,c.as);}
+ return {handle,sweep,isRingingFor};
 }
