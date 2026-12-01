@@ -1,0 +1,18 @@
+name: Zyro assistant AI tests
+on:
+  push:
+    branches: [feature/zyro-assistant-ai-1114]
+  pull_request:
+    paths:
+      - 'zyro-assistant-ai.mjs'
+      - 'zyro-assistant-ai.test.mjs'
+      - 'server.mjs'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs && node --test zyro-assistant-ai.test.mjs

@@ -1,4 +1,5 @@
 import express from 'express';
+import {createAssistant} from './zyro-assistant-ai.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
@@ -556,6 +557,11 @@ app.get('/api/admin/overview',requireAuth,requireAdmin,(req,res)=>{
  });
 });
 // Reports are accepted only for another user actually sharing a circle with the reporter.
+// Read-only help, disabled until an explicit server-side API key is configured.
+app.post('/api/assistant/ask',requireAuth,limit,createAssistant({
+ apiKey:String(process.env.ZYRO_ASSISTANT_OPENAI_API_KEY||'').trim(),
+ model:process.env.ZYRO_ASSISTANT_MODEL||'gpt-4.1-mini'
+}));
 app.post('/api/report',requireAuth,limit,(req,res)=>{
  const target=String(req.body.userId||''),reason=cleanText(req.body.reason,400);
  if(isAdmin(req.user))return res.status(403).json({error:'Il proprietario riceve e gestisce le segnalazioni nel Centro amministratore.'});
