@@ -1,0 +1,17 @@
+name: Contact profile draft checks
+on:
+  push:
+    branches: ['feature/chat-contact-profiles-draft']
+  pull_request:
+    paths: ['contact-profile-core.mjs','test/contact-profile.test.mjs','server.mjs','public/zyro-contact-profiles-v2005.js']
+jobs:
+  contact-profiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.mjs && node --check public/zyro-contact-profiles-v2005.js
+      - run: node --test test/contact-profile.test.mjs test/chat-view.test.mjs test/contact-profile-http.test.mjs
