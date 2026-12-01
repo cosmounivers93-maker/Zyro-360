@@ -190,7 +190,9 @@ test('End-to-end: ID requests, sender privacy, decline/block, consent, chat, own
    assert.equal((await request('POST','/api/admin/ban',{userId:aliceId,banned:false,password:delegatePw},bob)).status,200);
    const archive=(kind,id,archived,cookie)=>request('POST','/api/admin/archive',{kind,id,archived},cookie);
    const getUsers=async cookie=>(await request('GET','/api/admin/users',null,cookie)).body;
-   assert.equal((await archive('user',carlId,true,alice)).status,403);
+   const aliceLogin=await request('POST','/api/login',{email:'alice@example.test',password:delegatePw});
+   assert.equal(aliceLogin.status,200);
+   assert.equal((await archive('user',carlId,true,aliceLogin.cookie)).status,403);
    assert.equal((await archive('user',ownerId,true,bob)).status,200);
    assert.ok((await getUsers(owner)).users.find(u=>u.id===ownerId).adminArchivedAt);
    assert.equal((await request('GET','/api/state',null,owner)).status,200);
@@ -199,8 +201,6 @@ test('End-to-end: ID requests, sender privacy, decline/block, consent, chat, own
    assert.ok((await getUsers(owner)).users.find(u=>u.id===carlId).adminArchivedAt);
    assert.equal((await request('GET','/api/state',null,carl)).status,200);
    assert.equal((await archive('user',carlId,false,owner)).status,200);
-   const aliceLogin=await request('POST','/api/login',{email:'alice@example.test',password:delegatePw});
-   assert.equal(aliceLogin.status,200);
    const report=await request('POST','/api/report',{userId:ownerId,reason:'Segnalazione di prova per archivio'},aliceLogin.cookie);
    assert.equal(report.status,200);
    const reportId=(await getUsers(bob)).reports.find(r=>r.reporterId===aliceId&&r.userId===ownerId).id;
