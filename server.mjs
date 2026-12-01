@@ -1,3 +1,4 @@
+import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
 import {installReportMessaging} from './report-messaging.mjs';
 import {eraseAccount} from './account-deletion.mjs';
@@ -720,7 +721,7 @@ app.post('/api/profile-invites', requireAuth, limit, (req,res)=>{
    return res.status(409).json({error:'Limite cerchie raggiunto.'});
  const target=Object.values(db.users).find(u=>publicProfileId(u)===profileId || legacyProfileId(u.id)===profileId);
  if(!target||target.bannedAt||target.id===req.user.id)return res.status(404).json({error:'Profilo non disponibile.'});
- if((target.inviteBlockedIds||[]).includes(req.user.id))
+ if(privateContactBlocked(req.user,target)||(target.inviteBlockedIds||[]).includes(req.user.id))
    return res.status(403).json({error:'Non puoi inviare richieste a questo profilo.'});
  if(newDirect&&userCircles(req.user.id).some(c=>c.kind==='direct'&&memberIds(c.id).includes(target.id)))
    return res.status(409).json({error:'Hai già una cerchia privata con questa persona.'});
@@ -749,6 +750,7 @@ app.post('/api/profile-invites/respond',requireAuth,limit,(req,res)=>{
    return res.status(404).json({error:'Richiesta non disponibile o scaduta.'});
  let circle=db.circles[invite.circleId];const sender=db.users[invite.from];
  if(decision==='accept'){
+   if(privateContactBlocked(req.user,sender))return res.status(403).json({error:'Richiesta non disponibile.'});
    if(!sender||sender.bannedAt||!db.users[req.user.id])
      return res.status(410).json({error:'Il profilo non è più disponibile.'});
    if(invite.kind==='direct'&&!invite.circleId){
@@ -1565,6 +1567,31 @@ function chatSummaryFor(userId) {
   }
   return rooms;
 }
+// A contact can inspect only a shared-circle profile or a profile they themselves blocked.
+// Do not expose email, phone, location, internal moderation data or another user's block list.
+app.get('/api/contact-profiles/blocked',requireAuth,(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const ids=Array.isArray(req.user.contactBlockedIds)?req.user.contactBlockedIds:[];
+ res.json({profiles:ids.map(id=>db.users[id]).filter(Boolean).map(u=>contactProfile(u,isAdmin(u),true))});
+});
+app.get('/api/contact-profiles/:id',requireAuth,(req,res)=>{
+ const u=db.users[req.params.id];
+ if(!u||u.id===req.user.id||(!sharedCircle(req.user.id,u.id)&&!blockedBy(req.user,u.id)))return res.status(404).json({error:'Profilo non disponibile.'});
+ const circles=userCircles(req.user.id).filter(c=>memberIds(c.id).includes(u.id));
+ res.set('Cache-Control','no-store');
+ res.json({profile:contactProfile(u,isAdmin(u),blockedBy(req.user,u.id)),privateLinks:circles.filter(c=>c.kind==='direct'&&memberIds(c.id).length===2).map(c=>({id:c.id,mine:c.ownerId===req.user.id})),removableGroups:circles.filter(c=>c.kind!=='direct'&&c.ownerId===req.user.id).map(c=>({id:c.id,name:c.name})),sharedGroup:circles.some(c=>c.kind!=='direct'),canChat:circles.length>0&&!privateContactBlocked(req.user,u)});
+});
+app.post('/api/contact-profiles/:id/block',requireAuth,limit,(req,res)=>{
+ const u=db.users[req.params.id], enabled=req.body?.blocked;
+ if(typeof enabled!=='boolean')return res.status(400).json({error:'Operazione non valida.'});
+ if(!u||u.id===req.user.id||(!sharedCircle(req.user.id,u.id)&&!blockedBy(req.user,u.id)))return res.status(404).json({error:'Profilo non disponibile.'});
+ try{updateContactBlock(req.user,u.id,enabled);}catch(e){return res.status(409).json({error:e.message});}
+ if(enabled)for(const inv of Object.values(db.profileInvites||{})){
+  if(inv.status==='pending'&&((inv.from===req.user.id&&inv.to===u.id)||(inv.from===u.id&&inv.to===req.user.id))){inv.status='cancelled';inv.respondedAt=now();}
+ }
+ save();refreshRelated(req.user.id);refreshRelated(u.id);
+ res.set('Cache-Control','no-store').json({ok:true,blocked:enabled});
+});
 app.get('/api/chat/summary', requireAuth,(req,res)=>{
   res.set('Cache-Control','no-store');
   res.json({rooms:chatSummaryFor(req.user.id)});
@@ -1599,6 +1626,7 @@ app.get('/api/chat/:type/:target', requireAuth,(req,res)=>{
   res.json(chatPage(all,view,rawBefore===undefined?undefined:Number(rawBefore)));
 });
 app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
+  if(req.params.type==='direct'&&privateContactBlocked(req.user,db.users[req.params.target]))return res.status(403).json({error:'Messaggi privati non disponibili per questo contatto.'});
   const chat=chatAccess(req.user.id,req.params.type,req.params.target);
   if(!chat)return res.status(403).json({error:'Non hai accesso a questa conversazione.'});
   const t=now(),lim=throttle.get(`chat:${req.user.id}`)||[];
