@@ -286,6 +286,16 @@ async function api(route, options={}) {
 }
 const post = (path,data={})=>api(path,{method:'POST',body:JSON.stringify(data)});
 async function action(fn){try{await fn();}catch(e){toast(e.message,true);}}
+let voicePilot=null;
+function getVoicePilot(){
+  if(!voicePilot&&window.createZyroVoicePilot)voicePilot=window.createZyroVoicePilot({
+    send:m=>{if(socket?.readyState!==WebSocket.OPEN)return false;socket.send(JSON.stringify(m));return true;},
+    microphone:openZyroMicrophone,
+    nameFor:id=>current?uniqueContacts().find(u=>u.id===id)?.name:null,
+    notify:message=>toast(message)
+  });
+  return voicePilot;
+}
 function connectSocket(){
   if(!current || socket?.readyState===WebSocket.OPEN || socket?.readyState===WebSocket.CONNECTING) return;
   if(wsRetry){clearTimeout(wsRetry);wsRetry=null;}
@@ -313,6 +323,7 @@ function connectSocket(){
     wsLastMessageAt=Date.now();
     let m;try{m=JSON.parse(event.data);}catch{return;}
     if(m.type==='presence-pong')return;
+    if(typeof m.type==='string'&&m.type.startsWith('voice-')){getVoicePilot()?.handle(m);return;}
     if(m.type==='state'){setState(m.data);if(current?.me?.isAdmin && !adminLoaded)scheduleAdminUsersRefresh();}
     if(m.type==='listen-request') await action(()=>sendOffer(m.from));
     if(m.type==='rtc') await action(()=>handleRTC(m.from,m.signal));
@@ -335,6 +346,7 @@ function connectSocket(){
   ws.onclose=()=>{
     if(socket!==ws)return;
     socket=null;
+    voicePilot?.disconnect();
     connection(false);
     stopAudioRelaySender();
     if(current){
@@ -1015,6 +1027,7 @@ function closeChat(){
   chatHistory={room:'',messages:[],nextBefore:null};
   $('chatConversation').classList.add('hidden');
   $('chatGroupInviteButton')?.classList.add('hidden');
+  $('chatVoicePilotButton')?.classList.add('hidden');
   if($('chatGroupInviteResult'))$('chatGroupInviteResult').hidden=true;
   $('chatsView').classList.remove('is-conversation');
   document.body.classList.remove('zyro-chat-full');
@@ -1031,6 +1044,8 @@ function openChat(type,id){
   const fallbackTitle=verifiedChatOwner===current.me.id?verifiedChatRooms?.find(room=>room.type===type&&room.id===id)?.title:'';
   $('chatTitle').textContent=type==='circle' ? circle?.name||fallbackTitle||'Gruppo':user?.name||fallbackTitle||'Amico';
   $('chatSubtitle').textContent=type==='circle'?'Chat di gruppo · accesso riservato':'Chat riservata ai partecipanti';
+  const voiceButton=$('chatVoicePilotButton');
+  if(voiceButton){voiceButton.classList.toggle('hidden',type!=='direct');voiceButton.onclick=()=>{if(chatRoom?.type==='direct'&&chatRoom.id===id){if(localStream||listeningTo){toast('Termina prima l’audio SOS.',true);return;}void getVoicePilot()?.start(id);}};}
   // The current group-circle codes are managed exclusively from Cerchie. Keep legacy G-code invitations for existing chat-only groups.
   $('chatGroupInviteButton')?.classList.toggle('hidden',!(type==='circle'&&circle?.kind==='chat'&&circle?.mine));
   $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
