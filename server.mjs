@@ -1866,7 +1866,7 @@ const voiceHttp=createHttpCalls({
  ended:async c=>{
    callNoticeReceipts.delete(c.id);
    if(!fcmReady)return;
-   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>['zyro-v2007','zyro-v2009','zyro-v2010'].includes(entry.channels)).map(entry=>firebaseAdmin.messaging().send({
+   await Promise.allSettled(fcmEntriesFor(c.callee).map(entry=>firebaseAdmin.messaging().send({
     token:entry.token,android:{priority:'high',ttl:40000},data:{kind:'call-ended',callId:c.id,accountId:c.callee,expiresAt:String(c.expires)}
    })));
  },
@@ -1881,11 +1881,11 @@ const voiceHttp=createHttpCalls({
    catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));return false;}
   };
   await Promise.allSettled(entries.map(async entry=>{
-   const native=['zyro-v2007','zyro-v2009','zyro-v2010'].includes(entry.channels);
+   const native=entry.channels==='zyro-v2010';
    if(native)modern++;
    if(await send(entry,!native))accepted++;
    // Only the new client can acknowledge actual native posting.
-   // If it has not, or an older native client cannot acknowledge, Android
+   // If it has not, Android
    // gets a standard user-visible notification with the same stable tag.
    if(native){
     const t=setTimeout(async()=>{
