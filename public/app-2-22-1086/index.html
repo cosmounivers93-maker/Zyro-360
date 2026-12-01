@@ -583,7 +583,7 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
 .zyro-role-chip{display:inline-flex!important;align-items:center;width:fit-content;padding:4px 9px;border-radius:999px;background:#dfe8ff!important;color:#334398!important;border:1px solid #a7b6e4;font-size:11px!important;line-height:1.4;font-weight:800;letter-spacing:.045em}
 #zyroAdminPanel[data-admin-role=delegate] [data-admin-gift],#zyroAdminPanel[data-admin-role=delegate] [data-admin-role]{display:none!important}
 </style>
-<link rel="stylesheet" href="/zyro-admin-glass-v1120.css?v=1120.2">
+<link rel="stylesheet" href="/zyro-admin-glass-v1120.css?v=1120.3">
 </head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
@@ -950,7 +950,8 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
         <span id="zyroAdminRole" class="zyro-role-chip" hidden>ADMIN</span><p id="zyroAdminAccess" class="setting-description"></p>
         <div id="zyroAdminOverview" class="zyro-admin-overview" aria-label="Riepilogo servizi e utenti"></div>
         <div class="zyro-admin-tabs" aria-label="Aree amministrazione"><button type="button" data-admin-tab="reports" aria-pressed="true" aria-controls="adminReportsSection">Segnalazioni <b id="adminReportCount">0</b></button><button type="button" data-admin-tab="users" aria-pressed="false" aria-controls="adminUsersSection">Utenti registrati <b id="adminUserCount">0</b></button></div>
-        <div class="zyro-admin-toolbar"><button id="adminLoad" class="btn btn-dark" type="button">Aggiorna elenco</button><button id="adminArchiveToggle" class="btn btn-outline" type="button" aria-pressed="false">Mostra archiviate</button></div>
+        <div class="zyro-admin-toolbar"><button id="adminLoad" class="btn btn-dark" type="button">Aggiorna elenco</button><button id="adminArchiveToggle" class="btn btn-outline" type="button" aria-pressed="false">Casi archiviati</button></div>
+        <h3 id="adminListHeading" class="zyro-admin-list-heading">Da esaminare</h3><button id="adminArchiveAll" class="zyro-admin-archive" type="button" disabled>Archivia tutte le schede</button>
         <p id="adminStatus" class="setting-description" role="status">Caricamento gestione riservata…</p>
         <section id="adminReportsSection" aria-label="Segnalazioni ricevute"><div id="adminReports" class="zyro-admin-reports"></div></section>
         <section id="adminUsersSection" aria-label="Utenti registrati" hidden><div class="zyro-admin-search1120"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="adminFilter" type="search" aria-label="Cerca un account" placeholder="Cerca nome, email, ID, IP o modello"></div><div id="adminUsers" class="zyro-admin-users"></div></section>
@@ -1160,8 +1161,8 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=222.1120-admin-glass" defer></script>
-<script src="/zyro-moderation-v1.js?v=2" defer></script>
+<script src="/app.js?v=222.1120-admin-archive" defer></script>
+<script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
 <script src="/zyro-chat-notifications-v1.js?v=2" defer></script>
 <script src="/zyro-remove-appearance-2-22-1079.js?v=1" defer></script>

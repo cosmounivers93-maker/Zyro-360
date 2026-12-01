@@ -152,7 +152,7 @@
    const root=$('adminReports');if(!root)return false;
    reloadAdmin=reload||(()=>{});adminActions=actions;visibleReports=reports;
    const opened=new Set([...root.querySelectorAll('details[data-case][open]')].map(x=>x.dataset.case));
-   root.innerHTML=reports.length?reports.map(r=>`<details class="zyro-case-card" data-case="${safe(r.id)}" ${opened.has(r.id)?'open':''}>
+   root.innerHTML=reports.length?reports.map(r=>`<article class="zyro-case-entry" data-case="${safe(r.id)}"><details class="zyro-case-card" data-case="${safe(r.id)}" ${opened.has(r.id)?'open':''}>
       <summary><span class="zyro-case-summary-name">${safe(r.user?.name||'Utente non disponibile')}<small>Segnalato da ${safe(r.reporter?.name||'Utente')}</small></span><span class="zyro-case-status">${safe(labels[r.status]||r.status)}</span></summary>
       <div class="zyro-case-main">
         <div class="zyro-case-parties">
@@ -165,11 +165,10 @@
          ${r.status==='open'?'<button data-report-action="take" type="button">Prendi in carico</button>':''}
          ${['open','in_review'].includes(r.status)?'<button data-report-action="resolve" type="button">Concludi verifica</button>':''}
          <button data-report-action="ban" type="button">${r.user?.bannedAt?'Riattiva account':'Valuta sospensione'}</button>
-         <button data-report-action="archive" type="button">${r.adminArchivedAt?'Ripristina pratica':'Chiudi e archivia'}</button>
         </div>
         <div class="zyro-case-conversations">${composer('reporter',r)}${composer('reported',r)}</div>
       </div>
-     </details>`).join(''):'<p class="zyro-case-empty">Nessuna segnalazione in questa sezione.</p>';
+     </details><button class="zyro-admin-archive" data-report-action="archive" type="button">${r.adminArchivedAt?'Ripristina pratica':'Chiudi e archivia'}</button></article>`).join(''):'<p class="zyro-case-empty">Nessuna segnalazione in questa sezione.</p>';
    if(!root.dataset.caseBound){
      root.dataset.caseBound='yes';
      root.addEventListener('change',event=>{
