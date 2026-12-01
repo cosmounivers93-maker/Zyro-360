@@ -1805,8 +1805,12 @@ app.post('/api/pickpocket/stop', requireAuth, limit, (req,res) => {
 });
 // Calls do not depend on premium and cannot bypass contact blocks.
 const callsEnabled=()=>process.env.ZYRO_VOICE_CALLS_ENABLED==='true';
+// Controlled two-device pilot with creator and direct/shared authorized contacts.
+// Does not grant unrelated accounts general access before TURN/media testing.
+const voicePilotPair=(a,b)=>callsEnabled()||isOwner(db.users[a])||isOwner(db.users[b]);
+const voicePilotUser=u=>callsEnabled()||isOwner(u)||Boolean(ADMIN_ID&&isOwner(db.users[ADMIN_ID])&&sharedCircle(u.id,ADMIN_ID)&&!privateContactBlocked(u,db.users[ADMIN_ID]));
 const voiceHttp=createHttpCalls({
- allowed:(a,b)=>a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b)&&!privateContactBlocked(db.users[a],db.users[b]),
+ allowed:(a,b)=>voicePilotPair(a,b)&&a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b)&&!privateContactBlocked(db.users[a],db.users[b]),
  sessionLive:(u,s)=>!!s&&db.sessions[s]?.userId===u&&db.sessions[s].expiresAt>now()&&!deletingAccounts.has(u),
  name:u=>cleanText(db.users[u]?.name||'Contatto',36),
  iceServers:()=>{
@@ -1825,7 +1829,7 @@ const voiceHttp=createHttpCalls({
    })));
  },
  ring:async c=>{
-  if(!fcmReady||!callsEnabled()||c.expires<=now())return;
+  if(!fcmReady||!voicePilotPair(c.caller,c.callee)||c.expires<=now())return;
   const title='Chiamata in arrivo',body=cleanText(db.users[c.caller]?.name||'Contatto',36)+' ti sta chiamando';
   await Promise.allSettled(fcmEntriesFor(c.callee).filter(entry=>entry.channels==='zyro-v2007').map(entry=>firebaseAdmin.messaging().send({
     token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now())},
@@ -1836,7 +1840,7 @@ const voiceHttp=createHttpCalls({
 setInterval(voiceHttp.sweep,1000).unref();
 const callRate=new Map();
 app.post('/api/calls/:action',requireAuth,(req,res)=>{
- if(!callsEnabled())return res.status(404).json({error:'Chiamate non ancora disponibili.'});
+ if(!voicePilotUser(req.user))return res.status(404).json({error:'Chiamate in collaudo con il creatore.'});
  const sid=getCookie(req,'cs_session'),session=sid&&hash(sid),minute=Math.floor(now()/60000),key=req.user.id;
  const bucket=callRate.get(key);const n=bucket?.minute===minute?bucket.n+1:1;
  if(n>200)return res.status(429).json({error:'Troppe richieste di chiamata.'});
