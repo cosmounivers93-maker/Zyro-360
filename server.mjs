@@ -946,6 +946,7 @@ function resetPlaceCandidates(owner){
 }
 function presenceArrivals(owner,fix,t){
  if(!presenceEnabled()||!owner.sharing||!owner.arrivalSharingEnabled)return;
+ if(!premiumActive(owner)){resetPlaceCandidates(owner);owner.arrivalSharingEnabled=false;for(const p of owner.savedArrivalPlaces||[])p.armed=false;save();return;}
  const places=owner.savedArrivalPlaces||[];
  let candidates=placeCandidates.get(owner.id)||new Map(),changed=false;
  const arrivals=[];
@@ -963,7 +964,7 @@ function presenceArrivals(owner,fix,t){
  if(arrivals.length)void Promise.resolve(persistenceQueue).then(async()=>{
   for(const event of arrivals){
    const u=db.users[owner.id],p=u?.savedArrivalPlaces?.find(x=>x.id===event.id);
-   if(!presenceEnabled()||!u?.sharing||!u.arrivalSharingEnabled||!p?.enabled||p.lastArrivalAt!==t)continue;
+   if(!presenceEnabled()||!u?.sharing||!premiumActive(u)||!u.arrivalSharingEnabled||!p?.enabled||p.lastArrivalAt!==t)continue;
    const targets=event.recipients.filter(id=>p.recipients.includes(id)&&canPresenceContact(u.id,id));
    if(targets.length)await sendEventPush(targets,'Arrivo confermato',cleanText(u.name,36)+' è arrivato/a: '+event.label+'.');
   }
@@ -972,7 +973,7 @@ function presenceArrivals(owner,fix,t){
 const presenceGuard=(req,res,next)=>presenceEnabled()?next():res.status(404).json({error:'Funzione non ancora disponibile.'});
 app.get('/api/presence/settings',requireAuth,presenceGuard,(req,res)=>{
  const u=req.user;
- res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},batteryViewEnabled:u.batteryViewEnabled!==false,battery:readContactBattery(u,u.id),arrivalSharingEnabled:!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[],crash:{recipients:(u.crashSettings?.recipients||[]).filter(id=>canPresenceContact(u.id,id)),autoSosRequested:u.crashSettings?.autoSosRequested===true,available:crashPilotEnabled(u),backgroundAvailable:crashBackgroundEnabled(u),enabled:false}});
+ res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},batteryViewEnabled:u.batteryViewEnabled!==false,battery:readContactBattery(u,u.id),placesPremiumAvailable:premiumActive(u),arrivalSharingEnabled:premiumActive(u)&&!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[],crash:{recipients:(u.crashSettings?.recipients||[]).filter(id=>canPresenceContact(u.id,id)),autoSosRequested:u.crashSettings?.autoSosRequested===true,available:crashPilotEnabled(u),backgroundAvailable:crashBackgroundEnabled(u),enabled:false}});
 });
 app.post('/api/presence/battery/view',requireAuth,presenceGuard,limit,(req,res)=>{
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
@@ -1098,6 +1099,7 @@ app.post('/api/presence/battery',requireAuth,presenceGuard,(req,res)=>{
 app.post('/api/presence/arrivals/settings',requireAuth,presenceGuard,limit,(req,res)=>{
  const u=req.user;
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
+ if(req.body.enabled&&!premiumActive(u))return res.status(402).json({error:'I miei luoghi richiede l’abbonamento unico Zyro 360 da 2,99 €/mese.'});
  if(req.body.enabled&&!u.sharing)return res.status(409).json({error:'Attiva prima la posizione LIVE.'});
  u.arrivalSharingEnabled=req.body.enabled;
  for(const p of u.savedArrivalPlaces||[])p.armed=false;
@@ -1105,6 +1107,7 @@ app.post('/api/presence/arrivals/settings',requireAuth,presenceGuard,limit,(req,
 });
 app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>{
  const u=req.user,point=req.body?.point,label=cleanText(req.body?.label,45);
+ if(!premiumActive(u))return res.status(402).json({error:'I miei luoghi richiede l’abbonamento unico Zyro 360 da 2,99 €/mese.'});
  const raw=req.body?.address;
  const address=raw?{street:cleanText(raw.street,120),city:cleanText(raw.city,80),postcode:cleanText(raw.postcode,12)}:null;
  if(address&&(address.street.length<3||address.city.length<2||!/^\d{5}$/.test(address.postcode)))return res.status(400).json({error:'Inserisci via, città e CAP italiano valido.'});
@@ -1123,6 +1126,7 @@ app.post('/api/presence/places/toggle',requireAuth,presenceGuard,limit,(req,res)
  const u=req.user,p=u.savedArrivalPlaces?.find(x=>x.id===req.body?.id);
  if(!p)return res.status(404).json({error:'Luogo non disponibile.'});
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
+ if(req.body.enabled&&!premiumActive(u))return res.status(402).json({error:'I miei luoghi richiede l’abbonamento unico Zyro 360 da 2,99 €/mese.'});
  p.enabled=req.body.enabled;p.armed=false;resetPlaceCandidates(u);save();res.json({ok:true});
 });
 app.post('/api/presence/places/delete',requireAuth,presenceGuard,limit,(req,res)=>{

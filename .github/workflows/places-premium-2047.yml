@@ -1,0 +1,20 @@
+name: Places premium 2047
+on:
+  push:
+    branches: [fix/zyro-places-premium-2047]
+  pull_request:
+    branches: [main]
+    paths: ['server.mjs','test/family-presence-http.test.mjs']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --test test/family-presence-http.test.mjs

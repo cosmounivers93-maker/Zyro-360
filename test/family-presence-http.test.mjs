@@ -11,8 +11,9 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
  try{
   process.env.DATA_DIR=dir;delete process.env.DATABASE_URL;delete process.env.ZYRO_REQUIRE_PERSISTENT_DB;
   delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;delete process.env.VAPID_PUBLIC_KEY;delete process.env.VAPID_PRIVATE_KEY;
-  process.env.NODE_ENV='test';process.env.ZYRO_FAMILY_PRESENCE_ENABLED='true';
+  process.env.NODE_ENV='test';process.env.ZYRO_FAMILY_PRESENCE_ENABLED='true';process.env.ZYRO_ADMIN_USER_ID='eve';
   const users=Object.fromEntries(['alice','bob','eve'].map(id=>[id,{id,name:id,email:id+'@example.invalid',createdAt:Date.now(),sosRecipients:[],gpsRecipients:[],pushSubs:[]}]));
+  users.alice.premiumUntil=Date.now()+3600e3;users.alice.premiumPlan='family';
   const sessions=Object.fromEntries(Object.keys(users).map(id=>[createHash('sha256').update('test-'+id).digest('hex'),{userId:id,expiresAt:Date.now()+30*86400e3}]));
   await writeFile(join(dir,'zyro360.json'),JSON.stringify({users,sessions,circles:{ab:{id:'ab',ownerId:'alice',kind:'direct',name:'Alice e Bob'},ae:{id:'ae',ownerId:'alice',kind:'direct',name:'Alice e Eve'}},memberships:[{circleId:'ab',userId:'alice'},{circleId:'ab',userId:'bob'},{circleId:'ae',userId:'alice'},{circleId:'ae',userId:'eve'}],invites:{},alerts:{}}));
   const mod=await import('../server.mjs');server=mod.server;await mod.initializeStorage();
@@ -40,10 +41,18 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   await post('bob','/api/presence/battery/view',{enabled:true});
   assert.equal((await get('bob','/api/contact-profiles/alice')).profile.battery.level,23);
   const state=await get('bob','/api/state');assert.equal(state.circles[0].members.find(x=>x.id==='alice').battery.level,23);
+  assert.equal((await get('bob',settings)).placesPremiumAvailable,false);
+  assert.equal((await get('eve',settings)).placesPremiumAvailable,true);
+  assert.equal((await get('alice',settings)).placesPremiumAvailable,true);
+  const payload={label:'Casa',point:{lat:45,lon:7},recipients:['alice']};
+  assert.equal((await call('bob','/api/presence/places/save',payload)).status,402);
+  assert.equal((await call('bob','/api/presence/arrivals/settings',{enabled:true})).status,402);
+  const ownerPlace=(await post('eve','/api/presence/places/save',payload)).place;
+  await post('eve','/api/presence/places/delete',{id:ownerPlace.id});
   const place=(await post('alice','/api/presence/places/save',{label:'Casa',address:{street:'Via di prova 1',city:'Torino',postcode:'10100'},point:{lat:45,lon:7},recipients:['bob']})).place;
   assert.equal(place.address.postcode,'10100');
   assert.equal((await call('alice','/api/presence/places/save',{label:'Invalid',address:{street:'Via di prova 1',city:'Torino',postcode:'xyz'},point:{lat:45,lon:7},recipients:['bob']})).status,400);
-  assert.equal((await call('alice','/api/presence/crash/settings',{recipients:['bob'],autoSosRequested:true,enabled:true})).status,402);
+  assert.equal((await call('bob','/api/presence/crash/settings',{recipients:['alice'],autoSosRequested:true,enabled:true})).status,402);
   assert.equal((await get('bob',settings)).places.length,0);
   assert.equal((await call('bob','/api/presence/places/toggle',{id:place.id,enabled:false})).status,404);
   assert.equal((await call('alice','/api/presence/arrivals/settings',{enabled:true})).status,409);
@@ -58,6 +67,13 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   await fix(45);await fix(45);
   const arrived=(await get('alice',settings)).places[0];assert.ok(arrived.lastArrivalAt);assert.equal(arrived.armed,false);
   await fix(45);assert.equal((await get('alice',settings)).places[0].lastArrivalAt,arrived.lastArrivalAt);
+  t=realNow()+3600e3+1000;
+  assert.equal((await get('alice',settings)).placesPremiumAvailable,false);
+  assert.equal((await get('alice',settings)).arrivalSharingEnabled,false);
+  assert.equal((await call('alice','/api/presence/places/toggle',{id:place.id,enabled:true})).status,402);
+  assert.equal((await call('alice','/api/presence/arrivals/settings',{enabled:true})).status,402);
+  await fix(45.004);await fix(45.004);await fix(45);await fix(45);
+  assert.equal((await get('alice',settings)).places[0].lastArrivalAt,arrived.lastArrivalAt);
   await post('alice','/api/presence/places/toggle',{id:place.id,enabled:false});
   assert.equal((await get('alice',settings)).places[0].enabled,false);
   await post('alice','/api/sharing',{enabled:false});
