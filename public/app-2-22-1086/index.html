@@ -821,7 +821,7 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
                 <span class="zyro-due-trigger-icon" aria-hidden="true">▦</span><span id="journeyDueText">Seleziona data e ora</span><span class="zyro-due-chevron" aria-hidden="true">›</span>
               </button>
             </div>
-            <small id="journeyDeadlineHelp">Per il controllo alla scadenza scegli data e ora (da 5 minuti a 24 ore). Se l’arrivo non è stato confermato o rilevato dal GPS, il server tenterà un SOS automatico. Servono database persistente, notifiche configurate e server sempre attivo. Il GPS può non funzionare in background; l’avviso non sostituisce il 112.</small>
+            <small id="journeyDeadlineHelp">Per il controllo alla scadenza scegli data e ora (almeno 5 minuti da adesso, anche nei mesi successivi). Se l’arrivo non è stato confermato o rilevato dal GPS, il server tenterà un SOS automatico. Servono database persistente, notifiche configurate e server sempre attivo. Il GPS può non funzionare in background; l’avviso non sostituisce il 112.</small>
             <button id="journeySetTarget" type="button" class="zyro-v15-secondary">Scegli manualmente sulla mappa</button>
             <span id="journeyTargetInfo">Nessuna meta GPS impostata</span>
           </div>
@@ -1157,11 +1157,11 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
      <div id="zyroDueDayGrid" class="zyro-due-day-grid" aria-label="Scegli il giorno"></div>
    </div>
    <div class="zyro-due-time"><label for="zyroDueHour">Ora<input type="number" id="zyroDueHour" inputmode="numeric" min="0" max="23" value="12"></label><span aria-hidden="true">:</span><label for="zyroDueMinute">Minuti<input type="number" id="zyroDueMinute" inputmode="numeric" min="0" max="59" value="00"></label></div>
-   <p class="zyro-due-note">Puoi selezionare un orario tra 5 minuti e 24 ore da adesso.</p>
+   <p class="zyro-due-note">Puoi scegliere una data futura, anche nei prossimi mesi o anni. L’orario deve essere almeno 5 minuti da adesso.</p>
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2048-role-symbols" defer></script>
+<script src="/app.js?v=3.0.2061-journey-future" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>

@@ -1545,9 +1545,9 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
  if(['active','late'].includes(db.journeys[req.user.id]?.status))return res.status(409).json({error:'Termina prima il percorso esistente.'});
  const requestedDeadline=req.body?.dueAt!==undefined&&req.body?.dueAt!==null;
  const dueAt=requestedDeadline?Number(req.body.dueAt):null;
- const minDeadline=now()+5*60000,maxDeadline=now()+24*3600000;
+ const minDeadline=now()+5*60000,maxDeadline=253402300799999;
  if(requestedDeadline&&(!Number.isSafeInteger(dueAt)||dueAt<minDeadline||dueAt>maxDeadline))
-  return res.status(400).json({error:'Scegli un orario previsto di arrivo tra 5 minuti e 24 ore da adesso.'});
+  return res.status(400).json({error:'Scegli una data e un orario di arrivo validi, almeno 5 minuti da adesso.'});
  if(requestedDeadline&&(storageKind!=='postgres'||(!fcmReady&&!configuredPush)||process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON!=='true'))
   return res.status(503).json({error:'SOS automatico non attivato: sono necessari database persistente, notifiche server e un servizio di controllo sempre attivo, confermato in configurazione.'});
  if(currentAlert(req.user.id))

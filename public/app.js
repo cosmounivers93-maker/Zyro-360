@@ -2461,8 +2461,8 @@ async function v15JourneyStart(){
  const destination=$('journeyDestination').value.trim(),recipients=[...journeySelected];if(!recipients.length)throw Error('Scegli almeno un contatto.');
  const etaInput=$('journeyDueAt');
  const dueAt=etaInput.value?new Date(etaInput.value).getTime():null;
- if(dueAt!==null&&(!Number.isFinite(dueAt)||dueAt<Date.now()+5*60000||dueAt>Date.now()+24*3600000))
-  throw Error('Scegli un orario previsto di arrivo tra 5 minuti e 24 ore.');
+ if(dueAt!==null&&(!Number.isSafeInteger(dueAt)||dueAt<Date.now()+5*60000||dueAt>253402300799999))
+  throw Error('Scegli una data e un orario di arrivo validi, almeno 5 minuti da adesso.');
  if(!journeyTarget)throw Error('Prima cerca un indirizzo, poi premi Guarda sulla mappa e Imposta.');
  const result=await post('/api/journey/start',{destination,recipients,destinationPoint:journeyTarget,...(dueAt===null?{}:{dueAt})});
  await refresh();
@@ -2936,16 +2936,16 @@ function renderZyroDueCalendar(){
  if(!zyroDueSelectedDay||!zyroDueVisibleMonth)return;
  const year=zyroDueVisibleMonth.getFullYear(),month=zyroDueVisibleMonth.getMonth();
  const first=new Date(year,month,1),last=new Date(year,month+1,0).getDate();
- const min=new Date(Date.now()+5*60000),max=new Date(Date.now()+24*3600000);
+ const min=new Date(Date.now()+5*60000);
  $('zyroDueMonth').textContent=first.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
  const previous=new Date(year,month-1,1),next=new Date(year,month+1,1);
  $('zyroDuePrev').disabled=previous.getFullYear()*12+previous.getMonth()<min.getFullYear()*12+min.getMonth();
- $('zyroDueNext').disabled=next.getFullYear()*12+next.getMonth()>max.getFullYear()*12+max.getMonth();
+ $('zyroDueNext').disabled=next.getFullYear()>9999;
  const offset=(first.getDay()+6)%7;
  let html='<span class="zyro-due-day-empty" aria-hidden="true"></span>'.repeat(offset);
  for(let day=1;day<=last;day++){
    const start=new Date(year,month,day),end=new Date(year,month,day,23,59,59,999);
-   const available=end>=min && start<=max;
+   const available=end>=min && year<=9999;
    const selected=day===zyroDueSelectedDay.getDate()&&year===zyroDueSelectedDay.getFullYear()&&month===zyroDueSelectedDay.getMonth();
    const iso=zyroDueLocalValue(start).slice(0,10);
    html+='<button type="button" data-zyro-day="'+iso+'"'+(available?'':' disabled')+
@@ -2967,7 +2967,7 @@ function closeZyroDuePicker(){
 function openZyroDuePicker(){
  const value=$('journeyDueAt').value;
  const old=value?new Date(value):null;
- const initial=old&&Number.isFinite(old.getTime())?old:new Date(Date.now()+60*60000);
+ const initial=old&&Number.isFinite(old.getTime())&&old.getTime()>=Date.now()+5*60000&&old.getTime()<=253402300799999?old:new Date(Date.now()+60*60000);
  zyroDueSelectedDay=new Date(initial.getFullYear(),initial.getMonth(),initial.getDate());
  zyroDueVisibleMonth=new Date(initial.getFullYear(),initial.getMonth(),1);
  $('zyroDueHour').value=String(initial.getHours()).padStart(2,'0');
@@ -2983,8 +2983,8 @@ function confirmZyroDuePicker(){
    toast('Inserisci un orario valido tra 00:00 e 23:59.',true);return;
  }
  const date=new Date(zyroDueSelectedDay.getFullYear(),zyroDueSelectedDay.getMonth(),zyroDueSelectedDay.getDate(),hours,minutes);
- if(date.getHours()!==hours||date.getMinutes()!==minutes||date.getTime()<Date.now()+5*60000||date.getTime()>Date.now()+24*3600000){
-   toast('Scegli un orario valido tra 5 minuti e 24 ore da adesso.',true);return;
+ if(!Number.isSafeInteger(date.getTime())||date.getHours()!==hours||date.getMinutes()!==minutes||date.getTime()<Date.now()+5*60000||date.getTime()>253402300799999){
+   toast('Scegli una data e un orario validi, almeno 5 minuti da adesso.',true);return;
  }
  $('journeyDueAt').value=zyroDueLocalValue(date);
  $('journeyDueAt').dispatchEvent(new Event('change',{bubbles:true}));

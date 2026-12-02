@@ -111,3 +111,52 @@ test('confirming arrival closes only the SOS created by that same journey',async
  assert.equal(auto.active,false);
  assert.equal(trip.autoSosPushStatus,'provider-accepted');
 });
+
+test('Accompagnami accepts deadlines months and years ahead; rejects invalid and past deadlines',()=>{
+ const source=server.slice(server.indexOf("app.post('/api/journey/start'"),server.indexOf("app.post('/api/journey/respond'"));
+ const time=Date.UTC(2026,11,2,21,0);
+ let handler=null;
+ const db={journeys:{}};
+ const ctx={app:{post(_path,_auth,_limit,cb){handler=cb;}},requireAuth(){},limit(){},db,
+ now:()=>time,familyActive:()=>true,journeyAudience:()=>['friend'],cleanText:v=>v,
+ currentAlert:()=>null,storageKind:'postgres',fcmReady:true,configuredPush:true,
+ process:{env:{ZYRO_JOURNEY_SOS_ALWAYS_ON:'true'}},validCoords:p=>p,token:()=>'trip',
+ save(){},refreshRelated(){},sendEventPush:async()=>{},publicJourney:j=>j};
+ vm.runInNewContext(source,ctx);
+ function request(dueAt){
+  db.journeys={};let result,code=200;
+  handler({user:{id:'owner',name:'Owner',sharing:true},body:{destination:'Casa',recipients:['friend'],dueAt}},
+   {status(v){code=v;return this;},json(v){result=v;return this;}});
+  return {code,result};
+ }
+ for(const dueAt of [time+300000,time+3*86400000,Date.UTC(2027,5,20,10),Date.UTC(2030,0,1)]){
+  const r=request(dueAt);assert.equal(r.code,200);assert.equal(r.result.journey.dueAt,dueAt);
+ }
+ for(const dueAt of [time-1,time+299999,'invalid',Infinity,253402300800000])assert.equal(request(dueAt).code,400);
+ assert.equal(request(null).code,200);
+ ctx.process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON='false';
+ assert.equal(request(Date.UTC(2027,5,20)).code,503);
+});
+test('future journey deadlines do not trigger SOS early',()=>{
+ const x=fixture({delay:180*86400000});x.tick();
+ assert.equal(x.db.journeys.owner.status,'active');
+ assert.equal(Object.keys(x.db.alerts).length,0);
+});
+test('calendar enables dates in a later month and year, but disables past days',()=>{
+ const start=client.indexOf('function zyroDueLocalValue('),end=client.indexOf('function closeZyroDuePicker(',start);
+ assert.ok(start>=0&&end>start);
+ const elements=new Map();
+ function $(id){if(!elements.has(id))elements.set(id,{querySelectorAll:()=>[]});return elements.get(id);}
+ const RealDate=Date;class Clock extends RealDate{static now(){return new RealDate(2026,11,2,12).getTime();}}
+ const ctx={Date:Clock,$};vm.createContext(ctx);
+ vm.runInContext(client.slice(start,end),ctx);
+ function month(y,m){vm.runInContext('zyroDueSelectedDay=new Date('+y+','+m+',15);zyroDueVisibleMonth=new Date('+y+','+m+',1);renderZyroDueCalendar()',ctx);return $('zyroDueDayGrid').innerHTML;}
+ assert.match(month(2026,11),/data-zyro-day="2026-12-01" disabled/);
+ assert.doesNotMatch($('zyroDueDayGrid').innerHTML,/data-zyro-day="2026-12-15" disabled/);
+ assert.equal($('zyroDueNext').disabled,false);
+ assert.equal($('zyroDuePrev').disabled,true);
+ assert.match(month(2027,5),/data-zyro-day="2027-06-15" class="selected"/);
+ assert.equal($('zyroDueNext').disabled,false);
+ assert.equal($('zyroDuePrev').disabled,false);
+ assert.doesNotMatch(html,/da 5 minuti a 24 ore/);
+});
