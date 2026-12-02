@@ -1822,14 +1822,14 @@ function chatSummaryFor(userId) {
 app.get('/api/contact-profiles/blocked',requireAuth,(req,res)=>{
  res.set('Cache-Control','no-store');
  const ids=Array.isArray(req.user.contactBlockedIds)?req.user.contactBlockedIds:[];
- res.json({profiles:ids.map(id=>db.users[id]).filter(Boolean).map(u=>contactProfile(u,isAdmin(u),true))});
+ res.json({profiles:ids.map(id=>db.users[id]).filter(Boolean).map(u=>({...contactProfile(u,isAdmin(u),true),adminRole:adminRole(u)}))});
 });
 app.get('/api/contact-profiles/:id',requireAuth,(req,res)=>{
  const u=db.users[req.params.id];
  if(!u||u.id===req.user.id||(!sharedCircle(req.user.id,u.id)&&!blockedBy(req.user,u.id)))return res.status(404).json({error:'Profilo non disponibile.'});
  const circles=userCircles(req.user.id).filter(c=>memberIds(c.id).includes(u.id));
  res.set('Cache-Control','no-store');
- res.json({profile:{...contactProfile(u,isAdmin(u),blockedBy(req.user,u.id)),battery:readContactBattery(u,req.user.id)},privateLinks:circles.filter(c=>c.kind==='direct'&&memberIds(c.id).length===2).map(c=>({id:c.id,mine:c.ownerId===req.user.id})),removableGroups:circles.filter(c=>c.kind!=='direct'&&c.ownerId===req.user.id).map(c=>({id:c.id,name:c.name})),sharedGroup:circles.some(c=>c.kind!=='direct'),canChat:circles.length>0&&!privateContactBlocked(req.user,u)});
+ res.json({profile:{...contactProfile(u,isAdmin(u),blockedBy(req.user,u.id)),adminRole:adminRole(u),battery:readContactBattery(u,req.user.id)},privateLinks:circles.filter(c=>c.kind==='direct'&&memberIds(c.id).length===2).map(c=>({id:c.id,mine:c.ownerId===req.user.id})),removableGroups:circles.filter(c=>c.kind!=='direct'&&c.ownerId===req.user.id).map(c=>({id:c.id,name:c.name})),sharedGroup:circles.some(c=>c.kind!=='direct'),canChat:circles.length>0&&!privateContactBlocked(req.user,u)});
 });
 app.post('/api/contact-profiles/:id/block',requireAuth,limit,(req,res)=>{
  const u=db.users[req.params.id], enabled=req.body?.blocked;
