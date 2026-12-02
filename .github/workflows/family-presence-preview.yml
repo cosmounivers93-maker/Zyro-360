@@ -17,5 +17,5 @@ jobs:
       - run: node --check public/app.js
       - run: node --check public/zyro-family-presence-preview.js
       - run: node --check public/zyro-contact-profiles-v2005.js
-      - run: npm ci
+      - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --test tests/family-presence-core.test.mjs test/family-presence-http.test.mjs test/contact-profile-http.test.mjs
