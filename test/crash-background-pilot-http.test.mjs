@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {once} from 'node:events';
+
+test('owner-only background pilot: default-off, consent, expiry, revocation and idempotent retry',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'zyro-presence-test-'));let server;const realNow=Date.now;
+ try{
+  process.env.DATA_DIR=dir;delete process.env.DATABASE_URL;delete process.env.ZYRO_REQUIRE_PERSISTENT_DB;
+  delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;delete process.env.VAPID_PUBLIC_KEY;delete process.env.VAPID_PRIVATE_KEY;
+  process.env.NODE_ENV='test';process.env.ZYRO_FAMILY_PRESENCE_ENABLED='true';process.env.ZYRO_CRASH_SOS_PILOT_ENABLED='true';process.env.ZYRO_ADMIN_USER_ID='alice';
+  const users=Object.fromEntries(['alice','bob','eve'].map(id=>[id,{id,name:id,email:id+'@example.invalid',createdAt:Date.now(),sosRecipients:[],gpsRecipients:[],pushSubs:[]}]));
+  const sessions=Object.fromEntries(Object.keys(users).map(id=>[createHash('sha256').update('test-'+id).digest('hex'),{userId:id,expiresAt:Date.now()+30*86400e3}]));
+  await writeFile(join(dir,'zyro360.json'),JSON.stringify({users,sessions,circles:{ab:{id:'ab',ownerId:'alice',kind:'direct',name:'Alice e Bob'},ae:{id:'ae',ownerId:'alice',kind:'direct',name:'Alice e Eve'}},memberships:[{circleId:'ab',userId:'alice'},{circleId:'ab',userId:'bob'},{circleId:'ae',userId:'alice'},{circleId:'ae',userId:'eve'}],invites:{},alerts:{}}));
+  const mod=await import('../server.mjs');server=mod.server;await mod.initializeStorage();
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  const base='http://127.0.0.1:'+server.address().port;
+  const call=async(id,path,body)=>{
+   const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(id?{Cookie:'cs_session=test-'+id}:{}),Origin:base,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   return {status:response.status,data:await response.json()};
+  };
+  const get=async(id,path)=>{const a=await call(id,path);assert.equal(a.status,200,JSON.stringify(a.data));return a.data;};
+  const post=async(id,path,body)=>{const a=await call(id,path,body);assert.equal(a.status,200,JSON.stringify(a.data));return a.data;};
+  const path='/api/presence/crash/';
+  let time=realNow();Date.now=()=>time;
+  delete process.env.ZYRO_CRASH_BACKGROUND_PILOT_ENABLED;
+  assert.equal((await get('alice','/api/presence/settings')).crash.backgroundAvailable,false);
+  const bg=path+'background/';
+  const arm={consent:true,calibrated:true,recipients:['bob']};
+  assert.equal((await call('alice',bg+'arm',arm)).status,403);
+  process.env.ZYRO_CRASH_BACKGROUND_PILOT_ENABLED='true';
+  assert.equal((await get('alice','/api/presence/settings')).crash.backgroundAvailable,true);
+  assert.equal((await get('bob','/api/presence/settings')).crash.backgroundAvailable,false);
+  assert.equal((await call('bob',bg+'arm',arm)).status,403);
+  await post('alice',path+'settings',{recipients:['bob'],autoSosRequested:true,enabled:false});
+  assert.equal((await call('alice',bg+'arm',{...arm,consent:false})).status,400);
+  const session=await post('alice',bg+'arm',arm);
+  const event={token:session.token,eventId:'12345678-1234-4234-8234-123456789abc',point:{lat:45,lon:7,accuracy:8},detectedAt:time};
+  assert.equal((await call('alice',bg+'dispatch',event)).status,400);
+  time+=21000;
+  await post('alice',bg+'disarm',{token:session.token});
+  assert.equal((await call('alice',bg+'dispatch',event)).status,409);
+  const fresh=await post('alice',bg+'arm',arm);
+  const payload={...event,token:fresh.token,eventId:'12345678-1234-4234-8234-123456789abd',detectedAt:time};
+  time+=21000;
+  const alert=await post('alice',bg+'dispatch',payload);
+  assert.equal(alert.serverRecorded,true);
+  assert.equal((await get('bob','/api/state')).alerts.some(a=>a.id===alert.id),true);
+  assert.equal((await get('eve','/api/state')).alerts.some(a=>a.id===alert.id),false);
+  const duplicate=await post('alice',bg+'dispatch',payload);
+  assert.equal(duplicate.id,alert.id);assert.equal(duplicate.duplicate,true);
+  assert.equal((await call('alice',bg+'dispatch',{...payload,eventId:'12345678-1234-4234-8234-123456789abe'})).status,409);
+  await post('alice','/api/sos/stop',{});
+  const third=await post('alice',bg+'arm',arm);
+  time+=181000;
+  assert.equal((await call('alice',bg+'dispatch',{...payload,token:third.token,eventId:'12345678-1234-4234-8234-123456789abf'})).status,400);
+  await post('alice',path+'settings',{recipients:['eve'],autoSosRequested:false,enabled:false});
+  assert.equal((await call('alice',bg+'status',{token:third.token})).status,409);
+ }finally{Date.now=realNow;if(server?.listening){server.closeAllConnections();await new Promise(r=>server.close(r));}await rm(dir,{recursive:true,force:true});}
+});

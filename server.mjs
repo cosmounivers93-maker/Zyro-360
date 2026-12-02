@@ -931,6 +931,8 @@ const presenceEnabled=()=>process.env.ZYRO_FAMILY_PRESENCE_ENABLED==='true';
 const batteryReadings=new Map(),placeCandidates=new Map();
 const crashPilotEnabled=u=>presenceEnabled()&&process.env.ZYRO_CRASH_SOS_PILOT_ENABLED==='true'&&isOwner(u)&&premiumActive(u);
 const crashPilotSessions=new Map();
+const crashBackgroundEnabled=u=>crashPilotEnabled(u)&&process.env.ZYRO_CRASH_BACKGROUND_PILOT_ENABLED==='true';
+const crashBackgroundSessions=new Map();
 const canPresenceContact=(a,b)=>a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b)&&!privateContactBlocked(db.users[a],db.users[b]);
 const selectedPresenceRecipients=(owner,ids)=>{
  const valid=allowedRecipients(owner.id,ids);
@@ -970,7 +972,7 @@ function presenceArrivals(owner,fix,t){
 const presenceGuard=(req,res,next)=>presenceEnabled()?next():res.status(404).json({error:'Funzione non ancora disponibile.'});
 app.get('/api/presence/settings',requireAuth,presenceGuard,(req,res)=>{
  const u=req.user;
- res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},batteryViewEnabled:u.batteryViewEnabled!==false,battery:readContactBattery(u,u.id),arrivalSharingEnabled:!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[],crash:{recipients:(u.crashSettings?.recipients||[]).filter(id=>canPresenceContact(u.id,id)),autoSosRequested:u.crashSettings?.autoSosRequested===true,available:crashPilotEnabled(u),enabled:false}});
+ res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},batteryViewEnabled:u.batteryViewEnabled!==false,battery:readContactBattery(u,u.id),arrivalSharingEnabled:!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[],crash:{recipients:(u.crashSettings?.recipients||[]).filter(id=>canPresenceContact(u.id,id)),autoSosRequested:u.crashSettings?.autoSosRequested===true,available:crashPilotEnabled(u),backgroundAvailable:crashBackgroundEnabled(u),enabled:false}});
 });
 app.post('/api/presence/battery/view',requireAuth,presenceGuard,limit,(req,res)=>{
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
@@ -983,7 +985,7 @@ app.post('/api/presence/crash/settings',requireAuth,presenceGuard,limit,(req,res
  if(!recipients?.length||typeof req.body?.autoSosRequested!=='boolean')return res.status(400).json({error:'Seleziona i destinatari autorizzati.'});
  // Save preferences only: no unvalidated detector or emergency dispatch.
  if(req.body.enabled===true)return res.status(409).json({error:'Il rilevamento automatico degli incidenti non è ancora abilitabile.'});
- crashPilotSessions.delete(u.id);u.crashSettings={recipients,autoSosRequested:req.body.autoSosRequested};save();res.json({ok:true,enabled:false});
+ crashPilotSessions.delete(u.id);crashBackgroundSessions.delete(u.id);u.crashSettings={recipients,autoSosRequested:req.body.autoSosRequested};save();res.json({ok:true,enabled:false});
 });
 // Owner-only foreground pilot. No live dispatch unless explicitly enabled after validation.
 const crashPilotGuard=(req,res,next)=>crashPilotEnabled(req.user)?next():res.status(403).json({error:'SOS automatico incidenti non disponibile.'});
@@ -1030,6 +1032,51 @@ app.post('/api/presence/crash/dispatch',requireAuth,presenceGuard,crashPilotGuar
  db.alerts[a.id]=a;save();refreshRelated(u.id);
  let push={accepted:0,attempted:0};
  try{push=await sendEventPush(recipients,'🆘 SOS · Possibile incidente',cleanText(u.name,36)+' potrebbe aver avuto un incidente. Contattalo e verifica la situazione. Apri Zyro 360 per la posizione.','sos');}catch(e){console.warn('[ZYRO crash pilot] push error',e.message);}
+ res.json({ok:true,id:a.id,serverRecorded:true,pushAccepted:push.accepted,pushAttempted:push.attempted});
+});
+// Separate owner-only, opt-in background pilot. Disabled unless explicitly validated and enabled.
+const crashBackgroundGuard=(req,res,next)=>crashBackgroundEnabled(req.user)?next():res.status(403).json({error:'Pilota background non disponibile.'});
+const backgroundSessionKey=req=>hash(getCookie(req,'cs_session')||'');
+function backgroundSession(req){
+ const p=crashBackgroundSessions.get(req.user.id);
+ return p&&p.token===req.body?.token&&p.sessionKey===backgroundSessionKey(req)&&p.expiresAt>now()?p:null;
+}
+app.post('/api/presence/crash/background/arm',requireAuth,presenceGuard,crashBackgroundGuard,limit,(req,res)=>{
+ const u=req.user,recipients=selectedPresenceRecipients(u,req.body?.recipients);
+ if(req.body?.consent!==true||req.body?.calibrated!==true||u.crashSettings?.autoSosRequested!==true||!recipients?.length||recipients.some(id=>!u.crashSettings?.recipients?.includes(id)))return res.status(400).json({error:'Configura destinatari, consenso e test sensori.'});
+ if(currentAlert(u.id))return res.status(409).json({error:'Allarme già attivo.'});
+ crashPilotSessions.delete(u.id);
+ const p={token:token(24),sessionKey:backgroundSessionKey(req),recipients,expiresAt:now()+4*3600000,used:false};
+ crashBackgroundSessions.set(u.id,p);res.json({ok:true,token:p.token,expiresAt:p.expiresAt});
+});
+app.post('/api/presence/crash/background/status',requireAuth,presenceGuard,crashBackgroundGuard,limit,(req,res)=>{
+ const p=backgroundSession(req);
+ if(!p||p.used||!crashPilotTargets(req.user,p).length)return res.status(409).json({error:'Monitoraggio non autorizzato.'});
+ res.json({ok:true,expiresAt:p.expiresAt});
+});
+app.post('/api/presence/crash/background/disarm',requireAuth,(req,res)=>{
+ if(backgroundSession(req))crashBackgroundSessions.delete(req.user.id);
+ res.json({ok:true});
+});
+app.post('/api/presence/crash/background/dispatch',requireAuth,presenceGuard,crashBackgroundGuard,limit,async(req,res)=>{
+ const u=req.user,event=req.body?.eventId,point=req.body?.point,at=req.body?.detectedAt;
+ if(typeof event!=='string'||!/^[a-f0-9-]{36}$/.test(event))return res.status(400).json({error:'Evento non valido.'});
+ const eventKey=hash(u.id+':'+event);
+ const previous=Object.values(db.alerts).find(a=>a.userId===u.id&&a.crashBackgroundEvent===eventKey);
+ if(previous)return res.json({ok:true,id:previous.id,serverRecorded:true,pushAccepted:previous.crashPushAccepted??null,duplicate:true});
+ const p=backgroundSession(req);
+ if(!p||p.used)return res.status(409).json({error:'Monitoraggio non autorizzato o già utilizzato.'});
+ if(!Number.isFinite(at)||now()-at<19000||now()-at>180000)return res.status(400).json({error:'Evento scaduto o conto alla rovescia non terminato.'});
+ if(!point||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||!Number.isFinite(point.accuracy)||point.accuracy<0||point.accuracy>30)return res.status(400).json({error:'Posizione non sufficientemente precisa.'});
+ const pos=validCoords(point),recipients=crashPilotTargets(u,p);
+ if(!pos||!recipients.length||currentAlert(u.id))return res.status(409).json({error:'Posizione, destinatari o stato SOS non validi.'});
+ p.used=true;
+ locations.set(u.id,{...pos,updatedAt:at});
+ const a={id:token(12),userId:u.id,recipients,startedAt:now(),active:true,hasAudio:false,kind:'sos',source:'possible-crash-background-pilot',address:null,crashBackgroundEvent:eventKey};
+ db.alerts[a.id]=a;save();refreshRelated(u.id);
+ let push={accepted:0,attempted:0};
+ try{push=await sendEventPush(recipients,'🆘 SOS · Possibile incidente',cleanText(u.name,36)+' potrebbe aver avuto un incidente. Contattalo e verifica la situazione. Apri Zyro 360 per la posizione.','sos');}catch(e){console.warn('[ZYRO crash background pilot] push error',e.message);}
+ a.crashPushAccepted=push.accepted;save();
  res.json({ok:true,id:a.id,serverRecorded:true,pushAccepted:push.accepted,pushAttempted:push.attempted});
 });
 app.post('/api/presence/battery/settings',requireAuth,presenceGuard,limit,(req,res)=>{
