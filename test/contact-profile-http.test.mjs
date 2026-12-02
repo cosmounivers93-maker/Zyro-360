@@ -27,9 +27,9 @@ test('contact profiles and private message blocks on real HTTP server with isola
   assert.equal((await call(null,'/api/contact-profiles/bob')).status,401);
   assert.equal((await call('eve','/api/contact-profiles/bob')).status,404);
   assert.equal((await call('eve','/api/contact-profiles/bob/block',{blocked:true})).status,404);
-  const p=await call('alice','/api/contact-profiles/bob');assert.equal(p.status,200);assert.equal(p.data.profile.isAdmin,true);assert.equal(p.data.profile.email,undefined);
-  assert.equal((await call('bob','/api/contact-profiles/alice')).data.profile.isAdmin,false);
-  assert.equal((await call('alice','/api/contact-profiles/owner')).data.profile.isAdmin,true);
+  const p=await call('alice','/api/contact-profiles/bob');assert.equal(p.status,200);assert.equal(p.data.profile.isAdmin,true);assert.equal(p.data.profile.adminRole,'delegate');assert.equal(p.data.profile.email,undefined);
+  assert.equal((await call('bob','/api/contact-profiles/alice')).data.profile.isAdmin,false);assert.equal((await call('bob','/api/contact-profiles/alice')).data.profile.adminRole,'user');
+  assert.equal((await call('alice','/api/contact-profiles/owner')).data.profile.isAdmin,true);assert.equal((await call('alice','/api/contact-profiles/owner')).data.profile.adminRole,'owner');
   assert.equal((await call('alice','/api/chat/direct/bob',{text:'before'})).status,200);
   assert.equal((await call('alice','/api/contact-profiles/bob/block',{blocked:true})).status,200);
   assert.equal((await call('alice','/api/chat/direct/bob',{text:'blocked'})).status,403);
