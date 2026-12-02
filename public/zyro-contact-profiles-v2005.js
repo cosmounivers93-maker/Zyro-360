@@ -26,6 +26,7 @@
    const av=el('div','zyro-contact-avatar');
    if(typeof u.avatar==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/i.test(u.avatar)&&u.avatar.length<220000){const img=el('img');img.src=u.avatar;img.alt='Foto profilo';av.append(img);}else av.textContent=String(u.name||'?').slice(0,1).toUpperCase();
    dialog.append(av,el('div','zyro-contact-name',u.name||'Contatto'));
+   if(u.battery&&Number.isInteger(u.battery.level)&&Date.now()-u.battery.updatedAt<=900000)dialog.append(el('small','zyro-presence-battery','Batteria '+u.battery.level+'%'+(u.battery.charging?' · In carica':'')));
    if(av.querySelector('img')){
     const view=btn('Visualizza foto intera',()=>{
      const picture=el('img','zyro-full-contact-photo');picture.src=u.avatar;picture.alt='Foto profilo di '+(u.name||'Contatto');
