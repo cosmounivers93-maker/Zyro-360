@@ -1,0 +1,20 @@
+name: Family presence preview checks
+on:
+  push:
+    branches: [feature/zyro-places-battery-crash-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs
+      - run: node --check public/app.js
+      - run: node --check public/zyro-family-presence-preview.js
+      - run: node --check public/zyro-contact-profiles-v2005.js
+      - run: node --test tests/family-presence-core.test.mjs
