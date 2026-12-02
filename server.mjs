@@ -228,6 +228,7 @@ function pruneDisconnectedPermissions(){
       owner.batterySharing.recipients=(owner.batterySharing.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
       if(!owner.batterySharing.recipients.length){owner.batterySharing.enabled=false;batteryReadings.delete(owner.id);}
     }
+    if(owner.crashSettings)owner.crashSettings.recipients=(owner.crashSettings.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
     for(const place of owner.savedArrivalPlaces||[]){
       place.recipients=(place.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
       if(!place.recipients.length){place.enabled=false;place.armed=false;}
@@ -934,7 +935,7 @@ const selectedPresenceRecipients=(owner,ids)=>{
  return valid&&valid.filter(id=>canPresenceContact(owner.id,id));
 };
 function readContactBattery(owner,viewer){
- return presenceEnabled()&&owner?batteryFor(owner,viewer,batteryReadings.get(owner.id),canPresenceContact,now()):null;
+ return presenceEnabled()&&owner&&((owner.id===viewer)||db.users[viewer]?.batteryViewEnabled!==false)?batteryFor(owner,viewer,batteryReadings.get(owner.id),canPresenceContact,now()):null;
 }
 function resetPlaceCandidates(owner){
  placeCandidates.delete(owner.id);
@@ -967,7 +968,20 @@ function presenceArrivals(owner,fix,t){
 const presenceGuard=(req,res,next)=>presenceEnabled()?next():res.status(404).json({error:'Funzione non ancora disponibile.'});
 app.get('/api/presence/settings',requireAuth,presenceGuard,(req,res)=>{
  const u=req.user;
- res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},battery:readContactBattery(u,u.id),arrivalSharingEnabled:!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[]});
+ res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},batteryViewEnabled:u.batteryViewEnabled!==false,battery:readContactBattery(u,u.id),arrivalSharingEnabled:!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[],crash:{recipients:(u.crashSettings?.recipients||[]).filter(id=>canPresenceContact(u.id,id)),autoSosRequested:u.crashSettings?.autoSosRequested===true,available:false,enabled:false}});
+});
+app.post('/api/presence/battery/view',requireAuth,presenceGuard,limit,(req,res)=>{
+ if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
+ req.user.batteryViewEnabled=req.body.enabled;save();pushState(req.user.id);res.json({ok:true});
+});
+app.post('/api/presence/crash/settings',requireAuth,presenceGuard,limit,(req,res)=>{
+ const u=req.user;
+ if(!premiumActive(u))return res.status(402).json({error:'Serve l’abbonamento unico ZYRO 360.'});
+ const recipients=selectedPresenceRecipients(u,req.body?.recipients);
+ if(!recipients?.length||typeof req.body?.autoSosRequested!=='boolean')return res.status(400).json({error:'Seleziona i destinatari autorizzati.'});
+ // Save preferences only: no unvalidated detector or emergency dispatch.
+ if(req.body.enabled===true)return res.status(409).json({error:'Il rilevamento automatico degli incidenti non è ancora abilitabile.'});
+ u.crashSettings={recipients,autoSosRequested:req.body.autoSosRequested};save();res.json({ok:true,enabled:false});
 });
 app.post('/api/presence/battery/settings',requireAuth,presenceGuard,limit,(req,res)=>{
  const u=req.user;
@@ -995,6 +1009,9 @@ app.post('/api/presence/arrivals/settings',requireAuth,presenceGuard,limit,(req,
 });
 app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>{
  const u=req.user,point=req.body?.point,label=cleanText(req.body?.label,45);
+ const raw=req.body?.address;
+ const address=raw?{street:cleanText(raw.street,120),city:cleanText(raw.city,80),postcode:cleanText(raw.postcode,12)}:null;
+ if(address&&(address.street.length<3||address.city.length<2||!/^\d{5}$/.test(address.postcode)))return res.status(400).json({error:'Inserisci via, città e CAP italiano valido.'});
  const recipients=selectedPresenceRecipients(u,req.body?.recipients);
  if(!label||!validPlacePoint(point)||!recipients?.length)return res.status(400).json({error:'Indica luogo, posizione e destinatari autorizzati.'});
  const places=u.savedArrivalPlaces||[];
@@ -1002,7 +1019,7 @@ app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>
  const existing=requested?places.find(p=>p.id===requested):null;
  if(requested&&!existing)return res.status(404).json({error:'Luogo non disponibile.'});
  if(!existing&&places.length>=10)return res.status(409).json({error:'Puoi salvare fino a dieci luoghi.'});
- const item={id:existing?.id||token(10),label,point:{lat:point.lat,lon:point.lon},recipients,enabled:existing?existing.enabled!==false:true,armed:false,lastArrivalAt:existing?.lastArrivalAt||null};
+ const item={id:existing?.id||token(10),label,address:address||null,point:{lat:point.lat,lon:point.lon},recipients,enabled:existing?existing.enabled!==false:true,armed:false,lastArrivalAt:existing?.lastArrivalAt||null};
  u.savedArrivalPlaces=existing?places.map(p=>p.id===existing.id?item:p):[...places,item];
  resetPlaceCandidates(u);save();res.json({ok:true,place:item});
 });
@@ -1722,6 +1739,7 @@ app.post('/api/contact-profiles/:id/block',requireAuth,limit,(req,res)=>{
  if(enabled){
    for(const [owner,peer] of [[req.user,u],[u,req.user]]){
     if(owner.batterySharing){owner.batterySharing.recipients=(owner.batterySharing.recipients||[]).filter(id=>id!==peer.id);if(!owner.batterySharing.recipients.length){owner.batterySharing.enabled=false;batteryReadings.delete(owner.id);}}
+    if(owner.crashSettings)owner.crashSettings.recipients=(owner.crashSettings.recipients||[]).filter(id=>id!==peer.id);
     for(const p of owner.savedArrivalPlaces||[]){p.recipients=(p.recipients||[]).filter(id=>id!==peer.id);if(!p.recipients.length){p.enabled=false;p.armed=false;}}
     resetPlaceCandidates(owner);
    }
