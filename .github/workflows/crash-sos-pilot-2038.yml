@@ -1,0 +1,18 @@
+name: Crash SOS pilot validation
+on:
+  push:
+    branches: [feature/zyro-crash-sos-pilot-2038]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --test test/crash-sos-pilot-http.test.mjs test/family-presence-http.test.mjs tests/family-presence-core.test.mjs test/contact-profile-http.test.mjs
