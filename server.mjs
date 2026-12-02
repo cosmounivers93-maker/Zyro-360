@@ -1,3 +1,4 @@
+import {batteryFor, validBattery, validPlacePoint, placeTransition} from './family-presence-core.mjs';
 import {createHttpCalls} from './http-voice-calls.mjs';
 import {advancedTheftAccess} from './pick-advanced-access.mjs';
 import {notificationProfile,callPushPayload} from './notification-channels.mjs';
@@ -284,7 +285,7 @@ function stateFor(id) {
       const shared = Boolean(mayViewSharedGps(u,id) || journeyAccessFor(u.id,id) || (visibleAlert?.kind === 'pickpocket' && emergencyShare));
       const location = (shared || emergencyShare) && locations.has(x) ? locations.get(x) : null;
       const membership = db.memberships.find(m => m.circleId === c.id && m.userId === x);
-      return { ...publicUser(u), invitedByMe: membership?.invitedBy === id, joinedAt:membership?.joinedAt||null, online: online(x), sharing: shared, location, sos: visibleAlert ? { id: alert.id, startedAt: alert.startedAt, hasAudio: !!alert.hasAudio && sosAudioAccessFor(u,id), kind: alert.kind || 'sos' } : null };
+      return { ...publicUser(u), battery:readContactBattery(u,id), invitedByMe: membership?.invitedBy === id, joinedAt:membership?.joinedAt||null, online: online(x), sharing: shared, location, sos: visibleAlert ? { id: alert.id, startedAt: alert.startedAt, hasAudio: !!alert.hasAudio && sosAudioAccessFor(u,id), kind: alert.kind || 'sos' } : null };
     })
   }));
   const alerts = Object.values(db.alerts).filter(a => a.active && canSeeAlert(id, a)).map(a => ({
@@ -912,8 +913,90 @@ app.post('/api/circles/delete', requireAuth, (req,res) => {
 app.post('/api/sharing', requireAuth, (req,res) => {
   const enabled = req.body.enabled === true;
   req.user.sharing = enabled;
+  if(!enabled){req.user.arrivalSharingEnabled=false;for(const p of req.user.savedArrivalPlaces||[])p.armed=false;resetPlaceCandidates(req.user);}
   if (!enabled && !(currentAlert(req.user.id)?.kind==='pickpocket' && currentAlert(req.user.id).recipients?.length)) locations.delete(req.user.id);
   save(); refreshRelated(req.user.id); res.json({ok:true});
+});
+// Preview flag stays off in production until Android, consent and push tests pass.
+const presenceEnabled=()=>process.env.ZYRO_FAMILY_PRESENCE_ENABLED==='true';
+const batteryReadings=new Map(),placeCandidates=new Map();
+const canPresenceContact=(a,b)=>a!==b&&!!db.users[a]&&!!db.users[b]&&!db.users[a].bannedAt&&!db.users[b].bannedAt&&sharedCircle(a,b)&&!privateContactBlocked(db.users[a],db.users[b]);
+const selectedPresenceRecipients=(owner,ids)=>{
+ const valid=allowedRecipients(owner.id,ids);
+ return valid&&valid.filter(id=>canPresenceContact(owner.id,id));
+};
+function readContactBattery(owner,viewer){
+ return presenceEnabled()&&owner?batteryFor(owner,viewer,batteryReadings.get(owner.id),canPresenceContact,now()):null;
+}
+function resetPlaceCandidates(owner){
+ placeCandidates.delete(owner.id);
+}
+function presenceArrivals(owner,fix,t){
+ if(!presenceEnabled()||!owner.sharing||!owner.arrivalSharingEnabled)return;
+ const places=owner.savedArrivalPlaces||[];
+ let candidates=placeCandidates.get(owner.id)||new Map(),changed=false;
+ const arrivals=[];
+ for(const p of places){
+  if(!p.enabled)continue;
+  const recipients=(p.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
+  if(!recipients.length){candidates.delete(p.id);continue;}
+  const result=placeTransition(p,fix,candidates.get(p.id),t);
+  if(result.candidate)candidates.set(p.id,result.candidate);else candidates.delete(p.id);
+  if(result.changed){p.armed=result.armed;changed=true;}
+  if(result.arrival){p.lastArrivalAt=t;arrivals.push({label:p.label,recipients});}
+ }
+ if(candidates.size)placeCandidates.set(owner.id,candidates);else resetPlaceCandidates(owner);
+ if(changed)save();
+ for(const event of arrivals){
+  const targets=event.recipients.filter(id=>canPresenceContact(owner.id,id));
+  if(targets.length)void sendEventPush(targets,'Arrivo confermato',cleanText(owner.name,36)+' è arrivato/a: '+event.label+'.').catch(e=>console.warn('[ZYRO arrival] push failed',e.message));
+ }
+}
+const presenceGuard=(req,res,next)=>presenceEnabled()?next():res.status(404).json({error:'Funzione non ancora disponibile.'});
+app.get('/api/presence/settings',requireAuth,presenceGuard,(req,res)=>{
+ const u=req.user;
+ res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},battery:readContactBattery(u,u.id),arrivalSharingEnabled:!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[]});
+});
+app.post('/api/presence/battery/settings',requireAuth,presenceGuard,limit,(req,res)=>{
+ const u=req.user;
+ if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
+ const recipients=req.body.enabled?selectedPresenceRecipients(u,req.body.recipients):[];
+ if(!recipients||(req.body.enabled&&!recipients.length))return res.status(400).json({error:'Seleziona almeno un contatto autorizzato.'});
+ u.batterySharing={enabled:req.body.enabled,recipients};batteryReadings.delete(u.id);
+ save();refreshRelated(u.id);res.json({ok:true});
+});
+app.post('/api/presence/battery',requireAuth,presenceGuard,(req,res)=>{
+ const u=req.user,t=now(),level=req.body?.level;
+ if(!u.batterySharing?.enabled)return res.status(403).json({error:'Condivisione batteria disattivata.'});
+ if(!validBattery(level)||typeof req.body?.charging!=='boolean')return res.status(400).json({error:'Lettura batteria non valida.'});
+ const old=batteryReadings.get(u.id);
+ if(!old||t-old.at>=60000){batteryReadings.set(u.id,{level,charging:req.body.charging,at:t});refreshRelated(u.id);}
+ res.json({ok:true});
+});
+app.post('/api/presence/arrivals/settings',requireAuth,presenceGuard,limit,(req,res)=>{
+ const u=req.user;
+ if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
+ if(req.body.enabled&&!u.sharing)return res.status(409).json({error:'Attiva prima la posizione LIVE.'});
+ u.arrivalSharingEnabled=req.body.enabled;
+ for(const p of u.savedArrivalPlaces||[])p.armed=false;
+ resetPlaceCandidates(u);save();res.json({ok:true});
+});
+app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>{
+ const u=req.user,point=req.body?.point,label=cleanText(req.body?.label,45);
+ const recipients=selectedPresenceRecipients(u,req.body?.recipients);
+ if(!label||!validPlacePoint(point)||!recipients?.length)return res.status(400).json({error:'Indica luogo, posizione e destinatari autorizzati.'});
+ const places=u.savedArrivalPlaces||[];
+ const requested=req.body?.id;
+ const existing=requested?places.find(p=>p.id===requested):null;
+ if(requested&&!existing)return res.status(404).json({error:'Luogo non disponibile.'});
+ if(!existing&&places.length>=10)return res.status(409).json({error:'Puoi salvare fino a dieci luoghi.'});
+ const item={id:existing?.id||token(10),label,point:{lat:point.lat,lon:point.lon},recipients,enabled:true,armed:false,lastArrivalAt:null};
+ u.savedArrivalPlaces=existing?places.map(p=>p.id===existing.id?item:p):[...places,item];
+ resetPlaceCandidates(u);save();res.json({ok:true,place:item});
+});
+app.post('/api/presence/places/delete',requireAuth,presenceGuard,limit,(req,res)=>{
+ const u=req.user;u.savedArrivalPlaces=(u.savedArrivalPlaces||[]).filter(p=>p.id!==req.body?.id);
+ resetPlaceCandidates(u);save();res.json({ok:true});
 });
 const lastPos = new Map();
 app.post('/api/position', requireAuth, (req,res) => {
@@ -923,6 +1006,7 @@ app.post('/api/position', requireAuth, (req,res) => {
   if (![lat,lon,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lon)>180 || accuracy < 0 || accuracy>100000) return res.status(400).json({error:'Coordinate non valide.'});
   const t=now(); if (t-(lastPos.get(req.user.id)||0)<2400) return res.json({ok:true}); lastPos.set(req.user.id,t);
   locations.set(req.user.id,{lat,lon,accuracy,updatedAt:t});
+  presenceArrivals(req.user,{lat,lon,accuracy},t);
   const j=db.journeys[req.user.id];
   if(j && ['active','late'].includes(j.status) && j.autoArrival===true && j.destinationPoint && accuracy<=60){
     const distance=metersBetween({lat,lon},j.destinationPoint);
@@ -1610,7 +1694,7 @@ app.get('/api/contact-profiles/:id',requireAuth,(req,res)=>{
  if(!u||u.id===req.user.id||(!sharedCircle(req.user.id,u.id)&&!blockedBy(req.user,u.id)))return res.status(404).json({error:'Profilo non disponibile.'});
  const circles=userCircles(req.user.id).filter(c=>memberIds(c.id).includes(u.id));
  res.set('Cache-Control','no-store');
- res.json({profile:contactProfile(u,isAdmin(u),blockedBy(req.user,u.id)),privateLinks:circles.filter(c=>c.kind==='direct'&&memberIds(c.id).length===2).map(c=>({id:c.id,mine:c.ownerId===req.user.id})),removableGroups:circles.filter(c=>c.kind!=='direct'&&c.ownerId===req.user.id).map(c=>({id:c.id,name:c.name})),sharedGroup:circles.some(c=>c.kind!=='direct'),canChat:circles.length>0&&!privateContactBlocked(req.user,u)});
+ res.json({profile:{...contactProfile(u,isAdmin(u),blockedBy(req.user,u.id)),battery:readContactBattery(u,req.user.id)},privateLinks:circles.filter(c=>c.kind==='direct'&&memberIds(c.id).length===2).map(c=>({id:c.id,mine:c.ownerId===req.user.id})),removableGroups:circles.filter(c=>c.kind!=='direct'&&c.ownerId===req.user.id).map(c=>({id:c.id,name:c.name})),sharedGroup:circles.some(c=>c.kind!=='direct'),canChat:circles.length>0&&!privateContactBlocked(req.user,u)});
 });
 app.post('/api/contact-profiles/:id/block',requireAuth,limit,(req,res)=>{
  const u=db.users[req.params.id], enabled=req.body?.blocked;
