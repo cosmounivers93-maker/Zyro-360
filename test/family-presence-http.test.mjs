@@ -34,8 +34,16 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   await post('alice','/api/presence/battery',{level:23,charging:false});
   assert.equal((await get('bob','/api/contact-profiles/alice')).profile.battery.level,23);
   assert.equal((await get('eve','/api/contact-profiles/alice')).profile.battery,null);
+  await post('bob','/api/presence/battery/view',{enabled:false});
+  assert.equal((await get('bob','/api/contact-profiles/alice')).profile.battery,null);
+  assert.equal((await get('bob',settings)).batteryViewEnabled,false);
+  await post('bob','/api/presence/battery/view',{enabled:true});
+  assert.equal((await get('bob','/api/contact-profiles/alice')).profile.battery.level,23);
   const state=await get('bob','/api/state');assert.equal(state.circles[0].members.find(x=>x.id==='alice').battery.level,23);
-  const place=(await post('alice','/api/presence/places/save',{label:'Casa',point:{lat:45,lon:7},recipients:['bob']})).place;
+  const place=(await post('alice','/api/presence/places/save',{label:'Casa',address:{street:'Via di prova 1',city:'Torino',postcode:'10100'},point:{lat:45,lon:7},recipients:['bob']})).place;
+  assert.equal(place.address.postcode,'10100');
+  assert.equal((await call('alice','/api/presence/places/save',{label:'Invalid',address:{street:'Via di prova 1',city:'Torino',postcode:'xyz'},point:{lat:45,lon:7},recipients:['bob']})).status,400);
+  assert.equal((await call('alice','/api/presence/crash/settings',{recipients:['bob'],autoSosRequested:true,enabled:true})).status,402);
   assert.equal((await get('bob',settings)).places.length,0);
   assert.equal((await call('bob','/api/presence/places/toggle',{id:place.id,enabled:false})).status,404);
   assert.equal((await call('alice','/api/presence/arrivals/settings',{enabled:true})).status,409);
