@@ -1,0 +1,17 @@
+name: Crash background pilot 2041 isolated tests
+on:
+  push:
+    branches: [feature/zyro-crash-background-pilot-2041]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --test test/crash-background-pilot-http.test.mjs test/crash-sos-pilot-http.test.mjs
