@@ -1722,6 +1722,42 @@ async function enablePush(){
 function base64ToBytes(base64){const padding='='.repeat((4-base64.length%4)%4);const binary=atob((base64+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(binary,x=>x.charCodeAt(0));}
 // PIN forms deliberately keep secrets in transient input elements only.
 let accountPinEnabled=false;
+const accountCredentialNotice='Password e PIN sono personali e riservati. Conservali in un luogo sicuro, preferibilmente in un gestore di password affidabile. Non condividerli con nessuno, nemmeno con lo staff di ZYRO 360. Scegli un PIN difficile da indovinare ed evita date di nascita o sequenze semplici. In caso di smarrimento, usa le opzioni di recupero ufficiali.';
+function clearRegistrationPin(){
+ for(const id of ['zyroRegistrationPin','zyroRegistrationPinConfirm']){const field=$(id);if(field)field.value='';}
+}
+function syncRegistrationPin(){
+ const panel=$('zyroRegistrationSecurity');
+ if(!panel)return;
+ const visible=authMode==='register'&&accountPinEnabled;
+ panel.hidden=!visible;
+ for(const id of ['zyroRegistrationPin','zyroRegistrationPinConfirm']){
+  const field=$(id);field.disabled=!visible;field.required=visible;
+  if(!visible)field.value='';
+ }
+}
+function createRegistrationPinFields(){
+ if($('zyroRegistrationSecurity'))return;
+ const panel=document.createElement('section');panel.id='zyroRegistrationSecurity';panel.hidden=true;panel.setAttribute('aria-label','Sicurezza account');
+ const heading=document.createElement('h3');heading.textContent='Protezione del tuo account';panel.append(heading);
+ for(const [id,title] of [['zyroRegistrationPin','PIN di sicurezza (4 cifre)'],['zyroRegistrationPinConfirm','Conferma PIN']]){
+  const label=document.createElement('label');label.className='field';
+  const span=document.createElement('span');span.textContent=title;
+  const input=document.createElement('input');input.id=id;input.type='password';input.inputMode='numeric';input.pattern='[0-9]{4}';input.minLength=4;input.maxLength=4;input.autocomplete='off';input.placeholder='••••';input.disabled=true;input.setAttribute('aria-describedby','zyroCredentialNotice');
+  label.append(span,input);panel.append(label);
+ }
+ const notice=document.createElement('aside');notice.id='zyroCredentialNotice';
+ const title=document.createElement('strong');title.textContent='🔒 Custodisci le tue credenziali';
+ const body=document.createElement('p');body.textContent=accountCredentialNotice;
+ notice.append(title,body);panel.append(notice);
+ $('authSubmit').before(panel);syncRegistrationPin();
+}
+function readRegistrationPin(){
+ const pin=$('zyroRegistrationPin')?.value||'',pinConfirm=$('zyroRegistrationPinConfirm')?.value||'';
+ if(!/^[0-9]{4}$/.test(pin))throw Error('Scegli un PIN numerico di esattamente 4 cifre.');
+ if(pin!==pinConfirm)throw Error('I PIN inseriti non coincidono.');
+ return {pin,pinConfirm};
+}
 function pinDialog(title,description,fields,submitText='Continua'){
  return new Promise(resolve=>{
   const d=document.createElement('dialog');d.className='zyro-account-pin-dialog';
@@ -1757,12 +1793,19 @@ const newPinFields=()=>[{key:'pin',label:'Scegli un PIN a 4 cifre',pin:true,new:
 async function loginWithAccountPin(mode,payload){
  if(mode==='register'){
   const config=await api('/api/account-pin/config');accountPinEnabled=config.enabled===true;
-  if(accountPinEnabled){const pin=await pinDialog('Proteggi il tuo account','Scegli un PIN personale. Non condividerlo con nessuno.',newPinFields(),'Crea account');if(!pin)return false;Object.assign(payload,pin);}
+  if(accountPinEnabled){
+   // If configuration became available only after submit, reveal the fields
+   // and require a second explicit submit; never silently create an account.
+   const wasVisible=$('zyroRegistrationSecurity')&&!$('zyroRegistrationSecurity').hidden;
+   syncRegistrationPin();
+   if(!wasVisible){$('zyroRegistrationPin')?.focus();throw Error('Completa i due campi PIN per registrarti.');}
+   Object.assign(payload,readRegistrationPin());
+  }
   const result=await post('/api/register',payload);return result.ok===true;
  }
  let result=await post('/api/login',payload);
  if(result.pinRequired){
-  const values=await pinDialog(result.pinSetup?'Crea il tuo PIN':'Verifica di sicurezza',result.pinSetup?'Al primo accesso imposta il tuo PIN personale.':'Inserisci il PIN associato al tuo account.',result.pinSetup?newPinFields():[{key:'pin',label:'PIN personale',pin:true}],'Accedi');
+  const values=await pinDialog(result.pinSetup?'Crea il tuo PIN':'Verifica di sicurezza',result.pinSetup?'Al primo accesso imposta il tuo PIN personale. '+accountCredentialNotice:'Inserisci il PIN associato al tuo account.',result.pinSetup?newPinFields():[{key:'pin',label:'PIN personale',pin:true}],'Accedi');
   if(!values)return false;
   result=await post('/api/login',{...payload,...values});
  }
@@ -1798,15 +1841,16 @@ async function adminRecoverCredential(userId,kind){
  d.append(h,p,input,close);document.body.append(d);d.addEventListener('close',()=>{input.value='';d.remove();},{once:true});d.showModal();input.select();
 }
 function setupAccountPin(){
- const style=document.createElement('style');style.textContent='.zyro-account-pin-dialog{box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;overflow:auto;background:linear-gradient(145deg,#fff,#eaf0ff);color:#244166;border:1px solid #cad7ee;border-radius:22px;padding:20px;box-shadow:0 12px 40px #18395b35;}.zyro-account-pin-dialog::backdrop{background:#18365880}.zyro-account-pin-dialog h2{color:#254b8b!important;margin:0 0 10px}.zyro-account-pin-dialog p{line-height:1.45;margin:8px 0}.zyro-account-pin-dialog label{display:grid;gap:6px;margin:12px 0;font-weight:650}.zyro-account-pin-dialog input{box-sizing:border-box;width:100%;min-height:48px;padding:10px;border:1px solid #b7c9e6;border-radius:12px;background:white;color:#1e355c;font:inherit}.zyro-account-pin-dialog input[inputmode=numeric]{letter-spacing:.55em;text-align:center;font-size:23px}.zyro-account-pin-actions{display:grid;gap:8px;margin-top:12px}.zyro-account-pin-dialog button,.zyro-pin-recovery button{min-height:44px;border-radius:12px;padding:10px;font-weight:700;border:1px solid #bfd0ec;background:#e6eeff;color:#254778}.zyro-account-pin-dialog button[type=submit]{background:#305fae;color:white}.zyro-pin-recovery{display:grid;gap:7px;margin-top:10px}.zyro-pin-recovery[hidden]{display:none!important}';document.head.append(style);
+ const style=document.createElement('style');style.textContent='.zyro-account-pin-dialog{box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;overflow:auto;background:linear-gradient(145deg,#fff,#eaf0ff);color:#244166;border:1px solid #cad7ee;border-radius:22px;padding:20px;box-shadow:0 12px 40px #18395b35;}.zyro-account-pin-dialog::backdrop{background:#18365880}.zyro-account-pin-dialog h2{color:#254b8b!important;margin:0 0 10px}.zyro-account-pin-dialog p{line-height:1.45;margin:8px 0}.zyro-account-pin-dialog label{display:grid;gap:6px;margin:12px 0;font-weight:650}.zyro-account-pin-dialog input{box-sizing:border-box;width:100%;min-height:48px;padding:10px;border:1px solid #b7c9e6;border-radius:12px;background:white;color:#1e355c;font:inherit}.zyro-account-pin-dialog input[inputmode=numeric]{letter-spacing:.55em;text-align:center;font-size:23px}.zyro-account-pin-actions{display:grid;gap:8px;margin-top:12px}.zyro-account-pin-dialog button,.zyro-pin-recovery button{min-height:44px;border-radius:12px;padding:10px;font-weight:700;border:1px solid #bfd0ec;background:#e6eeff;color:#254778}.zyro-account-pin-dialog button[type=submit]{background:#305fae;color:white}.zyro-pin-recovery{display:grid;gap:7px;margin-top:10px}.zyro-pin-recovery[hidden]{display:none!important}';style.textContent+='#zyroRegistrationSecurity[hidden]{display:none!important}#zyroRegistrationSecurity{display:grid;gap:10px;text-align:left;min-width:0;margin:6px 0}#zyroRegistrationSecurity h3{margin:0;color:#315b9b!important;font-size:15px}#zyroRegistrationSecurity .field{margin:0}#zyroRegistrationSecurity input{letter-spacing:.28em}#zyroCredentialNotice{padding:12px;border:1px solid #b9d1ef;border-radius:14px;background:linear-gradient(140deg,#f7fbff,#e6eeff);color:#254166!important;text-align:left}#zyroCredentialNotice strong{font-size:13px;color:#24518c!important}#zyroCredentialNotice p{font-size:12px;line-height:1.55;margin:6px 0 0;color:#304d72!important}';document.head.append(style);
+ createRegistrationPinFields();
  const box=document.createElement('div');box.className='zyro-pin-recovery';box.hidden=true;
  for(const [kind,label] of [['pin','Hai dimenticato il PIN?'],['password','Hai dimenticato la password?']]){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>void action(()=>recoverAccountCredential(kind));box.append(b);
  }
  $('authForm').after(box);
- void api('/api/account-pin/config').then(r=>{accountPinEnabled=r.enabled===true;box.hidden=!accountPinEnabled;if(current?.me?.isOwner&&adminLoaded)renderAdminUsers();}).catch(()=>{});
+ void api('/api/account-pin/config').then(r=>{accountPinEnabled=r.enabled===true;syncRegistrationPin();box.hidden=!accountPinEnabled;if(current?.me?.isOwner&&adminLoaded)renderAdminUsers();}).catch(()=>{});
 }
-function setMode(m){authMode=m;document.querySelectorAll('.auth-tab').forEach(b=>{const yes=b.dataset.mode===m;b.classList.toggle('active',yes);b.setAttribute('aria-selected',String(yes));});$('nameField').classList.toggle('hidden',m==='login');$('name').required=m==='register';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authSubmit').innerHTML=m==='login'?'Entra nella tua cerchia <span>→</span>':'Crea il mio account <span>→</span>';}
+function setMode(m){authMode=m;syncRegistrationPin();document.querySelectorAll('.auth-tab').forEach(b=>{const yes=b.dataset.mode===m;b.classList.toggle('active',yes);b.setAttribute('aria-selected',String(yes));});$('nameField').classList.toggle('hidden',m==='login');$('name').required=m==='register';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authSubmit').innerHTML=m==='login'?'Entra nella tua cerchia <span>→</span>':'Crea il mio account <span>→</span>';}
 // ZYRO 360 V14.2 — simple 2D cartography for browsers without WebGL or external JS libraries.
 // Real raster tiles, requested via the existing authenticated /api/map-tile route.
 // Map location is read from GPS; it is only sent to the server when the user opts into sharing.
@@ -3116,7 +3160,7 @@ async function init(){
   setupAccountPin();
   $('authForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
     const payload={email:$('email').value.trim(),password:$('password').value,device:currentDeviceInfo()};if(authMode==='register'){payload.name=$('name').value.trim();}
-    $('authSubmit').disabled=true;try{if(!await loginWithAccountPin(authMode,payload))return;const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');toast('Benvenuto in Zyro 360!');}finally{delete payload.password;delete payload.pin;delete payload.pinConfirm;$('password').value='';$('authSubmit').disabled=false;}
+    $('authSubmit').disabled=true;try{if(!await loginWithAccountPin(authMode,payload))return;const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');toast('Benvenuto in Zyro 360!');}finally{delete payload.password;delete payload.pin;delete payload.pinConfirm;clearRegistrationPin();$('password').value='';$('authSubmit').disabled=false;}
   });});
   document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
   setupProfileSettings();
