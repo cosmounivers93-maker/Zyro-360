@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createHash,scryptSync,randomBytes} from 'node:crypto';
 import {once} from 'node:events';
 
-test('PIN login, migration, rate limit, Creator-only recovery, revocation',async()=>{
+test('PIN login, migration, rate limit, authorized staff recovery, privileged account protection, revocation',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'zyro-pin-test-'));let server;const realNow=Date.now;
  try{
   process.env.DATA_DIR=dir;delete process.env.DATABASE_URL;delete process.env.ZYRO_REQUIRE_PERSISTENT_DB;
@@ -15,7 +15,7 @@ test('PIN login, migration, rate limit, Creator-only recovery, revocation',async
   process.env.ZYRO_ACCOUNT_PIN_ENABLED='true';process.env.ZYRO_PIN_PEPPER=randomBytes(32).toString('base64');
   const password='Synthetic fixture password 1!';
   const fixture=(id,adminDelegated=false)=>{const salt=randomBytes(16).toString('hex');return {id,name:id,email:id+'@example.invalid',salt,passwordHash:scryptSync(password,salt,64).toString('hex'),createdAt:Date.now(),sosRecipients:[],gpsRecipients:[],pushSubs:[],adminDelegated};};
-  const users={owner:fixture('owner'),delegate:fixture('delegate',true)};
+  const users={owner:fixture('owner'),delegate:fixture('delegate',true),peer:fixture('peer',true)};
   await writeFile(join(dir,'zyro360.json'),JSON.stringify({users,sessions:{},circles:{},memberships:[],invites:{},alerts:{}}));
   const mod=await import('../server.mjs');server=mod.server;await mod.initializeStorage();
   server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -43,6 +43,7 @@ test('PIN login, migration, rate limit, Creator-only recovery, revocation',async
   assert.equal((await call('/api/state')).status,401);
   const owner=await auth('owner','0734',{pinConfirm:'0734'});assert.equal(owner.data.ok,true);assert.ok(owner.cookie);
   const delegate=await auth('delegate','2468',{pinConfirm:'2468'});assert.ok(delegate.cookie);
+  const peer=await auth('peer','4826',{pinConfirm:'4826'});assert.ok(peer.cookie);
   const register={name:'Alice Test',email:'alice@example.invalid',password};
   assert.equal((await call('/api/register',register)).status,400);
   const registered=await call('/api/register',{...register,pin:'0427',pinConfirm:'0427'});assert.equal(registered.status,200);assert.ok(registered.cookie);
@@ -54,8 +55,12 @@ test('PIN login, migration, rate limit, Creator-only recovery, revocation',async
   Date.now=()=>realNow()+16*60000;
   assert.ok((await auth('alice','0427')).cookie);
   const req={userId:me.id,kind:'pin',password,ownerPin:'0734',identityVerified:true};
-  assert.equal((await call('/api/admin/credential-recovery',req,delegate.cookie)).status,403);
-  const grant=await call('/api/admin/credential-recovery',req,owner.cookie);assert.equal(grant.status,200);assert.ok(grant.data.code);
+  const staffReq={...req,ownerPin:undefined,adminPin:'2468'};
+  assert.equal((await call('/api/admin/credential-recovery',staffReq,registered.cookie)).status,403);
+  for(const userId of ['owner','delegate','peer'])assert.equal((await call('/api/admin/credential-recovery',{...staffReq,userId},delegate.cookie)).status,403);
+  assert.equal((await call('/api/admin/credential-recovery',{...req,userId:'owner'},owner.cookie)).status,403);
+  assert.equal((await call('/api/admin/credential-recovery',{...staffReq,identityVerified:false},delegate.cookie)).status,400);
+  const grant=await call('/api/admin/credential-recovery',staffReq,delegate.cookie);assert.equal(grant.status,200);assert.ok(grant.data.code);
   const redeem={email:register.email,kind:'pin',code:grant.data.code,password,newValue:'1357',confirmValue:'1357'};
   assert.equal((await call('/api/account/credential-recovery',{...redeem,password:'incorrect'})).status,401);
   assert.equal((await call('/api/account/credential-recovery',redeem)).status,200);
@@ -63,13 +68,17 @@ test('PIN login, migration, rate limit, Creator-only recovery, revocation',async
   assert.equal((await call('/api/state',undefined,registered.cookie)).status,401);
   assert.equal((await auth('alice','0427')).status,401);
   assert.ok((await auth('alice','1357')).cookie);
-  const g=await call('/api/admin/credential-recovery',{...req,kind:'password'},owner.cookie);assert.equal(g.status,200);
+  const g=await call('/api/admin/credential-recovery',{...staffReq,kind:'password'},delegate.cookie);assert.equal(g.status,200);
   const nextPassword='Synthetic replacement password 2!';
   assert.equal((await call('/api/account/credential-recovery',{email:register.email,kind:'password',code:g.data.code,pin:'1357',newValue:nextPassword,confirmValue:nextPassword})).status,200);
   assert.equal((await auth('alice','1357')).status,401);
   const latest=await auth('alice','1357',{password:nextPassword});assert.ok(latest.cookie);
+  const ownerGrant=await call('/api/admin/credential-recovery',{...req,userId:'peer'},owner.cookie);assert.equal(ownerGrant.status,200,'Creator retains recovery permission for delegated admins');
+  const pending=await call('/api/admin/credential-recovery',staffReq,delegate.cookie);assert.equal(pending.status,200);
+  assert.equal((await call('/api/admin/role',{userId:'delegate',enabled:false,password},owner.cookie)).status,200);
+  assert.equal((await call('/api/account/credential-recovery',{...redeem,code:pending.data.code,password:nextPassword})).status,403,'revoked admin code is rejected');
   const stored=JSON.parse(await readFile(join(dir,'zyro360.json'),'utf8'));
-  assert.ok(stored.users[me.id].pinHash);assert.ok(stored.users[me.id].pinSalt);assert.equal(stored.users[me.id].pin,undefined);assert.equal(stored.users[me.id].credentialRecovery,undefined);
+  assert.ok(stored.users[me.id].pinHash);assert.ok(stored.users[me.id].pinSalt);assert.equal(stored.users[me.id].pin,undefined);assert.equal(stored.users[me.id].credentialRecovery.issuedBy,'delegate');assert.equal(stored.users[me.id].credentialRecovery.code,undefined);
   assert.equal((await call('/api/account/delete',{email:register.email,password:nextPassword,confirmation:'ELIMINA'})).status,400);
   assert.equal((await call('/api/account/delete',{email:register.email,password:nextPassword,pin:'1357',confirmation:'ELIMINA'})).status,200);
  }finally{Date.now=realNow;if(server?.listening){server.closeAllConnections();await new Promise(r=>server.close(r));}await rm(dir,{recursive:true,force:true});}

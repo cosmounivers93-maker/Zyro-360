@@ -470,7 +470,7 @@ function renderAdminUsers(){
  </div>
  ${u.sameIpBannedAccounts?.length?`<p class="zyro-admin-ip-match">IP condiviso con ${u.sameIpBannedAccounts.length} account sospesi. Verifica gli account: una rete condivisa non dimostra la stessa identità.</p><small>ID: ${u.sameIpBannedAccounts.map(escapeHtml).join(', ')}</small>`:''}
  ${u.isOwner||u.id===current.me.id?'<small>Account protetto — non sospendibile.</small>':`<div class="zyro-admin-actions">${(!u.isDelegated||current.me.isOwner)?`<button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}${current.me.isOwner?`<button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button>${(!u.bannedAt||u.isDelegated)?`<button type="button" class="zyro-admin-role-action" data-admin-role="${escapeHtml(u.id)}">${zyroAdminIcon1120('crown')}${u.isDelegated?'Revoca ADMIN':'Nomina ADMIN'}</button>`:''}`:''}</div>`}
- ${accountPinEnabled&&current.me.isOwner&&!u.isOwner&&!u.bannedAt?`<div class="zyro-admin-actions"><button type="button" data-reset-password="${escapeHtml(u.id)}">Reimposta password</button><button type="button" data-reset-pin="${escapeHtml(u.id)}">Reimposta PIN</button></div>`:'' }
+ ${accountPinEnabled&&current.me.isAdmin&&!u.isOwner&&u.id!==current.me.id&&!u.bannedAt&&(current.me.isOwner||!u.isDelegated)?`<div class="zyro-admin-actions"><button type="button" data-reset-password="${escapeHtml(u.id)}">Reimposta password</button><button type="button" data-reset-pin="${escapeHtml(u.id)}">Reimposta PIN</button></div>`:'' }
  <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Ripristina scheda':'Chiudi e archivia scheda'}</button>
  </article>`).join(''):'<p class="setting-description">Nessun account corrispondente alla ricerca.</p>';
  $('adminUsers').querySelectorAll('[data-archive-user]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('user',b.dataset.archiveUser))));
@@ -1813,7 +1813,7 @@ async function loginWithAccountPin(mode,payload){
  return true;
 }
 async function recoverAccountCredential(kind){
- const data=await pinDialog(kind==='pin'?'Reimposta PIN':'Reimposta password','Richiedi al Creator un codice monouso dopo la verifica della tua identità. Il codice scade dopo 15 minuti.',[
+ const data=await pinDialog(kind==='pin'?'Reimposta PIN':'Reimposta password','Richiedi allo staff autorizzato di ZYRO 360 un codice monouso dopo la verifica della tua identità. Il codice scade dopo 15 minuti.',[
   {key:'email',label:'Email account',type:'email',value:$('email')?.value,max:160},
   {key:'code',label:'Codice di recupero',type:'text'},
   kind==='pin'?{key:'password',label:'Password attuale'}:{key:'pin',label:'PIN attuale',pin:true},
@@ -1827,8 +1827,8 @@ async function recoverAccountCredential(kind){
 }
 async function adminRecoverCredential(userId,kind){
  const v=await pinDialog(kind==='pin'?'Reimposta PIN utente':'Reimposta password utente','Procedi soltanto dopo aver verificato personalmente l’identità del richiedente tramite un recapito già verificato. Il codice non permette di conoscere o scegliere la nuova credenziale.',[
-  {key:'password',label:'Password Creator'},
-  {key:'ownerPin',label:'PIN Creator',pin:true}
+  {key:'password',label:'La tua password amministratore'},
+  {key:'adminPin',label:'Il tuo PIN amministratore',pin:true}
  ],'Identità verificata · genera codice');
  if(!v)return;
  const result=await post('/api/admin/credential-recovery',{...v,userId,kind,identityVerified:true});
@@ -1848,7 +1848,7 @@ function setupAccountPin(){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>void action(()=>recoverAccountCredential(kind));box.append(b);
  }
  $('authForm').after(box);
- void api('/api/account-pin/config').then(r=>{accountPinEnabled=r.enabled===true;syncRegistrationPin();box.hidden=!accountPinEnabled;if(current?.me?.isOwner&&adminLoaded)renderAdminUsers();}).catch(()=>{});
+ void api('/api/account-pin/config').then(r=>{accountPinEnabled=r.enabled===true;syncRegistrationPin();box.hidden=!accountPinEnabled;if(current?.me?.isAdmin&&adminLoaded)renderAdminUsers();}).catch(()=>{});
 }
 function setMode(m){authMode=m;syncRegistrationPin();document.querySelectorAll('.auth-tab').forEach(b=>{const yes=b.dataset.mode===m;b.classList.toggle('active',yes);b.setAttribute('aria-selected',String(yes));});$('nameField').classList.toggle('hidden',m==='login');$('name').required=m==='register';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authSubmit').innerHTML=m==='login'?'Entra nella tua cerchia <span>→</span>':'Crea il mio account <span>→</span>';}
 // ZYRO 360 V14.2 — simple 2D cartography for browsers without WebGL or external JS libraries.
@@ -3476,7 +3476,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2078-registration-pin').catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2078-delegated-recovery').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
