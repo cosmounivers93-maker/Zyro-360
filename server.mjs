@@ -210,6 +210,38 @@ function save() {
 
 function passwordHash(p, salt) { return crypto.scryptSync(p, salt, 64).toString('hex'); }
 function verifyPassword(p, u) { const stored = Buffer.from(u.passwordHash, 'hex'); const calc = Buffer.from(passwordHash(p, u.salt), 'hex'); return stored.length === calc.length && crypto.timingSafeEqual(stored, calc); }
+// PIN is a second knowledge secret, not a second factor. Never log or expose it.
+const pinFeature=()=>process.env.ZYRO_ACCOUNT_PIN_ENABLED==='true';
+const pinRequired=u=>pinFeature()||!!u?.pinHash;
+const pinConfigured=()=>typeof process.env.ZYRO_PIN_PEPPER==='string'&&Buffer.from(process.env.ZYRO_PIN_PEPPER,'base64').length>=32;
+const validPin=p=>typeof p==='string'&&/^[0-9]{4}$/.test(p);
+function pinDigest(pin,salt){
+ const key=Buffer.from(process.env.ZYRO_PIN_PEPPER,'base64');
+ const secret=crypto.createHmac('sha256',key).update('zyro-account-pin-v1:'+pin).digest();
+ return crypto.scryptSync(secret,salt,32);
+}
+function setAccountPin(u,pin){
+ u.pinSalt=token(16);u.pinHash=pinDigest(pin,u.pinSalt).toString('hex');
+ delete u.pinFailures;delete u.pinLockedUntil;
+}
+function pinCheck(req,res,u,pin){
+ if(!pinConfigured()){res.status(503).json({error:'Verifica di sicurezza temporaneamente non disponibile.'});return false;}
+ if(Number(u.pinLockedUntil||0)>now()){res.status(429).json({error:'Troppi tentativi PIN. Riprova tra 15 minuti.'});return false;}
+ if(!validPin(pin)){res.status(400).json({error:'Inserisci un PIN di 4 cifre.'});return false;}
+ const stored=Buffer.from(u.pinHash||'','hex');
+ const calc=pinDigest(pin,u.pinSalt||'invalid');
+ if(stored.length!==calc.length||!crypto.timingSafeEqual(stored,calc)){
+  u.pinFailures=Number(u.pinFailures||0)+1;
+  if(u.pinFailures>=5){u.pinLockedUntil=now()+15*60000;u.pinFailures=0;}
+  save();res.status(401).json({error:'PIN non corretto.'});return false;
+ }
+ delete u.pinFailures;delete u.pinLockedUntil;save();return true;
+}
+function revokeCredentialSessions(u){
+ for(const [k,v] of Object.entries(db.sessions))if(v.userId===u.id)delete db.sessions[k];
+ u.fcmTokens=[];for(const ws of connections(u.id))ws.close(1008,'Credenziali aggiornate');
+}
+app.get('/api/account-pin/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:pinFeature()}));
 function getCookie(req, key) { const raw = req.headers.cookie || ''; const part = raw.split(';').map(x => x.trim()).find(x => x.startsWith(`${key}=`)); return part ? decodeURIComponent(part.slice(key.length + 1)) : null; }
 function auth(req) { const sid = getCookie(req, 'cs_session'); const s = sid && db.sessions[hash(sid)]; return s && s.expiresAt > now() && !deletingAccounts.has(s.userId) ? db.users[s.userId] : null; }
 function setCookie(res, sid) { res.cookie('cs_session', sid, { httpOnly: true, secure: prod, sameSite: 'lax', path: '/', maxAge: SESSION_MAX_AGE }); }
@@ -476,18 +508,67 @@ app.get('/api/map-tile/:z/:x/:y.png', requireAuth, async (req,res) => {
 app.post('/api/register', limit, (req, res) => {
   const name = cleanText(req.body.name, 36), email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
   if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 160 || password.length < 10 || password.length > 128) return res.status(400).json({error:'Inserisci nome, email valida e una password di almeno 10 caratteri.'});
+  if(pinFeature()){
+   if(!pinConfigured())return res.status(503).json({error:'Registrazione temporaneamente non disponibile.'});
+   if(!validPin(req.body.pin)||req.body.pin!==req.body.pinConfirm)return res.status(400).json({error:'Scegli e conferma un PIN di 4 cifre.'});
+  }
   if (Object.values(db.users).some(u => u.email === email)) return res.status(409).json({error:'Email già registrata.'});
   const id = token(12), salt = token(16);
   db.users[id] = { id, name, profileNamePrefix:profileSlug(name), email, salt, passwordHash: passwordHash(password, salt), createdAt: now(), sharing: false, pushSubs: [], gpsRecipients: [], sosRecipients: [], sosAudioConsent: false, avatar: null };
+  if(pinFeature())setAccountPin(db.users[id],req.body.pin);
   auditLogin(req, db.users[id]);db.users[id].registrationIp=db.users[id].lastLoginIp;db.users[id].registrationDevice=db.users[id].lastDevice; loginUser(res, id);notifyAdminUsers(); res.json({ ok:true });
 });
 app.post('/api/login', limit, (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
   const u = Object.values(db.users).find(x => x.email === email);
-  if (!u || !verifyPassword(password, u)) return res.status(401).json({error:'Email o password non corretti.'});
+  if (!u || password.length>128 || !verifyPassword(password, u)) return res.status(401).json({error:'Email o password non corretti.'});
   if(u.bannedAt) return res.status(403).json({error:banNotice,banned:true});
   if(deletingAccounts.has(u.id))return res.status(409).json({error:'Eliminazione account in corso.'});
+  if(pinRequired(u)){
+   if(!pinConfigured())return res.status(503).json({error:'Verifica di sicurezza temporaneamente non disponibile.'});
+   if(req.body.pin===undefined)return res.set('Cache-Control','no-store').json({ok:false,pinRequired:true,pinSetup:!u.pinHash});
+   if(!u.pinHash){
+    if(!validPin(req.body.pin)||req.body.pin!==req.body.pinConfirm)return res.status(400).json({error:'Scegli e conferma il tuo PIN di 4 cifre.'});
+    setAccountPin(u,req.body.pin);
+   }else if(!pinCheck(req,res,u,req.body.pin))return;
+  }
   auditLogin(req,u);loginUser(res, u.id);notifyAdminUsers(); res.json({ok:true});
+});
+// Creator issues a short-lived single-use recovery code, after verifying the
+// user's identity independently. Neither Creator nor delegated staff choose
+// or receive the new credential. Redeeming also requires the remaining secret.
+app.post('/api/admin/credential-recovery',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
+ if(!pinFeature()||!pinConfigured())return res.status(503).json({error:'Recupero credenziali non disponibile.'});
+ if(!adminPassword(req,res))return;
+ if(!req.user.pinHash)return res.status(403).json({error:'Prima imposta il PIN del Creator accedendo nuovamente.'});
+ if(!pinCheck(req,res,req.user,req.body.ownerPin))return;
+ const u=db.users[String(req.body.userId||'')],kind=req.body.kind;
+ if(!u||u.id===req.user.id||u.bannedAt||!u.pinHash||!['pin','password'].includes(kind))return res.status(403).json({error:'Account non idoneo al recupero.'});
+ if(req.body.identityVerified!==true)return res.status(400).json({error:'Verifica prima l’identità del richiedente.'});
+ const code=token(24);
+ u.credentialRecovery={kind,digest:hash(code),expiresAt:now()+15*60000};
+ recordAction('credential-recovery-'+kind,req.user.id,u.id);
+ save();res.set('Cache-Control','no-store').json({ok:true,code,expiresIn:900});
+});
+app.post('/api/account/credential-recovery',limit,(req,res)=>{
+ if(!pinFeature()||!pinConfigured())return res.status(503).json({error:'Recupero credenziali non disponibile.'});
+ const email=String(req.body.email||'').trim().toLowerCase(),code=req.body.code,kind=req.body.kind;
+ const u=Object.values(db.users).find(v=>v.email===email);
+ const recovery=u?.credentialRecovery;
+ if(!u||u.bannedAt||isOwner(u)||!recovery||recovery.kind!==kind||recovery.expiresAt<=now()||typeof code!=='string'||code.length>128||hash(code)!==recovery.digest)return res.status(401).json({error:'Codice di recupero non valido o scaduto.'});
+ if(kind==='pin'){
+  const password=req.body.password;
+  if(typeof password!=='string'||password.length>128||!verifyPassword(password,u))return res.status(401).json({error:'Password non corretta.'});
+  if(!validPin(req.body.newValue)||req.body.newValue!==req.body.confirmValue)return res.status(400).json({error:'Scegli e conferma un PIN di 4 cifre.'});
+  setAccountPin(u,req.body.newValue);
+ }else if(kind==='password'){
+  if(typeof req.body.newValue!=='string'||req.body.newValue.length<10||req.body.newValue.length>128||req.body.newValue!==req.body.confirmValue)return res.status(400).json({error:'Scegli e conferma una password di almeno 10 caratteri.'});
+  if(!pinCheck(req,res,u,req.body.pin))return;
+  u.salt=token(16);u.passwordHash=passwordHash(req.body.newValue,u.salt);
+ }else return res.status(400).json({error:'Richiesta non valida.'});
+ delete u.credentialRecovery;
+ revokeCredentialSessions(u);recordAction('credential-redeemed-'+kind,u.id,u.id);save();
+ res.clearCookie('cs_session',{path:'/'});res.set('Cache-Control','no-store').json({ok:true});
 });
 app.post('/api/logout', requireAuth, (req,res) => {
   const sid = getCookie(req, 'cs_session');
@@ -507,6 +588,7 @@ app.post('/api/account/delete',limit,async(req,res,next)=>{
  const email=String(req.body.email||'').trim().toLowerCase(),password=String(req.body.password||'');
  const user=Object.values(db.users).find(u=>u.email===email);
  if(!user||password.length>128||!verifyPassword(password,user))return res.status(401).json({error:'Email o password non corretti.'});
+ if(user.pinHash&&!pinCheck(req,res,user,req.body.pin))return;
  if(req.body.confirmation!=='ELIMINA')return res.status(400).json({error:'Scrivi ELIMINA per confermare la cancellazione definitiva.'});
  if(deletingAccounts.has(user.id))return res.status(409).json({error:'Eliminazione già in corso.'});
  deletingAccounts.add(user.id);
