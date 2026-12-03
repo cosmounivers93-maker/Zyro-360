@@ -212,7 +212,9 @@ function passwordHash(p, salt) { return crypto.scryptSync(p, salt, 64).toString(
 function verifyPassword(p, u) { const stored = Buffer.from(u.passwordHash, 'hex'); const calc = Buffer.from(passwordHash(p, u.salt), 'hex'); return stored.length === calc.length && crypto.timingSafeEqual(stored, calc); }
 // PIN is a second knowledge secret, not a second factor. Never log or expose it.
 const pinFeature=()=>process.env.ZYRO_ACCOUNT_PIN_ENABLED==='true';
-const pinRequired=u=>pinFeature()||!!u?.pinHash;
+// Separate rollout switch: only the configured Creator is challenged during pilot.
+const pinCreatorPilot=()=>process.env.ZYRO_ACCOUNT_PIN_CREATOR_PILOT==='true';
+const pinRequired=u=>pinFeature()||!!u?.pinHash||(pinCreatorPilot()&&isOwner(u));
 const pinConfigured=()=>typeof process.env.ZYRO_PIN_PEPPER==='string'&&Buffer.from(process.env.ZYRO_PIN_PEPPER,'base64').length>=32;
 const validPin=p=>typeof p==='string'&&/^[0-9]{4}$/.test(p);
 function pinDigest(pin,salt){
