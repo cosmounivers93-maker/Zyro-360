@@ -536,6 +536,43 @@ app.post('/api/login', limit, (req, res) => {
   }
   auditLogin(req,u);loginUser(res, u.id);notifyAdminUsers(); res.json({ok:true});
 });
+// Unauthenticated requests are only unverified help tickets, never reset authorization.
+// One pending request per account and type, with a notification cooldown and expiry.
+const RECOVERY_REQUEST_TTL=7*86400e3, RECOVERY_REQUEST_COOLDOWN=30*60000;
+const recoveryEligible=u=>Boolean(u&&u.id!==ADMIN_ID&&!u.bannedAt&&u.pinHash);
+const recoveryStaffCanView=(staff,u)=>isAdmin(staff)&&recoveryEligible(u)&&staff.id!==u.id&&(isOwner(staff)||u.adminDelegated!==true);
+function recoveryRequestList(staff){
+ const items=[];
+ for(const u of Object.values(db.users)){
+  if(!recoveryStaffCanView(staff,u))continue;
+  for(const kind of ['password','pin']){
+   const request=u.recoveryRequests?.[kind];
+   if(!request||request.at+RECOVERY_REQUEST_TTL<=now())continue;
+   const issued=u.credentialRecovery?.kind===kind&&u.credentialRecovery.expiresAt>now();
+   items.push({userId:u.id,name:u.name,email:u.email,kind,at:request.at,status:issued?'code-issued':'pending',expiresAt:issued?u.credentialRecovery.expiresAt:null});
+  }
+ }
+ return items.sort((a,b)=>b.at-a.at);
+}
+app.post('/api/account/recovery-request',limit,(req,res)=>{
+ if(!pinFeature()||!pinConfigured())return res.status(503).json({error:'Servizio temporaneamente non disponibile.'});
+ const {email,kind}=req.body||{};
+ if(typeof email!=='string'||email.length>160||!/^\S+@\S+\.\S+$/.test(email.trim())||!['pin','password'].includes(kind))return res.status(400).json({error:'Inserisci un indirizzo email valido.'});
+ const u=Object.values(db.users).find(v=>v.email===email.trim().toLowerCase());
+ if(recoveryEligible(u)){
+  const old=u.recoveryRequests?.[kind];
+  if(!old||old.at+RECOVERY_REQUEST_COOLDOWN<=now()){
+   u.recoveryRequests ||= {};
+   u.recoveryRequests[kind]={at:now()};
+   save();
+   const recipients=adminIds().filter(id=>recoveryStaffCanView(db.users[id],u));
+   for(const id of recipients)for(const ws of connections(id))sendSocket(ws,{type:'admin-recovery-request'});
+   if(recipients.length)void sendEventPush(recipients,'Richiesta recupero account • ZYRO 360','Apri il Centro amministratore per verificare la richiesta.').catch(()=>{});
+  }
+ }
+ // Identical response even for nonexistent, protected or ineligible accounts.
+ res.set('Cache-Control','no-store').json({ok:true,message:'Se l’account è idoneo, la richiesta sarà inoltrata allo staff. Controlla la tua email registrata. Non inviare password o PIN.'});
+});
 // Authorized staff issue a short-lived single-use recovery code after verifying
 // the user's identity. Only the Creator may assist delegated staff; nobody may
 // reset the Creator here. The user chooses their own new credential.
@@ -551,7 +588,7 @@ app.post('/api/admin/credential-recovery',requireAuth,requireAdmin,limit,(req,re
  const code=token(24);
  u.credentialRecovery={kind,digest:hash(code),expiresAt:now()+15*60000,issuedBy:req.user.id};
  recordAction('credential-recovery-'+kind,req.user.id,u.id);
- save();res.set('Cache-Control','no-store').json({ok:true,code,expiresIn:900});
+ save();notifyAdminUsers();res.set('Cache-Control','no-store').json({ok:true,code,expiresIn:900});
 });
 app.post('/api/account/credential-recovery',limit,(req,res)=>{
  if(!pinFeature()||!pinConfigured())return res.status(503).json({error:'Recupero credenziali non disponibile.'});
@@ -572,7 +609,8 @@ app.post('/api/account/credential-recovery',limit,(req,res)=>{
   u.salt=token(16);u.passwordHash=passwordHash(req.body.newValue,u.salt);
  }else return res.status(400).json({error:'Richiesta non valida.'});
  delete u.credentialRecovery;
- revokeCredentialSessions(u);recordAction('credential-redeemed-'+kind,u.id,u.id);save();
+ if(u.recoveryRequests)delete u.recoveryRequests[kind];
+ revokeCredentialSessions(u);recordAction('credential-redeemed-'+kind,u.id,u.id);save();notifyAdminUsers();
  res.clearCookie('cs_session',{path:'/'});res.set('Cache-Control','no-store').json({ok:true});
 });
 app.post('/api/logout', requireAuth, (req,res) => {
@@ -637,7 +675,7 @@ app.post('/api/settings/device',requireAuth,limit,(req,res)=>{
 app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({ip:visitorIp(req),source:process.env.RENDER==='true'?'render-cloudflare':'direct',checkedAt:now()});});
 app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.set('Cache-Control','no-store');
- res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse()});
+ res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user)});
 });
 // No chat bodies, microphone, private positions or recipient lists in owner diagnostics.
 app.post('/api/admin/role',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
