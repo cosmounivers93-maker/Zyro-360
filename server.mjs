@@ -536,19 +536,19 @@ app.post('/api/login', limit, (req, res) => {
   }
   auditLogin(req,u);loginUser(res, u.id);notifyAdminUsers(); res.json({ok:true});
 });
-// Creator issues a short-lived single-use recovery code, after verifying the
-// user's identity independently. Neither Creator nor delegated staff choose
-// or receive the new credential. Redeeming also requires the remaining secret.
-app.post('/api/admin/credential-recovery',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
+// Authorized staff issue a short-lived single-use recovery code after verifying
+// the user's identity. Only the Creator may assist delegated staff; nobody may
+// reset the Creator here. The user chooses their own new credential.
+app.post('/api/admin/credential-recovery',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!pinFeature()||!pinConfigured())return res.status(503).json({error:'Recupero credenziali non disponibile.'});
- if(!adminPassword(req,res))return;
- if(!req.user.pinHash)return res.status(403).json({error:'Prima imposta il PIN del Creator accedendo nuovamente.'});
- if(!pinCheck(req,res,req.user,req.body.ownerPin))return;
  const u=db.users[String(req.body.userId||'')],kind=req.body.kind;
- if(!u||u.id===req.user.id||u.bannedAt||!u.pinHash||!['pin','password'].includes(kind))return res.status(403).json({error:'Account non idoneo al recupero.'});
+ if(!u||u.id===ADMIN_ID||u.id===req.user.id||u.bannedAt||!u.pinHash||!['pin','password'].includes(kind)||(!isOwner(req.user)&&u.adminDelegated===true))return res.status(403).json({error:'Account non idoneo al recupero o riservato al Creator.'});
+ if(typeof req.body.password!=='string'||req.body.password.length>128||!adminPassword(req,res))return res.headersSent?undefined:res.status(403).json({error:'Conferma con la password del tuo account amministratore.'});
+ if(!req.user.pinHash)return res.status(403).json({error:'Prima imposta il tuo PIN personale accedendo nuovamente.'});
+ if(!pinCheck(req,res,req.user,req.body.adminPin??req.body.ownerPin))return;
  if(req.body.identityVerified!==true)return res.status(400).json({error:'Verifica prima l’identità del richiedente.'});
  const code=token(24);
- u.credentialRecovery={kind,digest:hash(code),expiresAt:now()+15*60000};
+ u.credentialRecovery={kind,digest:hash(code),expiresAt:now()+15*60000,issuedBy:req.user.id};
  recordAction('credential-recovery-'+kind,req.user.id,u.id);
  save();res.set('Cache-Control','no-store').json({ok:true,code,expiresIn:900});
 });
@@ -558,6 +558,8 @@ app.post('/api/account/credential-recovery',limit,(req,res)=>{
  const u=Object.values(db.users).find(v=>v.email===email);
  const recovery=u?.credentialRecovery;
  if(!u||u.bannedAt||isOwner(u)||!recovery||recovery.kind!==kind||recovery.expiresAt<=now()||typeof code!=='string'||code.length>128||hash(code)!==recovery.digest)return res.status(401).json({error:'Codice di recupero non valido o scaduto.'});
+ const issuer=recovery.issuedBy?db.users[recovery.issuedBy]:null;
+ if(recovery.issuedBy&&(!isAdmin(issuer)||(!isOwner(issuer)&&u.adminDelegated===true)))return res.status(403).json({error:'Autorizzazione di recupero non più valida.'});
  if(kind==='pin'){
   const password=req.body.password;
   if(typeof password!=='string'||password.length>128||!verifyPassword(password,u))return res.status(401).json({error:'Password non corretta.'});
