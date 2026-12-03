@@ -30,6 +30,11 @@ test('PIN login, migration, rate limit, Creator-only recovery, revocation',async
   const legacy=await call('/api/register',{name:'Legacy Test',email:'legacy@example.invalid',password});
   assert.equal(legacy.data.ok,true);assert.ok(legacy.cookie);
   assert.equal((await call('/api/state',undefined,legacy.cookie)).status,200);
+  process.env.ZYRO_ACCOUNT_PIN_CREATOR_PILOT='true';
+  assert.equal((await auth('owner')).data.pinSetup,true,'Creator is challenged during pilot');
+  assert.equal((await auth('delegate')).data.ok,true,'delegated admin is not challenged during pilot');
+  assert.equal((await auth('legacy')).data.ok,true,'other accounts remain unchanged during pilot');
+  process.env.ZYRO_ACCOUNT_PIN_CREATOR_PILOT='false';
   process.env.ZYRO_ACCOUNT_PIN_ENABLED='true';
   assert.equal((await call('/api/state',undefined,legacy.cookie)).status,200,'existing sessions remain available during rollout');
   assert.equal((await auth('legacy')).data.pinSetup,true);
