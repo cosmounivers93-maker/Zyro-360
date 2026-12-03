@@ -241,7 +241,6 @@ function revokeCredentialSessions(u){
  for(const [k,v] of Object.entries(db.sessions))if(v.userId===u.id)delete db.sessions[k];
  u.fcmTokens=[];for(const ws of connections(u.id))ws.close(1008,'Credenziali aggiornate');
 }
-app.get('/api/account-pin/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:pinFeature()}));
 function getCookie(req, key) { const raw = req.headers.cookie || ''; const part = raw.split(';').map(x => x.trim()).find(x => x.startsWith(`${key}=`)); return part ? decodeURIComponent(part.slice(key.length + 1)) : null; }
 function auth(req) { const sid = getCookie(req, 'cs_session'); const s = sid && db.sessions[hash(sid)]; return s && s.expiresAt > now() && !deletingAccounts.has(s.userId) ? db.users[s.userId] : null; }
 function setCookie(res, sid) { res.cookie('cs_session', sid, { httpOnly: true, secure: prod, sameSite: 'lax', path: '/', maxAge: SESSION_MAX_AGE }); }
@@ -505,6 +504,7 @@ app.get('/api/map-tile/:z/:x/:y.png', requireAuth, async (req,res) => {
   } catch {res.status(502).json({error:'Mappa temporaneamente non raggiungibile.'});}
 });
 
+app.get('/api/account-pin/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:pinFeature()}));
 app.post('/api/register', limit, (req, res) => {
   const name = cleanText(req.body.name, 36), email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
   if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 160 || password.length < 10 || password.length > 128) return res.status(400).json({error:'Inserisci nome, email valida e una password di almeno 10 caratteri.'});
