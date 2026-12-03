@@ -3416,7 +3416,9 @@ async function init(){
       if(!confirm('Eliminare definitivamente account e dati ZYRO 360? Posizione, SOS e protezioni si interromperanno. Questa operazione non può essere annullata.'))return;
       const button=event.currentTarget?.querySelector('button')||$('deleteAccountForm').querySelector('button');button.disabled=true;
       try{
-        await post('/api/account/delete',{email:current.me.email,password:$('deleteAccountPassword').value,confirmation:$('deleteAccountConfirmation').value});
+        const pin=current.me.accountPinConfigured?await pinDialog('Conferma eliminazione','Inserisci il tuo PIN personale.',[{key:'pin',label:'PIN personale',pin:true}],'Conferma'):{};
+        if(!pin)return;
+        await post('/api/account/delete',{email:current.me.email,password:$('deleteAccountPassword').value,confirmation:$('deleteAccountConfirmation').value,...pin});
         stopListening();stopAudio();stopSiren();
         try{if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});}catch{}
         pickArmed=false;window.removeEventListener('devicemotion',motionListener);
