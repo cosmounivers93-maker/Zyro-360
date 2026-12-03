@@ -1,7 +1,7 @@
 name: Verify account PIN 2078
 on:
   push:
-    branches: [test/account-pin-2078, test/registration-pin-notice-2078, test/delegated-recovery-2078, test/recovery-requests-2078]
+    branches: [test/account-pin-2078, test/registration-pin-notice-2078, test/delegated-recovery-2078, test/recovery-requests-2078, test/subscription-contrast-2078]
   workflow_dispatch:
 permissions:
   contents: read
