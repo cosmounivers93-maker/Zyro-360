@@ -404,6 +404,7 @@ function setState(data){
     pickArmed=true;
   if($('appScreen').classList.contains('hidden')) { $('authScreen').classList.add('hidden');$('appScreen').classList.remove('hidden'); }
   updateGeo(null, data.me.sharing || !!data.me.sos || mapTracking || pickArmed);
+  queueMicrotask(showZyroTour2079);
   renderHome();renderCircles();renderProfileInvites();renderSettings();renderQuickSOSSettings();renderPickControls();renderSOSRecipients();renderChatRooms();renderV15();renderAdminAccess();renderReportContacts();renderInvitedPeople();window.ZyroModeration?.onState(data.me);window.dispatchEvent(new Event('zyro:presence-state'));
   if (data.me.alertKind === 'pickpocket' && !theftTriggered) { theftTriggered=true; pickArmed=false; showTheftOverlay('È presente un allarme antifurto. Puoi fermarlo con la password.'); startSiren(); }
   if (data.me.alertKind !== 'pickpocket' && theftTriggered && !theftIsPending) {
@@ -3184,7 +3185,7 @@ async function init(){
   setupAccountPin();
   $('authForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
     const payload={email:$('email').value.trim(),password:$('password').value,device:currentDeviceInfo()};if(authMode==='register'){payload.name=$('name').value.trim();}
-    $('authSubmit').disabled=true;try{if(!await loginWithAccountPin(authMode,payload))return;const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');toast('Benvenuto in Zyro 360!');}finally{delete payload.password;delete payload.pin;delete payload.pinConfirm;clearRegistrationPin();$('password').value='';$('authSubmit').disabled=false;}
+    $('authSubmit').disabled=true;try{if(!await loginWithAccountPin(authMode,payload))return;const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');showZyroTour2079();}finally{delete payload.password;delete payload.pin;delete payload.pinConfirm;clearRegistrationPin();$('password').value='';$('authSubmit').disabled=false;}
   });});
   document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
   setupProfileSettings();
@@ -3500,7 +3501,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2078-subscription-contrast').catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2079-first-registration-tour').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
@@ -3603,38 +3604,70 @@ function announceZyroStartupReady(){
  }));
 }
 
-async function zyroWelcomeBeforeStart(){
- const welcomeSeenKey='zyro360.welcome.completed';
- // On Android, the native animated splash already covers startup; skip the obsolete web welcome overlay.
- if(hasZyroNativeBridge()){
-  try{localStorage.setItem(welcomeSeenKey,'true');}catch{}
-  return;
- }
- let welcomeSeen=false;
- try{welcomeSeen=localStorage.getItem(welcomeSeenKey)==='true';}catch{}
- if(welcomeSeen)return;
- const screen=document.createElement('section');screen.className='zyro-welcome-screen';screen.setAttribute('aria-label','Benvenuto in ZYRO 360');
- screen.innerHTML=`<div class="zyro-welcome-wrap"><div class="zyro-welcome-content" tabindex="0" aria-label="Le funzioni di ZYRO 360"><header class="zyro-welcome-header"><div class="zyro-welcome-brand">ZYRO <span>360</span></div><p class="zyro-welcome-kicker">IL TUO SPAZIO DI SICUREZZA</p><h1>Più vicini.<br>Più consapevoli.</h1></header><p class="zyro-welcome-intro">Resta in contatto con le persone fidate e chiedi aiuto quando ne hai bisogno.</p>
- <article class="zyro-welcome-card"><span aria-hidden="true">⌖</span><div><h2>SOS e posizione</h2><p>Avvisa i contatti scelti e condividi la posizione. Con il piano unico ZYRO 360 da 2,99 €/mese puoi attivare l’audio SOS, soltanto con il tuo consenso e le autorizzazioni richieste.</p></div></article>
- <article class="zyro-welcome-card"><span aria-hidden="true">↗</span><div><h2>Pick Pocket</h2><p>Se attivo, un movimento sospetto può far partire la sirena e un SOS con posizione in tempo reale ai contatti scelti, quando abiliti gli avvisi.</p></div></article>
- <article class="zyro-welcome-card"><span aria-hidden="true">➤</span><div><h2>Segui il percorso SOS e possibile furto</h2><p>Con l’abbonamento unico ZYRO 360 puoi seguire sulla mappa un percorso indicativo verso un contatto che invia un SOS o una segnalazione Pick Pocket. Premi «Portami da» e autorizza l’uso del GPS e del servizio stradale esterno.</p></div></article>
- <article class="zyro-welcome-card"><span aria-hidden="true">◎</span><div><h2>Accompagnami e Check-in</h2><p>Condividi un percorso o conferma che stai bene entro un orario. I contatti possono ricevere un avviso se sei in ritardo.</p></div></article>
- <p class="zyro-welcome-note">Gli aggiornamenti richiedono servizio attivo, permessi e connessione. L’app non riconosce ogni emergenza: in caso di pericolo chiama il <a href="tel:112">112</a>.</p></div>
- <footer class="zyro-welcome-actions"><button id="zyroWelcomeProceed" type="button">Prosegui <span aria-hidden="true">→</span></button></footer></div>`;
- const auth=$('authScreen'),app=$('appScreen');
- const previousAuthInert=auth.inert,previousAppInert=app.inert;
- auth.inert=true;app.inert=true;auth.setAttribute('aria-hidden','true');app.setAttribute('aria-hidden','true');
- document.body.append(screen);document.body.classList.add('zyro-welcome-open');
- announceZyroStartupReady();
- const button=screen.querySelector('#zyroWelcomeProceed');
- await new Promise(resolve=>button.addEventListener('click',()=>{
-  try{localStorage.setItem(welcomeSeenKey,'true');}catch{}
-  screen.remove();document.body.classList.remove('zyro-welcome-open');
-  auth.inert=previousAuthInert;app.inert=previousAppInert;auth.removeAttribute('aria-hidden');app.removeAttribute('aria-hidden');
-  resolve();
- },{once:true}));
+// Replaces the obsolete bundled first-registration guide on compatible Android releases.
+window.ZyroRegistrationGuide1118=true;
+const zyroTour2079=[
+ ['welcome','Ora fai parte di ZYRO 360','Le persone che contano, sempre più vicine. Scopri come configurare la tua protezione e comunicare con la tua cerchia.','Il tuo account è pronto'],
+ ['circle','Cerchie e posizione','Invita i tuoi contatti tramite ID e crea gruppi. Gli inviti devono essere accettati. Attiva la posizione solo quando vuoi condividerla con le persone autorizzate.','Connessione e privacy'],
+ ['chat','Chat, chiamate e batteria','Scambia messaggi, effettua chiamate quando il servizio è disponibile e condividi la percentuale di batteria con i contatti autorizzati. La batteria degli amici è gratuita.','Funzioni gratuite'],
+ ['sos','SOS: chiedi aiuto','Configura i destinatari in Modalità. Con l’abbonamento puoi inviare SOS manuale, rapido, Shake o Back Tap. Esegui prima la prova sicura dei gesti; servono permessi e un dispositivo compatibile.','Protezione in abbonamento'],
+ ['pick','Pick Pocket · Antifurto','Attiva la protezione e scegli i destinatari. Un movimento sospetto può attivare sirena e avvisi. Le opzioni avanzate di blocco e squillo richiedono attivazione e autorizzazione.','Protezione in abbonamento'],
+ ['map','Mappa e percorsi','Consulta la mappa, calcola un percorso e segui le indicazioni disponibili. Con la protezione attiva puoi individuare un contatto in SOS o con un avviso antifurto, se la sua posizione è disponibile.','GPS e connessione'],
+ ['journey','Accompagnami e Check-in','Con l’abbonamento condividi un tragitto con i contatti che accettano la richiesta, oppure conferma di stare bene entro l’orario stabilito. In caso di ritardo possono partire avvisi.','Protezione in abbonamento'],
+ ['places','I miei luoghi','Con l’abbonamento salva casa, scuola o lavoro e scegli chi può ricevere avvisi di arrivo. Puoi disattivare la funzione quando vuoi.','Protezione in abbonamento'],
+ ['plan','Un unico abbonamento','Le modalità di protezione richiedono il piano unico da 2,99 €/mese. Prezzo e disponibilità si confermano su Google Play. Chat, batteria e assistenza di base restano gratuite.','Scegli liberamente'],
+ ['ready','Tutto pronto per iniziare','Rispetta la privacy, non inviare falsi SOS e conserva password e PIN in modo sicuro. Le funzioni dipendono da permessi, connessione e dispositivo. In caso di emergenza chiama il 112: ZYRO 360 non sostituisce i soccorsi.','Usa ZYRO 360 responsabilmente']
+];
+const zyroTourArt2079={
+ welcome:'<path d="M160 35 218 59v48c0 41-29 66-58 80-29-14-58-39-58-80V59Z" fill="#e1dcff" stroke="#7051cb" stroke-width="5"/><path class="zt-draw" d="m134 108 18 18 35-40" fill="none" stroke="#7051cb" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>',
+ circle:'<path d="M55 150 160 62l105 88" stroke="#6684ce" stroke-width="4" stroke-dasharray="8 8" fill="none"/><g class="zt-pulse"><circle cx="160" cy="62" r="36" fill="#dcd7ff"/><circle cx="160" cy="62" r="22" fill="#7758cc"/></g><circle cx="55" cy="150" r="26" fill="#57bfce"/><circle cx="265" cy="150" r="26" fill="#71c99e"/><g fill="white"><circle cx="160" cy="57" r="7"/><path d="M146 77q14-22 28 0"/><circle cx="55" cy="145" r="6"/><path d="M44 161q11-18 22 0"/><circle cx="265" cy="145" r="6"/><path d="M254 161q11-18 22 0"/></g>',
+ chat:'<g class="zt-float"><rect x="38" y="45" width="157" height="70" rx="22" fill="#6a75d3"/><path d="m60 108 0 20 24-20" fill="#6a75d3"/><g fill="white"><circle cx="86" cy="80" r="5"/><circle cx="116" cy="80" r="5"/><circle cx="146" cy="80" r="5"/></g></g><rect x="131" y="127" width="150" height="49" rx="13" fill="#b9e8d1"/><rect x="154" y="141" width="92" height="22" rx="5" fill="#effbf4"/><rect class="zt-charge" x="158" y="145" width="72" height="14" rx="3" fill="#30a877"/><rect x="247" y="148" width="6" height="9" rx="2" fill="#30a877"/>',
+ sos:'<circle class="zt-pulse" cx="160" cy="105" r="73" fill="#ffd7df"/><circle cx="160" cy="105" r="52" fill="#e92e54"/><text x="160" y="115" text-anchor="middle" fill="white" font-size="29" font-weight="800">SOS</text><path d="M55 63q-35 42 0 84m210-84q35 42 0 84" stroke="#e92e54" stroke-width="5" fill="none" stroke-linecap="round"/>',
+ pick:'<rect x="108" y="23" width="104" height="162" rx="22" fill="#284f83" transform="rotate(-8 160 105)"/><rect x="121" y="36" width="78" height="133" rx="13" fill="#d7efff" transform="rotate(-8 160 105)"/><g class="zt-pulse"><path d="M160 61 199 76v26q0 34-39 52-39-18-39-52V76Z" fill="#349bcf" stroke="#fff" stroke-width="3"/><rect x="146" y="101" width="28" height="25" rx="6" fill="white"/><path d="M151 101v-9a9 9 0 0 1 18 0v9" fill="none" stroke="white" stroke-width="4"/></g>',
+ map:'<path d="m25 56 86-27 98 37 86-27v130l-86 27-98-37-86 27Z" fill="#cfe9de" stroke="#88c9bb" stroke-width="3"/><path d="M111 29v130m98-93v130M25 121l86-27 98 37 86-27" stroke="white" stroke-width="5" fill="none"/><path class="zt-route" d="M58 141 111 94l98 37 49-58" fill="none" stroke="#7657d5" stroke-width="7" stroke-linecap="round" stroke-dasharray="12 8"/><circle cx="58" cy="141" r="11" fill="#28a7e0" stroke="white" stroke-width="4"/><path d="M258 39a21 21 0 0 1 21 21c0 16-21 34-21 34s-21-18-21-34a21 21 0 0 1 21-21Z" fill="#7757cf"/><circle cx="258" cy="60" r="7" fill="white"/>',
+ journey:'<circle cx="104" cy="105" r="68" fill="#dce8ff" stroke="#87a0df" stroke-width="4"/><path d="M104 61v44l30 19" fill="none" stroke="#5576c9" stroke-width="7" stroke-linecap="round"/><g class="zt-float"><circle cx="226" cy="133" r="45" fill="#3ba98b"/><path d="m206 133 14 14 26-30" stroke="white" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>',
+ places:'<circle class="zt-pulse" cx="160" cy="105" r="83" fill="#d7eee7"/><path d="m98 98 62-53 62 53v73H98Z" fill="#5a9ec5"/><rect x="144" y="127" width="32" height="44" rx="4" fill="white"/><path d="m88 103 72-61 72 61" stroke="#426baf" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="234" cy="157" r="28" fill="#48b68b"/><path d="m222 157 8 8 16-18" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>',
+ plan:'<rect class="zt-float" x="66" y="48" width="188" height="120" rx="23" fill="#6957bf"/><path d="M66 79h188" stroke="#bcb2f0" stroke-width="13"/><rect x="91" y="118" width="53" height="29" rx="6" fill="#e1d5ff"/><path d="M205 132h22" stroke="white" stroke-width="6" stroke-linecap="round"/>',
+ ready:'<circle class="zt-pulse" cx="160" cy="105" r="79" fill="#d7f0e2"/><circle cx="160" cy="105" r="55" fill="#38a981"/><path class="zt-draw" d="m129 106 21 22 44-48" stroke="white" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+let zyroTourDialog2079=null,zyroTourAccount2079='',zyroTourFinishing2079=false;
+function closeZyroTour2079(){
+ const d=zyroTourDialog2079;zyroTourDialog2079=null;zyroTourAccount2079='';
+ if(d){if(d.open)d.close();d.remove();}
 }
-
+function showZyroTour2079(){
+ const me=current?.me;
+ if(!me?.firstRegistrationTourPending||me.alertKind==='pickpocket'||me.sos||current?.alerts?.some(a=>a.active)){closeZyroTour2079();return;}
+ if(zyroTourAccount2079===me.id&&zyroTourDialog2079?.open)return;
+ closeZyroTour2079();
+ const account=me.id,d=document.createElement('dialog');d.id='zyroTour2079';d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','zyroTourTitle2079');
+ d.innerHTML='<header><b>ZYRO <span>360</span></b><small data-step></small></header><main><div data-art aria-hidden="true"></div><p data-kicker></p><h1 id="zyroTourTitle2079" tabindex="-1"></h1><p data-copy></p><p data-legal hidden><a href="/terms.html" target="_blank" rel="noopener">Termini di utilizzo</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p><p data-error role="alert"></p></main><footer><div data-dots aria-hidden="true"></div><div data-actions><button type="button" data-prev>Indietro</button><button type="button" data-next>Continua</button></div></footer>';
+ let index=0;
+ const q=sel=>d.querySelector(sel);
+ function render(){
+  const [art,title,copy,kicker]=zyroTour2079[index];
+  q('[data-step]').textContent=(index+1)+' / '+zyroTour2079.length;
+  q('[data-art]').innerHTML='<svg viewBox="0 0 320 210" xmlns="http://www.w3.org/2000/svg"><ellipse cx="160" cy="105" rx="145" ry="99" fill="#edf1ff"/>'+zyroTourArt2079[art]+'</svg>';
+  q('[data-kicker]').textContent=kicker;q('h1').textContent=title;q('[data-copy]').textContent=copy;
+  q('[data-legal]').hidden=index!==zyroTour2079.length-1;
+  q('[data-dots]').innerHTML=zyroTour2079.map((_,i)=>'<i'+(i===index?' class="on"':'')+'></i>').join('');
+  q('[data-prev]').disabled=index===0;q('[data-next]').textContent=index===zyroTour2079.length-1?'Inizia ad usare l’app':'Continua →';
+  q('main').scrollTop=0;q('h1').focus({preventScroll:true});
+ }
+ q('[data-prev]').onclick=()=>{if(index>0&&!zyroTourFinishing2079){index--;render();}};
+ q('[data-next]').onclick=async()=>{
+  if(zyroTourFinishing2079||current?.me?.id!==account)return;
+  if(index<zyroTour2079.length-1){index++;render();return;}
+  zyroTourFinishing2079=true;q('[data-next]').disabled=true;q('[data-error]').textContent='';
+  try{const result=await post('/api/account/first-registration-tour/complete',{});if(result.ok!==true)throw Error('Riprova.');if(current?.me?.id===account){current.me.firstRegistrationTourPending=false;closeZyroTour2079();}}
+  catch{q('[data-error]').textContent='Impossibile salvare il completamento. Riprova.';}
+  finally{zyroTourFinishing2079=false;q('[data-next]').disabled=false;}
+ };
+ d.addEventListener('cancel',e=>{e.preventDefault();if(index>0&&!zyroTourFinishing2079){index--;render();}});
+ document.body.append(d);zyroTourDialog2079=d;zyroTourAccount2079=account;
+ try{d.showModal();render();}catch{closeZyroTour2079();}
+}
+async function zyroWelcomeBeforeStart(){showZyroTour2079();}
 
 // Copy compatibility for already-installed Android releases: the advanced
 // Pick Pocket panel is inserted asynchronously by its native WebView asset.
