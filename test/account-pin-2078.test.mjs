@@ -22,6 +22,17 @@ test('PIN login, migration, rate limit, Creator-only recovery, revocation',async
   const base='http://127.0.0.1:'+server.address().port;
   const call=async(path,body,cookie)=>{const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{Origin:base,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};};
   const auth=(id,pin,extra={})=>call('/api/login',{email:id+'@example.invalid',password,...(pin===undefined?{}:{pin}),...extra});
+  // A disabled rollout must preserve the production registration/login flows.
+  process.env.ZYRO_ACCOUNT_PIN_ENABLED='false';
+  assert.equal((await call('/api/account-pin/config')).data.enabled,false);
+  const old=await auth('delegate');
+  assert.equal(old.data.ok,true);assert.ok(old.cookie);
+  const legacy=await call('/api/register',{name:'Legacy Test',email:'legacy@example.invalid',password});
+  assert.equal(legacy.data.ok,true);assert.ok(legacy.cookie);
+  assert.equal((await call('/api/state',undefined,legacy.cookie)).status,200);
+  process.env.ZYRO_ACCOUNT_PIN_ENABLED='true';
+  assert.equal((await call('/api/state',undefined,legacy.cookie)).status,200,'existing sessions remain available during rollout');
+  assert.equal((await auth('legacy')).data.pinSetup,true);
   assert.equal((await call('/api/account-pin/config')).data.enabled,true);
   const a=await auth('owner');assert.equal(a.data.pinSetup,true);assert.equal(a.cookie,undefined);
   assert.equal((await call('/api/state')).status,401);
