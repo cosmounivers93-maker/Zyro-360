@@ -470,12 +470,15 @@ function renderAdminUsers(){
  </div>
  ${u.sameIpBannedAccounts?.length?`<p class="zyro-admin-ip-match">IP condiviso con ${u.sameIpBannedAccounts.length} account sospesi. Verifica gli account: una rete condivisa non dimostra la stessa identità.</p><small>ID: ${u.sameIpBannedAccounts.map(escapeHtml).join(', ')}</small>`:''}
  ${u.isOwner||u.id===current.me.id?'<small>Account protetto — non sospendibile.</small>':`<div class="zyro-admin-actions">${(!u.isDelegated||current.me.isOwner)?`<button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}${current.me.isOwner?`<button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button>${(!u.bannedAt||u.isDelegated)?`<button type="button" class="zyro-admin-role-action" data-admin-role="${escapeHtml(u.id)}">${zyroAdminIcon1120('crown')}${u.isDelegated?'Revoca ADMIN':'Nomina ADMIN'}</button>`:''}`:''}</div>`}
+ ${accountPinEnabled&&current.me.isOwner&&!u.isOwner&&!u.bannedAt?`<div class="zyro-admin-actions"><button type="button" data-reset-password="${escapeHtml(u.id)}">Reimposta password</button><button type="button" data-reset-pin="${escapeHtml(u.id)}">Reimposta PIN</button></div>`:'' }
  <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Ripristina scheda':'Chiudi e archivia scheda'}</button>
  </article>`).join(''):'<p class="setting-description">Nessun account corrispondente alla ricerca.</p>';
  $('adminUsers').querySelectorAll('[data-archive-user]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('user',b.dataset.archiveUser))));
  $('adminUsers').querySelectorAll('[data-admin-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.adminBan))));
  $('adminUsers').querySelectorAll('[data-admin-role]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeRole(b.dataset.adminRole))));
  $('adminUsers').querySelectorAll('[data-admin-gift]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeGift(b.dataset.adminGift))));
+ $('adminUsers').querySelectorAll('[data-reset-password]').forEach(b=>b.addEventListener('click',()=>action(()=>adminRecoverCredential(b.dataset.resetPassword,'password'))));
+ $('adminUsers').querySelectorAll('[data-reset-pin]').forEach(b=>b.addEventListener('click',()=>action(()=>adminRecoverCredential(b.dataset.resetPin,'pin'))));
 }
 function showAdminTab(tab){
  if(!current?.me?.isAdmin)return;
@@ -1717,6 +1720,92 @@ async function enablePush(){
   $('pushStatus').textContent='Notifiche abilitate su questo dispositivo (compatibilità e consegna non garantite).';toast('Notifiche SOS abilitate.');
 }
 function base64ToBytes(base64){const padding='='.repeat((4-base64.length%4)%4);const binary=atob((base64+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(binary,x=>x.charCodeAt(0));}
+// PIN forms deliberately keep secrets in transient input elements only.
+let accountPinEnabled=false;
+function pinDialog(title,description,fields,submitText='Continua'){
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');d.className='zyro-account-pin-dialog';
+  d.setAttribute('aria-label',title);
+  const form=document.createElement('form');form.method='dialog';
+  const h=document.createElement('h2');h.textContent=title;
+  const p=document.createElement('p');p.textContent=description;form.append(h,p);
+  const values={};
+  for(const field of fields){
+   const label=document.createElement('label'),input=document.createElement('input');
+   label.textContent=field.label;input.type=field.type||'password';input.autocomplete=field.type==='email'?'username':field.new?'new-password':'off';
+   if(field.pin){input.type='password';input.inputMode='numeric';input.pattern='[0-9]{4}';input.minLength=4;input.maxLength=4;}
+   else{input.maxLength=field.max||128;if(field.new&&field.type!=='text')input.minLength=10;}
+   if(field.value)input.value=field.value;
+   input.required=true;label.append(input);form.append(label);values[field.key]=input;
+  }
+  const msg=document.createElement('p');msg.setAttribute('role','alert');form.append(msg);
+  const controls=document.createElement('div');controls.className='zyro-account-pin-actions';
+  const ok=document.createElement('button');ok.type='submit';ok.textContent=submitText;
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';
+  controls.append(ok,cancel);form.append(controls);d.append(form);document.body.append(d);
+  let settled=false;function finish(result){if(settled)return;settled=true;for(const input of Object.values(values))input.value='';d.close();d.remove();resolve(result);}
+  cancel.onclick=()=>finish(null);d.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
+  form.onsubmit=e=>{e.preventDefault();const result=Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v.value]));
+   if(result.confirmValue!==undefined&&result.newValue!==result.confirmValue){msg.textContent='Le credenziali non coincidono.';return;}
+   if(result.pinConfirm!==undefined&&result.pin!==result.pinConfirm){msg.textContent='I PIN non coincidono.';return;}
+   finish(result);
+  };
+  try{d.showModal();}catch{d.remove();resolve(null);}
+ });
+}
+const newPinFields=()=>[{key:'pin',label:'Scegli un PIN a 4 cifre',pin:true,new:true},{key:'pinConfirm',label:'Conferma PIN',pin:true,new:true}];
+async function loginWithAccountPin(mode,payload){
+ if(mode==='register'){
+  const config=await api('/api/account-pin/config');accountPinEnabled=config.enabled===true;
+  if(accountPinEnabled){const pin=await pinDialog('Proteggi il tuo account','Scegli un PIN personale. Non condividerlo con nessuno.',newPinFields(),'Crea account');if(!pin)return false;Object.assign(payload,pin);}
+  const result=await post('/api/register',payload);return result.ok===true;
+ }
+ let result=await post('/api/login',payload);
+ if(result.pinRequired){
+  const values=await pinDialog(result.pinSetup?'Crea il tuo PIN':'Verifica di sicurezza',result.pinSetup?'Al primo accesso imposta il tuo PIN personale.':'Inserisci il PIN associato al tuo account.',result.pinSetup?newPinFields():[{key:'pin',label:'PIN personale',pin:true}],'Accedi');
+  if(!values)return false;
+  result=await post('/api/login',{...payload,...values});
+ }
+ if(result.ok!==true)throw Error('Accesso non confermato.');
+ return true;
+}
+async function recoverAccountCredential(kind){
+ const data=await pinDialog(kind==='pin'?'Reimposta PIN':'Reimposta password','Richiedi al Creator un codice monouso dopo la verifica della tua identità. Il codice scade dopo 15 minuti.',[
+  {key:'email',label:'Email account',type:'email',value:$('email')?.value,max:160},
+  {key:'code',label:'Codice di recupero',type:'text'},
+  kind==='pin'?{key:'password',label:'Password attuale'}:{key:'pin',label:'PIN attuale',pin:true},
+  {key:'newValue',label:kind==='pin'?'Nuovo PIN':'Nuova password',pin:kind==='pin',new:true},
+  {key:'confirmValue',label:kind==='pin'?'Conferma nuovo PIN':'Conferma nuova password',pin:kind==='pin',new:true}
+ ],'Reimposta');
+ if(!data)return;
+ const r=await post('/api/account/credential-recovery',{...data,kind});
+ if(r.ok!==true)throw Error('Recupero non confermato.');
+ toast('Credenziale aggiornata. Accedi con le nuove credenziali.');
+}
+async function adminRecoverCredential(userId,kind){
+ const v=await pinDialog(kind==='pin'?'Reimposta PIN utente':'Reimposta password utente','Procedi soltanto dopo aver verificato personalmente l’identità del richiedente tramite un recapito già verificato. Il codice non permette di conoscere o scegliere la nuova credenziale.',[
+  {key:'password',label:'Password Creator'},
+  {key:'ownerPin',label:'PIN Creator',pin:true}
+ ],'Identità verificata · genera codice');
+ if(!v)return;
+ const result=await post('/api/admin/credential-recovery',{...v,userId,kind,identityVerified:true});
+ if(result.ok!==true||!result.code)throw Error('Codice non generato.');
+ const d=document.createElement('dialog');d.className='zyro-account-pin-dialog';d.setAttribute('aria-label','Codice di recupero');
+ const h=document.createElement('h2');h.textContent='Codice monouso';
+ const p=document.createElement('p');p.textContent='Consegna questo codice esclusivamente al titolare verificato. Scade dopo 15 minuti. Non è una password né un PIN.';
+ const input=document.createElement('input');input.type='text';input.readOnly=true;input.value=result.code;input.setAttribute('aria-label','Codice di recupero');
+ const close=document.createElement('button');close.type='button';close.textContent='Chiudi';close.onclick=()=>d.close();
+ d.append(h,p,input,close);document.body.append(d);d.addEventListener('close',()=>{input.value='';d.remove();},{once:true});d.showModal();input.select();
+}
+function setupAccountPin(){
+ const style=document.createElement('style');style.textContent='.zyro-account-pin-dialog{box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;overflow:auto;background:linear-gradient(145deg,#fff,#eaf0ff);color:#244166;border:1px solid #cad7ee;border-radius:22px;padding:20px;box-shadow:0 12px 40px #18395b35;}.zyro-account-pin-dialog::backdrop{background:#18365880}.zyro-account-pin-dialog h2{color:#254b8b!important;margin:0 0 10px}.zyro-account-pin-dialog p{line-height:1.45;margin:8px 0}.zyro-account-pin-dialog label{display:grid;gap:6px;margin:12px 0;font-weight:650}.zyro-account-pin-dialog input{box-sizing:border-box;width:100%;min-height:48px;padding:10px;border:1px solid #b7c9e6;border-radius:12px;background:white;color:#1e355c;font:inherit}.zyro-account-pin-dialog input[inputmode=numeric]{letter-spacing:.55em;text-align:center;font-size:23px}.zyro-account-pin-actions{display:grid;gap:8px;margin-top:12px}.zyro-account-pin-dialog button,.zyro-pin-recovery button{min-height:44px;border-radius:12px;padding:10px;font-weight:700;border:1px solid #bfd0ec;background:#e6eeff;color:#254778}.zyro-account-pin-dialog button[type=submit]{background:#305fae;color:white}.zyro-pin-recovery{display:grid;gap:7px;margin-top:10px}.zyro-pin-recovery[hidden]{display:none!important}';document.head.append(style);
+ const box=document.createElement('div');box.className='zyro-pin-recovery';box.hidden=true;
+ for(const [kind,label] of [['pin','Hai dimenticato il PIN?'],['password','Hai dimenticato la password?']]){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>void action(()=>recoverAccountCredential(kind));box.append(b);
+ }
+ $('authForm').after(box);
+ void api('/api/account-pin/config').then(r=>{accountPinEnabled=r.enabled===true;box.hidden=!accountPinEnabled;if(current?.me?.isOwner&&adminLoaded)renderAdminUsers();}).catch(()=>{});
+}
 function setMode(m){authMode=m;document.querySelectorAll('.auth-tab').forEach(b=>{const yes=b.dataset.mode===m;b.classList.toggle('active',yes);b.setAttribute('aria-selected',String(yes));});$('nameField').classList.toggle('hidden',m==='login');$('name').required=m==='register';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authSubmit').innerHTML=m==='login'?'Entra nella tua cerchia <span>→</span>':'Crea il mio account <span>→</span>';}
 // ZYRO 360 V14.2 — simple 2D cartography for browsers without WebGL or external JS libraries.
 // Real raster tiles, requested via the existing authenticated /api/map-tile route.
@@ -3024,9 +3113,10 @@ async function init(){
   const params=new URLSearchParams(location.search);inviteFromLink=params.get('invite');
   inviteFromLink=null;
   document.querySelectorAll('.auth-tab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+  setupAccountPin();
   $('authForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
     const payload={email:$('email').value.trim(),password:$('password').value,device:currentDeviceInfo()};if(authMode==='register'){payload.name=$('name').value.trim();}
-    $('authSubmit').disabled=true;try{await post(authMode==='login'?'/api/login':'/api/register',payload);const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');toast('Benvenuto in Zyro 360!');}finally{$('authSubmit').disabled=false;}
+    $('authSubmit').disabled=true;try{if(!await loginWithAccountPin(authMode,payload))return;const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');toast('Benvenuto in Zyro 360!');}finally{delete payload.password;delete payload.pin;delete payload.pinConfirm;$('password').value='';$('authSubmit').disabled=false;}
   });});
   document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
   setupProfileSettings();
@@ -3326,7 +3416,9 @@ async function init(){
       if(!confirm('Eliminare definitivamente account e dati ZYRO 360? Posizione, SOS e protezioni si interromperanno. Questa operazione non può essere annullata.'))return;
       const button=event.currentTarget?.querySelector('button')||$('deleteAccountForm').querySelector('button');button.disabled=true;
       try{
-        await post('/api/account/delete',{email:current.me.email,password:$('deleteAccountPassword').value,confirmation:$('deleteAccountConfirmation').value});
+        const pin=current.me.accountPinConfigured?await pinDialog('Conferma eliminazione','Inserisci il tuo PIN personale.',[{key:'pin',label:'PIN personale',pin:true}],'Conferma'):{};
+        if(!pin)return;
+        await post('/api/account/delete',{email:current.me.email,password:$('deleteAccountPassword').value,confirmation:$('deleteAccountConfirmation').value,...pin});
         stopListening();stopAudio();stopSiren();
         try{if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});}catch{}
         pickArmed=false;window.removeEventListener('devicemotion',motionListener);
