@@ -939,7 +939,7 @@ const selectedPresenceRecipients=(owner,ids)=>{
  return valid&&valid.filter(id=>canPresenceContact(owner.id,id));
 };
 function readContactBattery(owner,viewer){
- return presenceEnabled()&&owner&&((owner.id===viewer)||db.users[viewer]?.batteryViewEnabled!==false)?batteryFor(owner,viewer,batteryReadings.get(owner.id),canPresenceContact,now()):null;
+ return presenceEnabled()&&owner&&premiumActive(owner)&&premiumActive(db.users[viewer])&&((owner.id===viewer)||db.users[viewer]?.batteryViewEnabled!==false)?batteryFor(owner,viewer,batteryReadings.get(owner.id),canPresenceContact,now()):null;
 }
 function resetPlaceCandidates(owner){
  placeCandidates.delete(owner.id);
@@ -973,10 +973,11 @@ function presenceArrivals(owner,fix,t){
 const presenceGuard=(req,res,next)=>presenceEnabled()?next():res.status(404).json({error:'Funzione non ancora disponibile.'});
 app.get('/api/presence/settings',requireAuth,presenceGuard,(req,res)=>{
  const u=req.user;
- res.json({batterySharing:u.batterySharing||{enabled:false,recipients:[]},batteryViewEnabled:u.batteryViewEnabled!==false,battery:readContactBattery(u,u.id),placesPremiumAvailable:premiumActive(u),arrivalSharingEnabled:premiumActive(u)&&!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[],crash:{recipients:(u.crashSettings?.recipients||[]).filter(id=>canPresenceContact(u.id,id)),autoSosRequested:u.crashSettings?.autoSosRequested===true,available:crashPilotEnabled(u),backgroundAvailable:crashBackgroundEnabled(u),enabled:false}});
+ res.json({batterySharing:premiumActive(u)?(u.batterySharing||{enabled:false,recipients:[]}):{enabled:false,recipients:[]},batteryViewEnabled:premiumActive(u)&&u.batteryViewEnabled!==false,battery:readContactBattery(u,u.id),placesPremiumAvailable:premiumActive(u),arrivalSharingEnabled:premiumActive(u)&&!!u.arrivalSharingEnabled,places:u.savedArrivalPlaces||[],crash:{recipients:(u.crashSettings?.recipients||[]).filter(id=>canPresenceContact(u.id,id)),autoSosRequested:u.crashSettings?.autoSosRequested===true,available:crashPilotEnabled(u),backgroundAvailable:crashBackgroundEnabled(u),enabled:false}});
 });
 app.post('/api/presence/battery/view',requireAuth,presenceGuard,limit,(req,res)=>{
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
+ if(req.body.enabled&&!premiumActive(req.user))return res.status(402).json({error:'Batteria degli amici richiede un abbonamento ZYRO 360 attivo.'});
  req.user.batteryViewEnabled=req.body.enabled;save();pushState(req.user.id);res.json({ok:true});
 });
 app.post('/api/presence/crash/settings',requireAuth,presenceGuard,limit,(req,res)=>{
@@ -1083,6 +1084,7 @@ app.post('/api/presence/crash/background/dispatch',requireAuth,presenceGuard,cra
 app.post('/api/presence/battery/settings',requireAuth,presenceGuard,limit,(req,res)=>{
  const u=req.user;
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
+ if(req.body.enabled&&!premiumActive(u))return res.status(402).json({error:'Batteria degli amici richiede un abbonamento ZYRO 360 attivo.'});
  const recipients=req.body.enabled?selectedPresenceRecipients(u,req.body.recipients):[];
  if(!recipients||(req.body.enabled&&!recipients.length))return res.status(400).json({error:'Seleziona almeno un contatto autorizzato.'});
  u.batterySharing={enabled:req.body.enabled,recipients};batteryReadings.delete(u.id);
@@ -1090,6 +1092,7 @@ app.post('/api/presence/battery/settings',requireAuth,presenceGuard,limit,(req,r
 });
 app.post('/api/presence/battery',requireAuth,presenceGuard,(req,res)=>{
  const u=req.user,t=now(),level=req.body?.level;
+ if(!premiumActive(u)){batteryReadings.delete(u.id);return res.status(402).json({error:'Batteria degli amici richiede un abbonamento ZYRO 360 attivo.'});}
  if(!u.batterySharing?.enabled)return res.status(403).json({error:'Condivisione batteria disattivata.'});
  if(!validBattery(level)||typeof req.body?.charging!=='boolean')return res.status(400).json({error:'Lettura batteria non valida.'});
  const old=batteryReadings.get(u.id);
