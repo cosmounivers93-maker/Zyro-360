@@ -948,7 +948,7 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
       <section id="zyroAdminPanel" class="zyro-admin-panel hidden" aria-label="Gestione riservata amministratore">
         <div class="zyro-admin-head"><span class="zyro-admin-lock">🔐</span><div><span class="mini-overline">ACCESSO ESCLUSIVO</span><h2>Centro amministratore</h2><p>Segnalazioni, messaggi ufficiali e gestione account. Accesso riservato al creatore e agli amministratori autorizzati.</p></div></div>
         <span id="zyroAdminRole" class="zyro-role-chip" hidden>ADMIN</span><p id="zyroAdminAccess" class="setting-description"></p>
-        <div id="zyroAdminOverview" class="zyro-admin-overview" aria-label="Riepilogo servizi e utenti"></div>
+        <div id="zyroAdminOverview" class="zyro-admin-overview" aria-label="Riepilogo servizi e utenti"></div><section id="adminRecoveryRequests" class="zyro-admin-reports" aria-label="Richieste recupero credenziali" hidden></section>
         <div class="zyro-admin-tabs" aria-label="Aree amministrazione"><button type="button" data-admin-tab="reports" aria-pressed="true" aria-controls="adminReportsSection">Segnalazioni <b id="adminReportCount">0</b></button><button type="button" data-admin-tab="users" aria-pressed="false" aria-controls="adminUsersSection">Utenti registrati <b id="adminUserCount">0</b></button></div>
         <div class="zyro-admin-toolbar"><button id="adminLoad" class="btn btn-dark" type="button">Aggiorna elenco</button><button id="adminArchiveToggle" class="btn btn-outline" type="button" aria-pressed="false">Casi archiviati</button></div>
         <h3 id="adminListHeading" class="zyro-admin-list-heading">Da esaminare</h3><button id="adminArchiveAll" class="zyro-admin-archive" type="button" disabled>Archivia tutte le schede</button>
@@ -1161,7 +1161,7 @@ html[data-theme="light"] body #appScreen #chatsView .chat-private-footnote{backg
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2078-delegated-recovery" defer></script>
+<script src="/app.js?v=3.0.2078-recovery-requests" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
