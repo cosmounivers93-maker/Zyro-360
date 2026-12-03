@@ -543,7 +543,8 @@ app.post('/api/admin/credential-recovery',requireAuth,requireAdmin,limit,(req,re
  if(!pinFeature()||!pinConfigured())return res.status(503).json({error:'Recupero credenziali non disponibile.'});
  const u=db.users[String(req.body.userId||'')],kind=req.body.kind;
  if(!u||u.id===ADMIN_ID||u.id===req.user.id||u.bannedAt||!u.pinHash||!['pin','password'].includes(kind)||(!isOwner(req.user)&&u.adminDelegated===true))return res.status(403).json({error:'Account non idoneo al recupero o riservato al Creator.'});
- if(typeof req.body.password!=='string'||req.body.password.length>128||!adminPassword(req,res))return res.headersSent?undefined:res.status(403).json({error:'Conferma con la password del tuo account amministratore.'});
+ if(typeof req.body.password!=='string'||req.body.password.length>128)return res.status(403).json({error:'Conferma con la password del tuo account amministratore.'});
+ if(!adminPassword(req,res))return;
  if(!req.user.pinHash)return res.status(403).json({error:'Prima imposta il tuo PIN personale accedendo nuovamente.'});
  if(!pinCheck(req,res,req.user,req.body.adminPin??req.body.ownerPin))return;
  if(req.body.identityVerified!==true)return res.status(400).json({error:'Verifica prima l’identità del richiedente.'});
