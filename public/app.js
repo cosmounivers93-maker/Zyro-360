@@ -27,6 +27,7 @@ let current = null;
 let zyroGroupCodeLastCircleId='';
 let adminUsersCache = [];
 let adminReportsCache=[];
+let adminRecoveryRequests=[];
 let adminTab='reports';
 let adminLoadPromise=null;
 let adminArchivedView=false;
@@ -322,6 +323,7 @@ function connectSocket(){
     if(m.type==='audio-relay-data') handleAudioRelayPacket(m);
     if(m.type==='account-banned'){alert(m.notice||'Account sospeso.');location.reload();return;}
     if(m.type==='admin-users-changed' && current?.me?.isAdmin)scheduleAdminUsersRefresh();
+    if(m.type==='admin-recovery-request' && current?.me?.isAdmin){toast('Nuova richiesta di recupero credenziali.');void action(adminLoad);}
     if(m.type==='admin-new-report' && current?.me?.isAdmin){toast('Nuova segnalazione ricevuta nel Centro amministratore.');void action(adminLoad);}
     if(m.type==='admin-report-reply' && current?.me?.isAdmin){toast('Nuova risposta a una segnalazione.');void action(adminLoad);}
     if(m.type==='report-message') { if(current?.me?.isAdmin)void action(adminLoad); else void window.ZyroModeration?.loadInbox(true); }
@@ -428,7 +430,7 @@ function renderAdminAccess(){
  $('premiumPanel')?.classList.toggle('zyro-premium-owner',owner);
  // The owner's diagnostics should load even if the WebSocket never connects.
  if(admin && !adminLoaded && !adminLoadPending && Date.now()-adminLastAttemptAt>10000)scheduleAdminUsersRefresh();
- if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];adminReportsCache=[];adminTab='reports';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
+ if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];adminReportsCache=[];adminRecoveryRequests=[];renderAdminRecoveryRequests();adminTab='reports';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
 }
 function renderReportContacts(){
  const select=$('reportUser');if(!select)return;
@@ -532,7 +534,16 @@ function renderAdminReports(){
  $('adminReports').querySelectorAll('[data-report-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.reportBan))));
 
 }
-function renderAdminLists(){renderAdminUsers();renderAdminReports();renderAdminArchiveControls();}
+function renderAdminRecoveryRequests(){
+ const panel=$('adminRecoveryRequests');if(!panel)return;
+ if(!current?.me?.isAdmin){panel.replaceChildren();panel.hidden=true;return;}
+ panel.hidden=false;
+ const list=adminRecoveryRequests;
+ panel.innerHTML='<h3>🔐 Richieste recupero credenziali ('+list.filter(r=>r.status==='pending').length+')</h3><p class="setting-description">Richieste non verificate. Contatta esclusivamente il recapito registrato e verifica l’identità prima di generare un codice. Non chiedere mai password o PIN.</p>'+
+ (list.length?list.map(r=>'<article class="zyro-admin-report"><div class="zyro-admin-report-top"><b>'+escapeHtml(r.name)+'</b><span>'+ (r.status==='code-issued'?'Codice emesso':'Da verificare')+'</span></div><p>'+escapeHtml(r.email)+'</p><p><strong>'+ (r.kind==='pin'?'Reimpostazione PIN':'Reimpostazione password')+'</strong> · '+escapeHtml(fmtAdminDate(r.at))+'</p>'+(r.status==='code-issued'?'<p>Scadenza codice: '+escapeHtml(fmtAdminDate(r.expiresAt))+'</p>':'<button type="button" class="btn btn-outline" data-recovery-user="'+escapeHtml(r.userId)+'" data-recovery-kind="'+escapeHtml(r.kind)+'">Verifica identità e genera codice</button>')+'</article>').join(''):'<p class="setting-description">Nessuna richiesta di recupero.</p>');
+ panel.querySelectorAll('[data-recovery-user]').forEach(b=>b.addEventListener('click',()=>action(async()=>{await adminRecoverCredential(b.dataset.recoveryUser,b.dataset.recoveryKind);await adminLoad();})));
+}
+function renderAdminLists(){renderAdminUsers();renderAdminReports();renderAdminArchiveControls();renderAdminRecoveryRequests();}
 async function adminLoad(){
  if(!current?.me?.isAdmin)return;
  if(adminLoadPromise){await adminLoadPromise;return adminLoad();}
@@ -549,7 +560,7 @@ async function adminLoadOnce(){
  try{
   const data=await api('/api/admin/users',{signal:controller.signal});
   if(!current?.me?.isAdmin||current.me.id!==expectedAdminId)return;
-  adminUsersCache=data.users||[];adminReportsCache=data.reports||[];adminLoaded=true;
+  adminUsersCache=data.users||[];adminReportsCache=data.reports||[];adminRecoveryRequests=data.recoveryRequests||[];adminLoaded=true;
   renderAdminLists();
   $('adminAudit').innerHTML=(data.audit||[]).map(a=>`<p><b>${escapeHtml(a.kind)}</b> · ${escapeHtml(a.for||'')} · ${escapeHtml(fmtAdminDate(a.at))}</p>`).join('')||'<p>Nessuna azione registrata.</p>';
   $('adminStatus').textContent=`${adminUsersCache.length} account registrati. Dati aggiornati alle ${new Date().toLocaleTimeString('it-IT')}. Accesso riservato agli amministratori autorizzati.`;
@@ -1758,7 +1769,7 @@ function readRegistrationPin(){
  if(pin!==pinConfirm)throw Error('I PIN inseriti non coincidono.');
  return {pin,pinConfirm};
 }
-function pinDialog(title,description,fields,submitText='Continua'){
+function pinDialog(title,description,fields,submitText='Continua',requestAction=null){
  return new Promise(resolve=>{
   const d=document.createElement('dialog');d.className='zyro-account-pin-dialog';
   d.setAttribute('aria-label',title);
@@ -1778,6 +1789,13 @@ function pinDialog(title,description,fields,submitText='Continua'){
   const controls=document.createElement('div');controls.className='zyro-account-pin-actions';
   const ok=document.createElement('button');ok.type='submit';ok.textContent=submitText;
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';
+  if(requestAction){
+   const request=document.createElement('button');request.type='button';request.textContent='Richiedi codice allo staff';request.onclick=()=>{
+    const email=values.email;
+    if(!email?.reportValidity())return;
+    finish({requestEmail:email.value});
+   };controls.append(request);
+  }
   controls.append(ok,cancel);form.append(controls);d.append(form);document.body.append(d);
   let settled=false;function finish(result){if(settled)return;settled=true;for(const input of Object.values(values))input.value='';d.close();d.remove();resolve(result);}
   cancel.onclick=()=>finish(null);d.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
@@ -1813,14 +1831,20 @@ async function loginWithAccountPin(mode,payload){
  return true;
 }
 async function recoverAccountCredential(kind){
- const data=await pinDialog(kind==='pin'?'Reimposta PIN':'Reimposta password','Richiedi allo staff autorizzato di ZYRO 360 un codice monouso dopo la verifica della tua identità. Il codice scade dopo 15 minuti.',[
+ const data=await pinDialog(kind==='pin'?'Reimposta PIN':'Reimposta password','Inserisci la tua email registrata e premi «Richiedi codice allo staff» se non hai ancora ricevuto un codice. Lo staff verificherà la tua identità e ti contatterà. Quando ricevi il codice (valido 15 minuti), completa gli altri campi.',[
   {key:'email',label:'Email account',type:'email',value:$('email')?.value,max:160},
   {key:'code',label:'Codice di recupero',type:'text'},
   kind==='pin'?{key:'password',label:'Password attuale'}:{key:'pin',label:'PIN attuale',pin:true},
   {key:'newValue',label:kind==='pin'?'Nuovo PIN':'Nuova password',pin:kind==='pin',new:true},
   {key:'confirmValue',label:kind==='pin'?'Conferma nuovo PIN':'Conferma nuova password',pin:kind==='pin',new:true}
- ],'Reimposta');
+ ],'Reimposta',true);
  if(!data)return;
+ if(data.requestEmail){
+  const result=await post('/api/account/recovery-request',{email:data.requestEmail,kind});
+  if(result.ok!==true)throw Error('Richiesta non confermata.');
+  await pinDialog('Richiesta inviata',result.message||'Se l’account è idoneo, lo staff riceverà la richiesta. Controlla la tua email registrata.',[],'Ho capito');
+  return;
+ }
  const r=await post('/api/account/credential-recovery',{...data,kind});
  if(r.ok!==true)throw Error('Recupero non confermato.');
  toast('Credenziale aggiornata. Accedi con le nuove credenziali.');
@@ -3476,7 +3500,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2078-delegated-recovery').catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2078-recovery-requests').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
