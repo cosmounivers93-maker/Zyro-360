@@ -391,6 +391,22 @@ html body #zyroTour2079 footer{position:static;flex-shrink:0;background:#ffffffa
 html body #zyroTour2079 [data-actions] button{min-height:50px;border-radius:16px;border:1px solid #bac9e8;padding:10px;font-size:15px;font-weight:750;color:#345383!important;background:#e8eefc!important}
 html body #zyroTour2079 [data-actions] button[data-next]{background:linear-gradient(125deg,#345d9e,#7152be)!important;color:white!important;-webkit-text-fill-color:white!important;border-color:transparent}
 #zyroTour2079 button:disabled{opacity:.45}
+
+/* 2094: readable legal documents inside the existing onboarding dialog. */
+html body #zyroTour2079[data-legal-mode] main{justify-content:flex-start;text-align:left;padding:8px 22px 18px;gap:12px}
+#zyroTour2079 [hidden]{display:none!important}
+#zyroTour2079 [data-registration-terms]{display:flex;flex-direction:column;gap:14px;width:100%;text-align:left;color:#31456b}
+#zyroTour2079 .zyro-legal-intro{font-size:14px;line-height:1.55;margin:0;color:#465879}
+#zyroTour2079 [data-legal-documents]{display:flex;flex-direction:column;gap:12px}
+#zyroTour2079 [data-legal-documents] article{margin:0;padding:16px;background:#ffffffa8;border:1px solid #d5deee;border-radius:16px}
+#zyroTour2079 [data-legal-documents] h2{font-size:19px;color:#314b83;margin:0 0 16px}
+#zyroTour2079 [data-legal-documents] h3{font-size:15px;line-height:1.35;color:#344b83;margin:16px 0 6px}
+#zyroTour2079 [data-legal-documents] p{font-size:14px;line-height:1.6;color:#34445f;margin:0 0 10px;overflow-wrap:anywhere}
+#zyroTour2079 .zyro-legal-consent{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.5;font-weight:650;padding:14px;background:#ffffffb8;border:1px solid #d0daeb;border-radius:14px}
+#zyroTour2079 .zyro-legal-consent input{flex:none;width:21px;height:21px;margin:2px 0 0;accent-color:#5273c7}
+#zyroTour2079 .zyro-legal-retry{border:1px solid #bac9e8;border-radius:12px;background:#e8eefc;color:#345383;padding:12px;font-weight:650}
+#zyroTour2079[data-legal-mode] [data-dots]{display:none}
+
 #zyroTour2079 .zt-pulse{transform-box:fill-box;transform-origin:center;animation:ztPulse2079 2.4s ease-in-out infinite}
 #zyroTour2079 .zt-float{animation:ztFloat2079 2.7s ease-in-out infinite}
 #zyroTour2079 .zt-route{animation:ztRoute2079 2s linear infinite}
@@ -982,7 +998,7 @@ html body #zyroAdminPanel #adminRecoveryRequests:not([hidden]){display:grid;gap:
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2093-registration-terms" defer></script>
+<script src="/app.js?v=3.0.2094-inline-legal" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
