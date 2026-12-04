@@ -492,7 +492,7 @@ function showAdminTab(tab){
  adminTab=tab;
  $('adminReportsSection').hidden=tab!=='reports';$('adminUsersSection').hidden=tab!=='users';
  document.querySelectorAll('[data-admin-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.adminTab===tab)));
- renderAdminLists();
+ renderAdminLists();if(tab==='support')ZyroSupport2100.renderStaff(true);
 }
 let adminRefreshTimer=null;
 function scheduleAdminUsersRefresh(){if(adminRefreshTimer)return;adminRefreshTimer=setTimeout(()=>{adminRefreshTimer=null;if(current?.me?.isAdmin)void action(adminLoad);},350);}
@@ -3633,7 +3633,7 @@ async function init(){
   document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>action(()=>sendChat(b.dataset.quick,null))));
   $('reportSubmit').addEventListener('click',()=>action(submitReport));
   $('adminLoad').addEventListener('click',()=>action(adminLoad));
-  $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin||adminTab==='recovery')return;adminArchivedView=!adminArchivedView;renderAdminLists();if(adminTab==='support')void ZyroSupport2100.loadStaff(true);else void action(adminLoad);});
+  $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin||adminTab==='recovery')return;adminArchivedView=!adminArchivedView;renderAdminLists();if(adminTab==='support'){ZyroSupport2100.renderStaff(true);void ZyroSupport2100.loadStaff(true);}else void action(adminLoad);});
   $('adminArchiveAll').addEventListener('click',()=>action(adminArchiveAll));
   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>showAdminTab(b.dataset.adminTab)));
   $('adminFilter').addEventListener('input',renderAdminUsers);
@@ -4029,20 +4029,21 @@ const ZyroSupport2100=(()=>{
   catch(e){if(owner()===id&&isMine())by('zyroSupportStatus2100').textContent=e.message;}
   finally{if(serial===version)loading=false;}
  }
- function renderStaff(){
+ function renderStaff(force=false){
   if(!isStaff())return;
-  const root=by('zyroSupportStaffList2100');root.replaceChildren();
+  const root=by('zyroSupportStaffList2100');if(!force&&(root.querySelector('textarea:focus')||Array.from(root.querySelectorAll('textarea')).some(e=>e.value.trim())))return;
+  const expanded=new Set(Array.from(root.querySelectorAll('details[open]')).map(e=>e.dataset.ticket));root.replaceChildren();
   const visible=admin.filter(t=>(t.status==='closed')===adminArchivedView);
   if(!visible.length){root.append(node('p','Nessuna richiesta.','setting-description'));return;}
   for(const t of visible){
-   const c=node('article',null,'zyro-support-card2100');c.append(node('strong',t.sender.name),node('small',t.sender.email),node('small',t.category+' · '+label(t.status)+' · '+date(t.at))); const info=node('details',null,'zyro2101-identity');info.append(node('summary','Dati identificativi'));for(const [k,v] of [['ID profilo',t.sender.profileId],['ID interno',t.sender.id],['IP registrazione',t.sender.registrationIp],['Ultimo IP rilevato',t.sender.lastLoginIp]])info.append(node('p',k+': '+(v||'Non disponibile')));c.append(info,node('p',t.message));
+   const c=node('article',null,'zyro-support-card2100');c.append(node('strong',t.sender.name),node('small',t.sender.email),node('small',t.category+' · '+label(t.status)+' · '+date(t.at))); const info=node('details',null,'zyro2101-identity');info.dataset.ticket=t.id;info.open=expanded.has(t.id);info.append(node('summary','Dati identificativi'));for(const [k,v] of [['ID profilo',t.sender.profileId],['ID interno',t.sender.id],['IP registrazione',t.sender.registrationIp],['Ultimo IP rilevato',t.sender.lastLoginIp]])info.append(node('p',k+': '+(v||'Non disponibile')));c.append(info,node('p',t.message));
    for(const m of t.replies)c.append(node('p','Risposta · '+date(m.at)+'\n'+m.body,'zyro-support-reply2100'));
    if(t.status==='open')c.append(button('Prendi in carico',async()=>{if(!staff())return;try{await post('/api/admin/support/review',{ticketId:t.id});await loadStaff(true);}catch(e){toast(e.message,true);}}));
    if(t.status!=='closed'){
     const box=node('textarea');box.rows=4;box.maxLength=2000;box.placeholder='Scrivi la risposta dopo la verifica';box.setAttribute('aria-label','Risposta al ticket di '+t.sender.name);
     const status=node('p','','setting-description'),checkBox=node('input');checkBox.type='checkbox';checkBox.checked=true;const lab=node('label','Concludi la pratica dopo la risposta');lab.prepend(checkBox);
     let reqId='',sentBody='';
-    const send=button('Invia risposta',async()=>{if(!staff()||send.disabled)return;const id=owner(),body=box.value.trim();if(body.length<3){status.textContent='Scrivi almeno 3 caratteri.';return;}if(sentBody!==body){reqId=nonce();sentBody=body;}send.disabled=true;try{await post('/api/admin/support/reply',{ticketId:t.id,body,requestId:reqId,close:checkBox.checked});if(owner()===id&&staff()){box.value='';status.textContent='Risposta inviata.';await loadStaff(true);}}catch(e){status.textContent=e.message;}finally{send.disabled=false;}});
+    const send=button('Invia risposta',async()=>{if(!staff()||send.disabled)return;const id=owner(),body=box.value.trim();if(body.length<3){status.textContent='Scrivi almeno 3 caratteri.';return;}if(sentBody!==body){reqId=nonce();sentBody=body;}send.disabled=true;try{await post('/api/admin/support/reply',{ticketId:t.id,body,requestId:reqId,close:checkBox.checked});if(owner()===id&&staff()){box.value='';status.textContent='Risposta inviata.';if(checkBox.checked){t.status='closed';renderAdminArchiveControls();renderStaff(true);}await loadStaff(true);}}catch(e){status.textContent=e.message;}finally{send.disabled=false;}});
     c.append(box,lab,send,status);
    }
    root.append(c);
@@ -4051,7 +4052,7 @@ const ZyroSupport2100=(()=>{
  async function loadStaff(force=false){
   check();if(!account||!staff()||staffLoading||!force&&Date.now()-lastStaff<30000)return;
   const id=account,version=serial;staffLoading=true;lastStaff=Date.now();
-  try{const x=await api('/api/admin/support');if(owner()!==id||serial!==version||!staff())return;admin=x.tickets||[];by('zyroSupportCount2100').textContent=String(x.pending||0);if(adminTab==='support')renderAdminArchiveControls();if(isStaff()&&(force||!by('zyroSupportStaffList2100').querySelector('textarea:focus')&&!Array.from(by('zyroSupportStaffList2100').querySelectorAll('textarea')).some(e=>e.value.trim())))renderStaff();}
+  try{const x=await api('/api/admin/support');if(owner()!==id||serial!==version||!staff())return;admin=x.tickets||[];by('zyroSupportCount2100').textContent=String(x.pending||0);if(adminTab==='support')renderAdminArchiveControls();if(isStaff())renderStaff(false);}
   catch(e){if(isStaff())toast(e.message,true);}
   finally{if(serial===version)staffLoading=false;}
  }
@@ -4073,7 +4074,7 @@ const ZyroSupport2100=(()=>{
   const history=node('div');history.id='zyroSupportMine2100';pane.append(intro,form,history);host.append(pane);
   const panel=by('zyroAdminPanel'),tabs=panel?.querySelector('.zyro-admin-tabs');if(tabs){
    const section=node('section',null,'zyro-support-staff2100');section.id='zyroSupportStaff2100';section.hidden=true;
-   const b=button('Assistenza prioritaria',()=>{if(!staff())return;showAdminTab('support');void loadStaff(true);});b.dataset.adminTab='support';b.setAttribute('aria-controls','zyroSupportStaffList2100');b.setAttribute('aria-pressed','false');const count=node('b','—');count.id='zyroSupportCount2100';b.append(document.createTextNode(' · '),count);const list=node('div');list.id='zyroSupportStaffList2100';list.hidden=true;section.append(list);tabs.append(b);by('adminRecoveryRequests').after(section);
+   const b=button('Assistenza prioritaria',()=>{if(!staff())return;void loadStaff(true);});b.dataset.adminTab='support';b.setAttribute('aria-controls','zyroSupportStaffList2100');b.setAttribute('aria-pressed','false');const count=node('b','—');count.id='zyroSupportCount2100';b.append(document.createTextNode(' · '),count);const list=node('div');list.id='zyroSupportStaffList2100';list.hidden=true;section.append(list);tabs.append(b);by('adminRecoveryRequests').after(section);
   }
  }
  function tick(){
