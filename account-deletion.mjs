@@ -25,6 +25,8 @@ export function eraseAccount(db,id){
   if(user.premiumGiftBy===id)delete user.premiumGiftBy;
  }
  db.userReports=(db.userReports||[]).filter(r=>r.userId!==id&&r.reporterId!==id);
+ db.supportTickets=(db.supportTickets||[]).filter(t=>t.userId!==id);
+ for(const t of db.supportTickets)for(const reply of t.replies||[])if(reply.by===id){delete reply.by;delete reply.requestId;}
  db.adminAudit=(db.adminAudit||[]).filter(a=>a.by!==id&&a.for!==id);
  return db;
 }

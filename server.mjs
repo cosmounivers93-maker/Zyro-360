@@ -6,6 +6,7 @@ import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from 
 import express from 'express';
 import {createGoogleFlow} from './google-auth-flow.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
+import {installPrioritySupport} from './priority-support.mjs';
 import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
 import {PlayBilling,PlayRepository,GooglePlayApi,createTokenCipher,accountId,PACKAGE} from './play-billing.mjs';
@@ -817,6 +818,13 @@ const reportMessaging=installReportMessaging({
    const recipients=id?(db.users[id]?[id]:[]):adminIds();
    for(const recipient of recipients)for(const ws of connections(recipient))sendSocket(ws,{type,reportId});
    if(recipients.length)void sendEventPush(recipients,title,'Apri Zyro 360 per leggere il messaggio nel Centro segnalazioni.');
+ }
+});
+installPrioritySupport({app,getDb:()=>db,requireAuth,requireAdmin,limit,now,token,save,recordAction,
+ notify:(id,type)=>{
+  const recipients=id?(db.users[id]?[id]:[]):adminIds();
+  for(const recipient of recipients)for(const ws of connections(recipient))sendSocket(ws,{type});
+  if(recipients.length)void sendEventPush(recipients,id?'Risposta dall’assistenza Zyro 360':'Nuova richiesta di assistenza Zyro 360','Apri l’app per consultare la richiesta.');
  }
 });
 app.post('/api/admin/ban',requireAuth,requireAdmin,limit,(req,res)=>{
