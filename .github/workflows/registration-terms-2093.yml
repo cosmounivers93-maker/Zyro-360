@@ -1,7 +1,7 @@
-name: Zyro 2093 - Ripristino termini registrazione
+name: Zyro 2094 - Documenti integrali nella registrazione
 on:
   push:
-    branches: [fix/restore-registration-terms-2093]
+    branches: [fix/inline-registration-terms-2094]
   workflow_dispatch:
 permissions:
   contents: read
