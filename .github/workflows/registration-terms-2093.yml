@@ -1,0 +1,21 @@
+name: Zyro 2093 - Ripristino termini registrazione
+on:
+  push:
+    branches: [fix/restore-registration-terms-2093]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check public/app.js
+      - run: node test/registration-terms-2093.test.mjs
+      - name: Check official legal documents available on production
+        run: |
+          curl -fsS --max-time 25 https://zyro-360.onrender.com/api/legal/status -o /tmp/zyro-legal.json
+          node -e "const c=require('/tmp/zyro-legal.json'); if(c.ready!==true||!c.version) throw Error('Official legal documents are not enabled on Render'); console.log('Official legal documents available');"

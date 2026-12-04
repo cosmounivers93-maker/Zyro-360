@@ -3510,8 +3510,8 @@ async function init(){
   });
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
-    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2079-recovery-dedicated-tab').catch(()=>{});
+    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;closeZyroTour2079();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2093-registration-terms').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
@@ -3652,9 +3652,39 @@ function showZyroTour2079(){
  closeZyroTour2079();
  const account=me.id,d=document.createElement('dialog');d.id='zyroTour2079';d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','zyroTourTitle2079');
  d.innerHTML='<header><b>ZYRO <span>360</span></b><small data-step></small></header><main><div data-art aria-hidden="true"></div><p data-kicker></p><h1 id="zyroTourTitle2079" tabindex="-1"></h1><p data-copy></p><p data-legal hidden><a href="/terms.html" target="_blank" rel="noopener">Termini di utilizzo</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p><p data-error role="alert"></p></main><footer><div data-dots aria-hidden="true"></div><div data-actions><button type="button" data-prev>Indietro</button><button type="button" data-next>Continua</button></div></footer>';
- let index=0;
+ let index=-1,legalVersion='',legalBusy=false,legalAccepted=false;
  const q=sel=>d.querySelector(sel);
+ const legal=document.createElement('section');
+ legal.setAttribute('data-registration-terms','2093');
+ legal.style.cssText='display:flex;flex-direction:column;gap:12px;width:100%;text-align:left;color:#31456b;';
+ legal.innerHTML='<p style="margin:0">Prima di iniziare, leggi i documenti ufficiali di ZYRO 360. L’app non sostituisce i servizi di emergenza: in caso di pericolo chiama il 112.</p><p style="margin:0"><a href="/terms.html" target="_blank" rel="noopener noreferrer">Leggi i Termini e condizioni</a></p><p style="margin:0"><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Leggi l’informativa Privacy</a></p><label style="display:flex;align-items:flex-start;gap:10px;font-weight:600"><input type="checkbox" data-accept-terms style="flex:none;width:22px;height:22px;accent-color:#5273c7">Dichiaro di aver letto e accetto i Termini e condizioni e di aver preso visione dell’informativa Privacy.</label><button type="button" data-legal-retry hidden>Riprova a caricare i documenti</button><button type="button" data-legal-exit>Esci dall’account</button>';
+ q('[data-copy]').after(legal);
+ const checkbox=legal.querySelector('[data-accept-terms]');
+ const retry=legal.querySelector('[data-legal-retry]');
+ function syncLegal(){q('[data-next]').disabled=legalBusy||!legalVersion||!checkbox.checked;}
+ async function loadLegal(){
+  if(legalBusy||current?.me?.id!==account||index!==-1)return;
+  legalBusy=true;legalVersion='';checkbox.checked=false;retry.hidden=true;q('[data-error]').textContent='';syncLegal();
+  try{
+   const status=await api('/api/legal/status',{cache:'no-store'});
+   if(current?.me?.id!==account||!d.isConnected)return;
+   if(!status.authenticated||!status.ready||!status.version)throw Error('Documenti non disponibili. Riprova.');
+   legalVersion=String(status.version);
+   if(status.accepted===true){legalAccepted=true;index=0;render();}
+  }catch{if(d.isConnected){q('[data-error]').textContent='Impossibile caricare i documenti ufficiali. Riprova.';retry.hidden=false;}}
+  finally{legalBusy=false;if(index===-1&&d.isConnected)syncLegal();}
+ }
+ checkbox.onchange=syncLegal;retry.onclick=()=>void loadLegal();legal.querySelector('[data-legal-exit]').onclick=()=>{if(!legalBusy&&current?.me?.id===account)$('logoutButton')?.click();};
  function render(){
+  legal.hidden=index!==-1;legal.style.display=index===-1?'flex':'none';
+  q('[data-copy]').hidden=index===-1;
+  if(index===-1){
+   q('[data-step]').textContent='Prima di iniziare';
+   q('[data-art]').innerHTML='<svg viewBox="0 0 320 210" xmlns="http://www.w3.org/2000/svg"><ellipse cx="160" cy="105" rx="145" ry="99" fill="#edf1ff"/>'+zyroTourArt2079.welcome+'</svg>';
+   q('[data-kicker]').textContent='LE REGOLE DI ZYRO 360';q('h1').textContent='Termini e condizioni';q('[data-legal]').hidden=true;
+   q('[data-dots]').innerHTML='';q('[data-prev]').disabled=true;q('[data-next]').textContent='Accetta e continua';syncLegal();q('main').scrollTop=0;q('h1').focus({preventScroll:true});return;
+  }
+  q('[data-error]').textContent='';q('[data-next]').disabled=false;
   const [art,title,copy,kicker]=zyroTour2079[index];
   q('[data-step]').textContent=(index+1)+' / '+zyroTour2079.length;
   q('[data-art]').innerHTML='<svg viewBox="0 0 320 210" xmlns="http://www.w3.org/2000/svg"><ellipse cx="160" cy="105" rx="145" ry="99" fill="#edf1ff"/>'+zyroTourArt2079[art]+'</svg>';
@@ -3667,6 +3697,18 @@ function showZyroTour2079(){
  q('[data-prev]').onclick=()=>{if(index>0&&!zyroTourFinishing2079){index--;render();}};
  q('[data-next]').onclick=async()=>{
   if(zyroTourFinishing2079||current?.me?.id!==account)return;
+  if(index===-1){
+   if(legalBusy||!legalVersion||!checkbox.checked)return;
+   legalBusy=true;syncLegal();q('[data-error]').textContent='';
+   try{
+    const result=await post('/api/legal/accept',{version:legalVersion,accepted:true});
+    if(result.ok!==true||result.version!==legalVersion)throw Error('Accettazione non confermata.');
+    if(current?.me?.id===account&&d.isConnected){legalAccepted=true;index=0;render();}
+   }catch{q('[data-error]').textContent='Impossibile salvare l’accettazione. Riprova.';retry.hidden=false;}
+   finally{legalBusy=false;if(index===-1)syncLegal();}
+   return;
+  }
+  if(!legalAccepted)return;
   if(index<zyroTour2079.length-1){index++;render();return;}
   zyroTourFinishing2079=true;q('[data-next]').disabled=true;q('[data-error]').textContent='';
   try{const result=await post('/api/account/first-registration-tour/complete',{});if(result.ok!==true)throw Error('Riprova.');if(current?.me?.id===account){current.me.firstRegistrationTourPending=false;closeZyroTour2079();}}
@@ -3675,7 +3717,7 @@ function showZyroTour2079(){
  };
  d.addEventListener('cancel',e=>{e.preventDefault();if(index>0&&!zyroTourFinishing2079){index--;render();}});
  document.body.append(d);zyroTourDialog2079=d;zyroTourAccount2079=account;
- try{d.showModal();render();}catch{closeZyroTour2079();}
+ try{d.showModal();render();void loadLegal();}catch{closeZyroTour2079();}
 }
 async function zyroWelcomeBeforeStart(){showZyroTour2079();}
 
