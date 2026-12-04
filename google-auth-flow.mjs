@@ -20,7 +20,7 @@ export function createGoogleFlow({config,clock=Date.now,fetcher=fetch,verifyToke
   u.search=new URLSearchParams({client_id:c.clientId,redirect_uri:GOOGLE_CALLBACK,response_type:'code',scope:'openid email profile',state,nonce,code_challenge:hash(verifier),code_challenge_method:'S256',prompt:'select_account'}).toString();
   return {ticket,url:u.href,expiresIn:ttl};
  }
- function get(ticket){prune();return validSecret(ticket)?byTicket.get(hash(ticket)):null;}
+ function get(ticket){prune();return validSecret(ticket)?(byTicket.get(hash(ticket))||null):null;}
  async function callback(state,code,error){
   prune();const f=validSecret(state)?byState.get(state):null;
   if(!f||f.status!=='pending')return false;
