@@ -44,6 +44,6 @@ test('client integration and both HTML versions preserve avatar fix',()=>{
  const js=readFileSync('public/app.js','utf8'),ui=readFileSync('priority-support-ui.js','utf8');
  assert.ok(js.includes(ui.trim()));assert.ok(js.includes('ZyroSupport2100.start()'));assert.ok(js.includes('ZyroSupport2100.reset()'));
  for(const path of ['public/index.html','public/app-2-22-1086/index.html']){
-  const html=readFileSync(path,'utf8');assert.match(html,/2100-priority-support/);assert.match(html,/--zyro-avatar-circle/);assert.match(html,/zyro-support-notice2100/);
+  const html=readFileSync(path,'utf8');assert.match(html,/2101-admin-order/);assert.match(html,/--zyro-avatar-circle/);assert.match(html,/zyro-support-notice2100/);
  }
 });
