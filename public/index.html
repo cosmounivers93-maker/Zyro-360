@@ -471,6 +471,21 @@ html body #zyroAdminPanel .zyro-admin-tabs>button[data-admin-tab="recovery"]{gri
 html body #zyroAdminPanel #adminRecoveryRequests[hidden],html body #zyroAdminPanel #adminArchiveToggle[hidden],html body #zyroAdminPanel #adminArchiveAll[hidden],html body #zyroAdminPanel #adminReportsSection[hidden],html body #zyroAdminPanel #adminUsersSection[hidden]{display:none!important}
 html body #zyroAdminPanel #adminRecoveryRequests:not([hidden]){display:grid;gap:12px}
 </style>
+<style>
+/* 2100: private support, glass surfaces and readable messages. */
+.zyro-support-pane2100 form,.zyro-support-card2100,.zyro-support-staff2100{display:flex;flex-direction:column;gap:10px;min-width:0}
+.zyro-support-pane2100 form,.zyro-support-card2100{padding:14px;border:1px solid #fff;border-radius:20px;background:linear-gradient(135deg,#f8fcff,#e6e9fc);color:#233b66;box-shadow:0 3px 12px #5477ac1a;margin:12px 0}
+.zyro-support-pane2100 textarea,.zyro-support-card2100 textarea,.zyro-support-pane2100 select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #b8c6e4;border-radius:13px;background:#fff;color:#233b66;font:inherit}
+.zyro-support-card2100 p,.zyro-support-notice2100 p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.zyro-support-card2100 small{color:#456084;overflow-wrap:anywhere}
+.zyro-support-reply2100{padding:10px;border-radius:13px;background:#dcecff;white-space:pre-wrap;overflow-wrap:anywhere}
+.zyro-support-staff2100[hidden],#zyroSupportStaffList2100[hidden]{display:none!important}
+.zyro-support-staff2100>button{margin:8px 0!important;min-height:44px}
+dialog.zyro-support-notice2100{width:min(90vw,440px);max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid white;border-radius:26px;padding:24px;text-align:center;background:linear-gradient(145deg,#f5fcff,#e5e3fc);color:#243b65;box-shadow:0 10px 30px #253c7750}
+dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
+.zyro-support-notice2100 button{display:block;width:100%;min-height:44px;margin:8px 0;border-radius:14px}
+.zyro-support-seal2100{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 12px;border-radius:20px;background:linear-gradient(140deg,#259bda,#7860d5);color:white;font-size:30px}
+</style>
 </head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
@@ -1049,7 +1064,7 @@ html body #zyroAdminPanel #adminRecoveryRequests:not([hidden]){display:grid;gap:
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2097-round-avatar" defer></script>
+<script src="/app.js?v=3.0.2100-priority-support" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
