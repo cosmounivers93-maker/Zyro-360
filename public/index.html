@@ -393,6 +393,14 @@ html body #zyroTour2079 [data-actions] button[data-next]{background:linear-gradi
 #zyroTour2079 button:disabled{opacity:.45}
 
 
+
+/* 2096: account name edit and Google identity controls */
+#zyroGoogleAuth2096[hidden],#zyroLinkGoogle2096[hidden]{display:none!important}
+.zyro-google-action2096{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:48px;padding:12px 16px;margin:12px 0;border:1px solid #d5deeb;border-radius:16px;background:#fff;color:#34466c!important;font-size:15px;font-weight:700;text-decoration:none;text-align:center}
+.zyro-google-action2096 span{font-size:21px;color:#4285f4;font-weight:800}
+.zyro-profile-action2096{display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border:1px solid #c5d5ea;border-radius:12px;background:#f4f7ff;color:#344f85!important;font-size:13px;font-weight:700;margin:5px 0;max-width:100%;white-space:normal}
+.zyro-profile-action2096:disabled{opacity:.65}
+
 /* 2095: creator-only verified subscriptions and first purchase acknowledgement */
 .zyro-creator-subs{margin:12px 0;display:grid;gap:10px}
 .zyro-creator-subs-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:16px;border:1px solid #c5d5ea;border-radius:17px;background:linear-gradient(135deg,#f8fbff,#e2e8fc);color:#34518a;font-weight:750;text-align:left}
@@ -1015,7 +1023,7 @@ html body #zyroAdminPanel #adminRecoveryRequests:not([hidden]){display:grid;gap:
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2095-creator-subscriptions" defer></script>
+<script src="/app.js?v=3.0.2096-google-profile" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
