@@ -1,0 +1,17 @@
+name: Zyro 2101 - Centro amministratore e SOS animati
+on:
+  push:
+    branches: [fix/admin-order-animated-sos-2101]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs && node --check public/app.js && node --check public/zyro-moderation-v1.js
+      - run: node --test tests/admin-order-sos-2101.test.mjs tests/priority-support.test.mjs tests/report-messaging.test.mjs
