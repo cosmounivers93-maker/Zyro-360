@@ -21,7 +21,7 @@ const ZyroSupport2100=(()=>{
   if(by('zyroSupportMessage2100'))by('zyroSupportMessage2100').value='';
   if(by('zyroSupportStatus2100'))by('zyroSupportStatus2100').textContent='';
  }
- function check(){if(account!==owner())reset();if(!staff()){admin=[];if(by('zyroSupportStaff2100'))by('zyroSupportStaff2100').hidden=true;by('zyroSupportStaffList2100')?.replaceChildren();}}
+ function check(){if(account!==owner())reset();if(!staff()){admin=[];lastStaff=0;if(by('zyroSupportStaffList2100'))by('zyroSupportStaffList2100').hidden=true;if(by('zyroSupportStaff2100'))by('zyroSupportStaff2100').hidden=true;by('zyroSupportStaffList2100')?.replaceChildren();}}
  function showMessage(title,body,ack){
   if(notice||document.querySelector('dialog[open]'))return false;
   const d=node('dialog',null,'zyro-support-notice2100');d.setAttribute('aria-label',title);
@@ -89,7 +89,7 @@ const ZyroSupport2100=(()=>{
  }
  function install(){
   const menu=by('zyroSettingsMenu'),host=by('zyroSettingsPanels');if(!menu||!host||by('zyroSupportPane2100'))return;
-  const entry=node('button');entry.type='button';entry.dataset.settingsTarget='support';const glyph=node('span','✉','zyro-settings-glyph'),copy=node('span','Assistenza prioritaria Zyro 360');copy.append(node('small','Problemi tecnici, richieste e risposte'));entry.append(glyph,copy,node('b','›'));
+  const entry=node('button');entry.id='zyroSupportMenu2100';entry.type='button';entry.dataset.settingsTarget='support';const glyph=node('span','✉','zyro-settings-glyph'),copy=node('span','Assistenza prioritaria Zyro 360');copy.append(node('small','Problemi tecnici, richieste e risposte'));entry.append(glyph,copy,node('b','›'));
   const help=menu.querySelector('[data-settings-target="help"]');if(help)help.after(entry);else menu.append(entry);
   entry.onclick=()=>{showProfileSettingsPane('support');renderMine();void loadMine(true);};
   const pane=node('section',null,'zyro-settings-pane zyro-support-pane2100');pane.id='zyroSupportPane2100';pane.dataset.pane='support';pane.hidden=true;
@@ -111,7 +111,8 @@ const ZyroSupport2100=(()=>{
  }
  function tick(){
   check();if(!account||document.hidden)return;
-  if(notice&&current?.alerts?.some(a=>a.userId!==account)){pausedUntil=Date.now()+15000;notice.close();}
+  const menu=by('zyroSettingsMenu'),entry=by('zyroSupportMenu2100'),help=menu?.querySelector('[data-settings-target="help"]');if(menu?.dataset.auroraGrouped&&entry&&help&&help.nextElementSibling!==entry)help.after(entry);
+  if(notice&&(current?.me?.sos||current?.me?.alertKind==='pickpocket'||current?.alerts?.some(a=>a.userId!==account))){pausedUntil=Date.now()+15000;notice.close();}
   if(by('zyroSupportStaff2100'))by('zyroSupportStaff2100').hidden=!staff();
   void loadMine();if(staff())void loadStaff();safeNotice();
  }
