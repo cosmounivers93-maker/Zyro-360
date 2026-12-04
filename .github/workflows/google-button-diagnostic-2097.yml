@@ -1,0 +1,18 @@
+name: Zyro 2097 - Diagnostica configurazione Google
+on:
+  push:
+    branches: [fix/google-button-diagnostic-2097]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check public Google configuration and served app
+        run: |
+          set -eu
+          curl -fsS --max-time 25 -H 'Cache-Control: no-cache' https://zyro-360.onrender.com/api/auth/google/config -o /tmp/google.json
+          node -e "const c=require('/tmp/google.json');console.log('Google enabled:',c.enabled===true)"
+          curl -fsS --max-time 25 https://zyro-360.onrender.com/app.js -o /tmp/app.js
+          node -e "const s=require('fs').readFileSync('/tmp/app.js','utf8');console.log('Google button setup served:',s.includes('setupGoogleAccess2096'));console.log('Google button init served:',s.includes('void setupGoogleAccess2096()'))"
