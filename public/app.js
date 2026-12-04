@@ -431,7 +431,7 @@ function renderAdminAccess(){
  $('premiumPanel')?.classList.toggle('zyro-premium-owner',owner);
  // The owner's diagnostics should load even if the WebSocket never connects.
  if(admin && !adminLoaded && !adminLoadPending && Date.now()-adminLastAttemptAt>10000)scheduleAdminUsersRefresh();
- if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];adminReportsCache=[];adminRecoveryRequests=[];renderAdminRecoveryRequests();adminTab='reports';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
+ if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];adminReportsCache=[];adminRecoveryRequests=[];renderAdminRecoveryRequests();adminTab='reports';if($('adminRecoveryCount'))$('adminRecoveryCount').textContent='0';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
 }
 function renderReportContacts(){
  const select=$('reportUser');if(!select)return;
@@ -484,12 +484,11 @@ function renderAdminUsers(){
  $('adminUsers').querySelectorAll('[data-reset-pin]').forEach(b=>b.addEventListener('click',()=>action(()=>adminRecoverCredential(b.dataset.resetPin,'pin'))));
 }
 function showAdminTab(tab){
- if(!current?.me?.isAdmin)return;
+ if(!current?.me?.isAdmin||!['reports','users','recovery'].includes(tab))return;
  adminTab=tab;
- const reports=tab==='reports';
- $('adminReportsSection').hidden=!reports;$('adminUsersSection').hidden=reports;
+ $('adminReportsSection').hidden=tab!=='reports';$('adminUsersSection').hidden=tab!=='users';
  document.querySelectorAll('[data-admin-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.adminTab===tab)));
- renderAdminArchiveControls();
+ renderAdminArchiveControls();renderAdminRecoveryRequests();
 }
 let adminRefreshTimer=null;
 function scheduleAdminUsersRefresh(){if(adminRefreshTimer)return;adminRefreshTimer=setTimeout(()=>{adminRefreshTimer=null;if(current?.me?.isAdmin)void action(adminLoad);},350);}
@@ -510,6 +509,16 @@ function renderAdminArchiveControls(){
  const count=(items,archived)=>items.filter(x=>Boolean(x.adminArchivedAt)===archived).length;
  $('adminReportCount').textContent=String(count(adminReportsCache,adminArchivedView));
  $('adminUserCount').textContent=String(count(adminUsersCache,adminArchivedView));
+ const recovery=adminTab==='recovery';
+ $('adminRecoveryCount').textContent=String(adminRecoveryRequests.filter(r=>r.status==='pending').length);
+ $('adminReportsSection').hidden=adminTab!=='reports';$('adminUsersSection').hidden=adminTab!=='users';
+ $('adminArchiveToggle').hidden=recovery;
+ $('adminArchiveAll').hidden=recovery||adminArchivedView;
+ if(recovery){
+  $('adminListHeading').textContent='Richieste di recupero credenziali';
+  $('adminArchiveAll').disabled=true;
+  return;
+ }
  const selected=adminTab==='reports'?adminReportsCache:adminUsersCache;
  $('adminArchiveToggle').setAttribute('aria-pressed',String(adminArchivedView));
  $('adminArchiveToggle').textContent=adminArchivedView?'Torna ai casi aperti':'Casi archiviati ('+count(selected,true)+')';
@@ -538,9 +547,10 @@ function renderAdminReports(){
 function renderAdminRecoveryRequests(){
  const panel=$('adminRecoveryRequests');if(!panel)return;
  if(!current?.me?.isAdmin){panel.replaceChildren();panel.hidden=true;return;}
- panel.hidden=false;
+ panel.hidden=adminTab!=='recovery';
+ if(panel.hidden){panel.replaceChildren();return;}
  const list=adminRecoveryRequests;
- panel.innerHTML='<h3>🔐 Richieste recupero credenziali ('+list.filter(r=>r.status==='pending').length+')</h3><p class="setting-description">Richieste non verificate. Contatta esclusivamente il recapito registrato e verifica l’identità prima di generare un codice. Non chiedere mai password o PIN.</p>'+
+ panel.innerHTML='<p class="setting-description">Richieste non verificate. Contatta esclusivamente il recapito registrato e verifica l’identità prima di generare un codice. Non chiedere mai password o PIN.</p>'+
  (list.length?list.map(r=>'<article class="zyro-admin-report"><div class="zyro-admin-report-top"><b>'+escapeHtml(r.name)+'</b><span>'+ (r.status==='code-issued'?'Codice emesso':'Da verificare')+'</span></div><p>'+escapeHtml(r.email)+'</p><p><strong>'+ (r.kind==='pin'?'Reimpostazione PIN':'Reimpostazione password')+'</strong> · '+escapeHtml(fmtAdminDate(r.at))+'</p>'+(r.status==='code-issued'?'<p>Scadenza codice: '+escapeHtml(fmtAdminDate(r.expiresAt))+'</p>':'<button type="button" class="btn btn-outline" data-recovery-user="'+escapeHtml(r.userId)+'" data-recovery-kind="'+escapeHtml(r.kind)+'">Verifica identità e genera codice</button>')+'</article>').join(''):'<p class="setting-description">Nessuna richiesta di recupero.</p>');
  panel.querySelectorAll('[data-recovery-user]').forEach(b=>b.addEventListener('click',()=>action(async()=>{await adminRecoverCredential(b.dataset.recoveryUser,b.dataset.recoveryKind);await adminLoad();})));
 }
@@ -675,7 +685,7 @@ async function adminArchive(kind,id,archived){
  await adminLoad();toast(archived?'Esaminazione chiusa. Spostata nei casi archiviati.':'Scheda ripristinata nell’elenco principale.');
 }
 async function adminArchiveAll(){
- if(!current?.me?.isAdmin||adminArchivedView||!adminLoaded)return;
+ if(!current?.me?.isAdmin||adminTab==='recovery'||adminArchivedView||!adminLoaded)return;
  const kind=adminTab==='reports'?'report':'user';
  const total=(kind==='report'?adminReportsCache:adminUsersCache).filter(x=>!x.adminArchivedAt).length;
  if(!total)return;
@@ -3469,7 +3479,7 @@ async function init(){
   document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>action(()=>sendChat(b.dataset.quick,null))));
   $('reportSubmit').addEventListener('click',()=>action(submitReport));
   $('adminLoad').addEventListener('click',()=>action(adminLoad));
-  $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin)return;adminArchivedView=!adminArchivedView;renderAdminLists();void action(adminLoad);});
+  $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin||adminTab==='recovery')return;adminArchivedView=!adminArchivedView;renderAdminLists();void action(adminLoad);});
   $('adminArchiveAll').addEventListener('click',()=>action(adminArchiveAll));
   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>showAdminTab(b.dataset.adminTab)));
   $('adminFilter').addEventListener('input',renderAdminUsers);
@@ -3501,7 +3511,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2079-first-registration-tour').catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2079-recovery-dedicated-tab').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
