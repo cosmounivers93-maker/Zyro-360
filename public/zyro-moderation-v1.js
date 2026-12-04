@@ -148,6 +148,10 @@
      <button type="button" data-report-send="${role}">Conferma e invia privatamente</button>
      </section>`;
  };
+ function identity2101(u,id){
+   const fields=[['Email',u?.email],['ID profilo',u?.profileId],['ID interno',id],['IP registrazione',u?.registrationIp],['Ultimo IP rilevato',u?.lastLoginIp]];
+   return '<details class="zyro2101-identity"><summary>Dati identificativi</summary>'+fields.map(([k,v])=>'<p>'+safe(k)+': '+safe(v||'Non disponibile')+'</p>').join('')+'</details>';
+ }
  function renderAdmin(reports,reload,actions={}){
    const root=$('adminReports');if(!root)return false;
    reloadAdmin=reload||(()=>{});adminActions=actions;visibleReports=reports;
@@ -156,8 +160,8 @@
       <summary><span class="zyro-case-summary-name">${safe(r.user?.name||'Utente non disponibile')}<small>Segnalato da ${safe(r.reporter?.name||'Utente')}</small></span><span class="zyro-case-status">${safe(labels[r.status]||r.status)}</span></summary>
       <div class="zyro-case-main">
         <div class="zyro-case-parties">
-         <div><small>CHI SEGNALA</small><strong>${safe(r.reporter?.name||'Utente')}</strong><code>${safe(r.reporterId)}</code></div>
-         <div><small>UTENTE SEGNALATO</small><strong>${safe(r.user?.name||'Utente')}</strong><code>${safe(r.userId)}</code></div>
+         <div><small>CHI SEGNALA</small><strong>${safe(r.reporter?.name||'Utente')}</strong>${identity2101(r.reporter,r.reporterId)}</div>
+         <div><small>UTENTE SEGNALATO</small><strong>${safe(r.user?.name||'Utente')}</strong>${identity2101(r.user,r.userId)}</div>
         </div>
         <p class="zyro-case-date">Ricevuta il ${safe(date(r.at))} · Pratica ${safe(r.id)}</p>
         <div class="zyro-case-reason"><strong>Motivo della segnalazione</strong><p>${safe(r.reason)}</p></div>
