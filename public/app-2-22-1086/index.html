@@ -616,6 +616,32 @@ html body #zyroTour2079 [data-actions] button[data-next]{background:linear-gradi
 
 
 
+
+/* 2097: square avatar geometry overrides the older Android 93px/80px heights.
+   Only the redesigned identity card is affected, including Creator and Admin. */
+html[data-theme="light"][data-aurora-layout] body #appScreen #settingsView section.profile-identity-card.zyro-profile2097{
+ --zyro-avatar-circle:clamp(74px,26vw,114px);
+ grid-template-columns:var(--zyro-avatar-circle) minmax(0,1fr)!important;
+}
+html[data-theme="light"][data-aurora-layout] body #appScreen #settingsView section.profile-identity-card.zyro-profile2097 > .profile-avatar-wrap,
+html[data-theme="light"][data-aurora-layout] body #appScreen #settingsView section.profile-identity-card.zyro-profile2097 > .profile-avatar-wrap > #profileAvatar{
+ box-sizing:border-box!important;
+ width:var(--zyro-avatar-circle)!important;height:var(--zyro-avatar-circle)!important;
+ min-width:var(--zyro-avatar-circle)!important;max-width:var(--zyro-avatar-circle)!important;
+ min-height:var(--zyro-avatar-circle)!important;max-height:var(--zyro-avatar-circle)!important;
+ aspect-ratio:1/1!important;flex:none!important;align-self:center!important;
+}
+html[data-theme="light"][data-aurora-layout] body #appScreen #settingsView section.profile-identity-card.zyro-profile2097 > .profile-avatar-wrap > #profileAvatar{
+ border-radius:50%!important;overflow:hidden!important;transform:none!important;
+ background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;
+}
+html[data-theme="light"][data-aurora-layout] body #appScreen #settingsView section.profile-identity-card.zyro-profile2097 > .profile-avatar-wrap > #profileAvatar img{
+ width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;
+}
+@media(max-width:340px){
+ html[data-theme="light"][data-aurora-layout] body #appScreen #settingsView section.profile-identity-card.zyro-profile2097{--zyro-avatar-circle:72px}
+}
+
 /* 2096: account name edit and Google identity controls */
 #zyroGoogleAuth2096[hidden],#zyroLinkGoogle2096[hidden]{display:none!important}
 .zyro-google-action2096{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:48px;padding:12px 16px;margin:12px 0;border:1px solid #d5deeb;border-radius:16px;background:#fff;color:#34466c!important;font-size:15px;font-weight:700;text-decoration:none;text-align:center}
@@ -1245,7 +1271,7 @@ html body #zyroAdminPanel #adminRecoveryRequests:not([hidden]){display:grid;gap:
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2096-google-profile" defer></script>
+<script src="/app.js?v=3.0.2097-round-avatar" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
