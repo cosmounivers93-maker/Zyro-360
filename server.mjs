@@ -9,6 +9,7 @@ import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
 import {PlayBilling,PlayRepository,GooglePlayApi,createTokenCipher,accountId,PACKAGE} from './play-billing.mjs';
 import {isIP} from 'node:net';
+import {publicClientIp,visitorIp} from './visitor-ip-2081.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -428,38 +429,6 @@ function requireOwner(req,res,next){if(!isOwner(req.user))return res.status(403)
 function adminPassword(req,res){if(!String(req.body?.password||'') || !verifyPassword(String(req.body.password),req.user)){res.status(403).json({error:'Conferma con la password del tuo account amministratore.'});return false;}return true;}
 function recordAction(kind,actor,target,detail=''){db.adminAudit.push({id:token(8),kind,by:actor,for:target,detail,at:now()});if(db.adminAudit.length>500)db.adminAudit.splice(0,db.adminAudit.length-500);}
 // Public address validation; never label an internal proxy as a visitor IP.
-function normalizedClientIp(value){
- let ip=String(value||'').trim();if(ip.startsWith('::ffff:')&&isIP(ip.slice(7))===4)ip=ip.slice(7);
- if(!isIP(ip))return null;
- if(isIP(ip)===6)return new URL(`http://[${ip}]/`).hostname.slice(1,-1).toLowerCase();
- return ip;
-}
-function publicClientIp(value){
- const ip=normalizedClientIp(value);if(!ip)return null;
- if(isIP(ip)===4){
-  const [a,b,c]=ip.split('.').map(Number);
-  if(a===0||a===10||a===127||a>=224||a===169&&b===254||a===172&&b>=16&&b<=31||a===192&&b===168||a===100&&b>=64&&b<=127||a===198&&(b===18||b===19)||a===192&&b===0||a===198&&b===51&&c===100||a===203&&b===0&&c===113)return null;
-  return ip;
- }
- if(!/^[23][0-9a-f]{3}:/.test(ip)||ip.startsWith('2001:db8:')||ip.startsWith('2001:2:'))return null;
- return ip;
-}
-function visitorIp(req){
- const peer=normalizedClientIp(req.socket?.remoteAddress);
- if(process.env.RENDER==='true'){
-  // Render public ingress is Cloudflare + internal load balancers. Trust only
-  // that deployment path, not arbitrary client-supplied X-Forwarded-For values.
-  if(!peer||publicClientIp(peer)||typeof req.headers['cf-ray']!=='string')return null;
-  const cf=publicClientIp(req.headers['cf-connecting-ip']);
-  // Cloudflare Pseudo IPv4 can preserve the original visitor IPv6 here.
-  if(cf)return cf;
-  const raw=normalizedClientIp(req.headers['cf-connecting-ip']);
-  if(raw&&isIP(raw)===4&&Number(raw.split('.')[0])>=240)return publicClientIp(req.headers['cf-connecting-ipv6']);
-  return null;
- }
- // Outside Render ignore forwarded headers. Direct public connections only.
- return publicClientIp(peer);
-}
 function notifyAdminUsers(){
  for(const id of adminIds())for(const ws of connections(id))sendSocket(ws,{type:'admin-users-changed'});
 }
