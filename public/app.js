@@ -1184,7 +1184,7 @@ async function loadChat(older=false){
 }
 async function sendChat(text,image){if(!chatRoom)return;await post(`/api/chat/${encodeURIComponent(chatRoom.type)}/${encodeURIComponent(chatRoom.id)}`,{text,image});chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';await loadChat();}
 
-function renderSettings(){if(!current)return;const profileName=$('profileName');profileName.textContent=current.me.name;const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-chip',current.me.isAdmin===true);$('profileAccessLabel').dataset.role=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(current.me.isAdmin===true){$('profileAccessLabel').insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();}
+function renderSettings(){if(!current)return;const profileName=$('profileName');profileName.textContent=current.me.name;const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-chip',current.me.isAdmin===true);$('profileAccessLabel').dataset.role=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(current.me.isAdmin===true){$('profileAccessLabel').insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
 function renderPushTestContacts(){
   const select=$('pushTestRecipient'), button=$('pushTestButton');
   if(!select||!button)return;
@@ -1942,6 +1942,96 @@ function setupAccountPin(){
  $('authForm').after(box);
  void api('/api/account-pin/config').then(r=>{accountPinEnabled=r.enabled===true;syncRegistrationPin();box.hidden=!accountPinEnabled;if(current?.me?.isAdmin&&adminLoaded)renderAdminUsers();}).catch(()=>{});
 }
+let zyroGoogleEnabled2096=false,zyroGoogleBusy2096=false;
+function renderGoogleProfile2096(){
+ const me=current?.me,name=$('profileName');if(!me||!name)return;
+ let edit=$('zyroEditName2096');
+ if(!edit){edit=document.createElement('button');edit.id='zyroEditName2096';edit.type='button';edit.className='zyro-profile-action2096';edit.textContent='Modifica nome';name.after(edit);
+  edit.onclick=()=>void action(async()=>{
+   const account=current?.me;if(!account)return;
+   if(account.nameChangedAt&&Date.now()-account.nameChangedAt<7*86400e3)throw Error('Puoi modificare il nome dal '+new Date(account.nameChangedAt+7*86400e3).toLocaleDateString('it-IT')+'.');
+   const values=await pinDialog('Modifica nome utente','Il tuo ID personale, le cerchie e l’abbonamento restano invariati. Puoi cambiare il nome una volta ogni 7 giorni.',[{key:'name',label:'Nuovo nome',type:'text',value:account.name,max:36}],'Salva modifiche');
+   if(!values||current?.me?.id!==account.id)return;
+   await post('/api/profile/name',{name:values.name});await refresh();toast('Nome aggiornato.');
+  });
+ }
+ let google=$('zyroLinkGoogle2096');
+ if(!google){google=document.createElement('button');google.id='zyroLinkGoogle2096';google.type='button';google.className='zyro-profile-action2096';$('profileEmail').after(google);google.onclick=()=>void action(()=>googleAccess2096('link'));}
+ google.hidden=!zyroGoogleEnabled2096;google.disabled=!!me.googleLinked;
+ google.textContent=me.googleLinked?'Google collegato ✓':'Collega account Google';
+}
+async function setupGoogleAccess2096(){
+ const button=document.createElement('button');button.id='zyroGoogleAuth2096';button.type='button';button.className='zyro-google-action2096';button.hidden=true;
+ button.innerHTML='<span aria-hidden="true">G</span> Continua con Google';
+ $('authForm').after(button);button.onclick=()=>void action(()=>googleAccess2096('access'));
+ try{const c=await api('/api/auth/google/config');zyroGoogleEnabled2096=c.enabled===true;button.hidden=!zyroGoogleEnabled2096;renderGoogleProfile2096();}catch{}
+}
+async function googleAccess2096(mode){
+ if(zyroGoogleBusy2096||!zyroGoogleEnabled2096)return;
+ zyroGoogleBusy2096=true;
+ let ticket='',d=null,cancelled=false;
+ const account=current?.me?.id;
+ const close=()=>{if(d){if(d.open)d.close();d.remove();d=null;}};
+ try{
+  let payload={mode};
+  if(mode==='link'){
+   const fields=[{key:'password',label:'Password del tuo account'},...(current?.me?.accountPinConfigured?[{key:'pin',label:'PIN di sicurezza',pin:true}]:newPinFields())];
+   const creds=await pinDialog('Collega Google','Conferma le credenziali del tuo account Zyro 360. Scegli su Google la stessa email del profilo.',fields,'Verifica');
+   if(!creds||current?.me?.id!==account)return;
+   payload={mode,...creds};
+  }
+  let started;
+  try{started=await post('/api/auth/google/start',payload);}
+  finally{delete payload.password;delete payload.pin;delete payload.pinConfirm;}
+  ticket=started.ticket;
+  const url=new URL(started.url);
+  if(url.origin!=='https://accounts.google.com'||url.pathname!=='/o/oauth2/v2/auth')throw Error('Collegamento Google non valido.');
+  d=document.createElement('dialog');d.className='zyro-account-pin-dialog';
+  d.setAttribute('aria-label','Continua con Google');
+  d.innerHTML='<h2>Continua con Google</h2><p>Apri Google nel browser, scegli il tuo account e torna qui per completare la procedura con il PIN.</p><a class="zyro-google-action2096" data-open-google rel="noopener noreferrer">Apri Google</a><p data-google-status role="status">In attesa della verifica…</p><button class="zyro-profile-action2096" type="button" data-cancel-google>Annulla</button>';
+  const anchor=d.querySelector('[data-open-google]');anchor.href=url.href;
+  // Android already opens non-Zyro URLs in the system browser. Never embed Google in WebView.
+  anchor.target=hasZyroNativeBridge()?'_self':'_blank';
+  const cancel=()=>{cancelled=true;close();};
+  d.querySelector('[data-cancel-google]').onclick=cancel;
+  d.addEventListener('cancel',e=>{e.preventDefault();cancel();});document.body.append(d);d.showModal();
+  const deadline=Date.now()+Math.min(Number(started.expiresIn)||600000,600000);
+  let result;
+  while(!cancelled&&Date.now()<deadline){
+   if(document.hidden){await new Promise(r=>setTimeout(r,1500));continue;}
+   if(mode==='link'&&current?.me?.id!==account||mode==='access'&&current?.me)throw Error('Account cambiato. Riprova.');
+   result=await post('/api/auth/google/status',{ticket});
+   if(result.status==='verified')break;
+   if(result.status==='failed')throw Error('Verifica Google annullata o non riuscita.');
+   await new Promise(r=>setTimeout(r,2200));
+  }
+  if(cancelled)return;
+  if(result?.status!=='verified')throw Error('Sessione Google scaduta. Riprova.');
+  close();
+  if(result.kind==='existing')throw Error('Email già registrata: accedi con password e PIN, poi collega Google dal profilo.');
+  let credentials;
+  if(result.kind==='register'){
+   credentials=await pinDialog('Crea il tuo account Zyro 360','Email verificata: '+result.email+'. Imposta una password di sicurezza per il recupero e lo sblocco antifurto, e il PIN obbligatorio.',[
+    {key:'name',label:'Nome visualizzato',type:'text',value:result.name,max:36},
+    {key:'newValue',label:'Password di sicurezza (min. 10 caratteri)',new:true},
+    {key:'confirmValue',label:'Conferma password',new:true},...newPinFields()
+   ],'Registrati');
+  }else{
+   credentials=await pinDialog(result.kind==='link'?'Conferma collegamento Google':'Accedi con Google','Account Google verificato: '+result.email+'. Inserisci il PIN del tuo account Zyro 360.',[{key:'pin',label:'PIN di sicurezza (4 cifre)',pin:true}],'Conferma');
+  }
+  if(!credentials)return;
+  if(result.kind==='register'){credentials.password=credentials.newValue;credentials.passwordConfirm=credentials.confirmValue;delete credentials.newValue;delete credentials.confirmValue;}
+  try{await post('/api/auth/google/finish',{ticket,...credentials,device:currentDeviceInfo()});}
+  finally{for(const key of Object.keys(credentials))delete credentials[key];}
+  ticket='';
+  if(mode==='link'){await refresh();toast('Google collegato al tuo account.');}
+  else{const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');showZyroTour2079();}
+ }finally{
+  close();if(ticket)void post('/api/auth/google/cancel',{ticket}).catch(()=>{});
+  zyroGoogleBusy2096=false;
+ }
+}
+
 function setMode(m){authMode=m;syncRegistrationPin();document.querySelectorAll('.auth-tab').forEach(b=>{const yes=b.dataset.mode===m;b.classList.toggle('active',yes);b.setAttribute('aria-selected',String(yes));});$('nameField').classList.toggle('hidden',m==='login');$('name').required=m==='register';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authSubmit').innerHTML=m==='login'?'Entra nella tua cerchia <span>→</span>':'Crea il mio account <span>→</span>';}
 // ZYRO 360 V14.2 — simple 2D cartography for browsers without WebGL or external JS libraries.
 // Real raster tiles, requested via the existing authenticated /api/map-tile route.
@@ -3250,6 +3340,7 @@ async function init(){
   inviteFromLink=null;
   document.querySelectorAll('.auth-tab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
   setupAccountPin();
+  void setupGoogleAccess2096();
   $('authForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
     const payload={email:$('email').value.trim(),password:$('password').value,device:currentDeviceInfo()};if(authMode==='register'){payload.name=$('name').value.trim();}
     $('authSubmit').disabled=true;try{if(!await loginWithAccountPin(authMode,payload))return;const data=await api('/api/state');setState(data);connectSocket();closeProfileSettings();showView('home');showZyroTour2079();}finally{delete payload.password;delete payload.pin;delete payload.pinConfirm;clearRegistrationPin();$('password').value='';$('authSubmit').disabled=false;}
@@ -3568,7 +3659,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2095-creator-subscriptions').catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2096-google-profile').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);

@@ -1,0 +1,19 @@
+name: Zyro 2096 - Google e nome profilo
+on:
+  push:
+    branches: [fix/google-access-profile-name-2096]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.mjs && node --check google-auth-flow.mjs && node --check public/app.js
+      - run: node --test test/google-profile-2096.test.mjs test/creator-subscriptions-2095.test.mjs test/play-billing-products.test.mjs
+      - run: node test/registration-terms-2093.test.mjs
