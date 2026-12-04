@@ -708,6 +708,29 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
 .zyro-support-notice2100 button{display:block;width:100%;min-height:44px;margin:8px 0;border-radius:14px}
 .zyro-support-seal2100{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 12px;border-radius:20px;background:linear-gradient(140deg,#259bda,#7860d5);color:white;font-size:30px}
 </style>
+<style>
+/* 2101: one admin section at a time; no overlap with the archive toolbar. */
+#zyroAdminPanel .zyro-admin-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+#zyroAdminPanel .zyro-admin-tabs button{grid-column:auto!important;min-width:0!important;min-height:48px!important;white-space:normal!important;line-height:1.25!important;padding:9px 5px!important;overflow-wrap:anywhere!important;font-size:12px!important}
+#zyroAdminPanel .zyro-admin-tabs button[aria-pressed=true]{background:linear-gradient(120deg,#5152a9,#28588a)!important;color:white!important}
+#zyroAdminPanel :is(#adminReportsSection,#adminUsersSection,#adminRecoveryRequests,#zyroSupportStaff2100,#adminArchiveAll,#adminArchiveToggle)[hidden]{display:none!important}
+#zyroAdminPanel .zyro2101-identity{padding:9px;border:1px solid #d0daec;border-radius:12px;background:#edf3ff;color:#233b66;min-width:0;overflow-wrap:anywhere}
+#zyroAdminPanel .zyro2101-identity summary{cursor:pointer;font-weight:700;font-size:12px}
+#zyroAdminPanel .zyro2101-identity p{font-size:11px;line-height:1.45;margin:6px 0;overflow-wrap:anywhere}
+#zyroAdminPanel .zyro-case-parties{grid-template-columns:minmax(0,1fr)!important}
+.zyro-sos-art2101{height:112px;min-height:112px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:18px;margin:10px 0;background:linear-gradient(135deg,#fff1f6,#e2e8fc);border:1px solid #ffffffb8;pointer-events:none}
+.zyro-sos-art2101 svg{height:100%;width:180px;max-width:100%;overflow:visible}
+.zyro2101-tap,.zyro2101-tap-hand,.zyro2101-shake-phone,.zyro2101-shake-waves{transform-box:fill-box;transform-origin:center}
+.zyro2101-tap{animation:zyro2101Tap 2.4s ease-out infinite}
+.zyro2101-tap-hand{animation:zyro2101Hand 2.4s ease-in-out infinite}
+.zyro2101-shake-phone{animation:zyro2101Shake 2.6s ease-in-out infinite}
+.zyro2101-shake-waves{animation:zyro2101Waves 2.6s ease-in-out infinite}
+@keyframes zyro2101Tap{0%,30%{opacity:0;transform:scale(.5)}42%{opacity:.42;transform:scale(.75)}70%,100%{opacity:0;transform:scale(1.7)}}
+@keyframes zyro2101Hand{0%,20%,100%{transform:translate(5px,7px)}40%,58%{transform:translate(0,0)}}
+@keyframes zyro2101Shake{0%,10%,65%,100%{transform:rotate(0)}18%,34%,50%{transform:rotate(-8deg) translateX(-3px)}26%,42%,58%{transform:rotate(8deg) translateX(3px)}}
+@keyframes zyro2101Waves{0%,10%,65%,100%{opacity:.3}18%,34%,50%{opacity:1}26%,42%,58%{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.zyro-sos-art2101 *{animation:none!important}}
+</style>
 </head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
@@ -1286,9 +1309,9 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2100-priority-support" defer></script>
+<script src="/app.js?v=3.0.2101-admin-order" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
-<script src="/zyro-moderation-v1.js?v=3" defer></script>
+<script src="/zyro-moderation-v1.js?v=2101" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
 <script src="/zyro-chat-notifications-v1.js?v=2" defer></script>
 <script src="/zyro-remove-appearance-2-22-1079.js?v=1" defer></script>
