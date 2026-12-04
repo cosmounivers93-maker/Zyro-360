@@ -47,7 +47,12 @@ test('PIN login, migration, rate limit, authorized staff recovery, privileged ac
   const register={name:'Alice Test',email:'alice@example.invalid',password};
   assert.equal((await call('/api/register',register)).status,400);
   const registered=await call('/api/register',{...register,pin:'0427',pinConfirm:'0427'});assert.equal(registered.status,200);assert.ok(registered.cookie);
-  const me=(await call('/api/state',undefined,registered.cookie)).data.me;assert.equal(me.accountPinConfigured,true);
+  const me=(await call('/api/state',undefined,registered.cookie)).data.me;
+  assert.equal(me.firstRegistrationTourPending,true);
+  assert.equal((await call('/api/state',undefined,owner.cookie)).data.me.firstRegistrationTourPending,false);
+  assert.equal((await call('/api/account/first-registration-tour/complete',{})).status,401);
+  assert.equal((await call('/api/account/first-registration-tour/complete',{},registered.cookie)).status,200);
+  assert.equal((await call('/api/state',undefined,registered.cookie)).data.me.firstRegistrationTourPending,false);assert.equal(me.accountPinConfigured,true);
   assert.equal(me.pinHash,undefined);assert.equal(me.pinSalt,undefined);
   const challenge=await auth('alice');assert.equal(challenge.data.pinRequired,true);assert.equal(challenge.data.pinSetup,false);assert.equal(challenge.cookie,undefined);
   for(let i=0;i<5;i++)assert.equal((await auth('alice','9999')).status,401);
