@@ -459,8 +459,11 @@ function visitorIp(req){
   if(cf)return cf;
   const raw=normalizedClientIp(req.headers['cf-connecting-ip']);
   if(raw&&isIP(raw)===4&&Number(raw.split('.')[0])>=240)return publicClientIp(req.headers['cf-connecting-ipv6']);
-  // Do not guess from the spoofable leftmost X-Forwarded-For value.
-  // If Cloudflare has not supplied a valid client address, keep it unknown.
+  // Render documents X-Forwarded-For for public ingress. Accept its single
+  // public entry only when both ingress markers are present; reject ambiguous
+  // chains rather than trusting a client-controlled leftmost value.
+  const forwarded=req.headers['x-forwarded-for'];
+  if(renderIngress&&typeof forwarded==='string'&&!forwarded.includes(','))return publicClientIp(forwarded);
   return null;
  }
  // Outside Render ignore forwarded headers. Direct public connections only.
@@ -681,7 +684,11 @@ app.post('/api/settings/device',requireAuth,limit,(req,res)=>{
  const device=deviceForRequest(req);
  req.user.lastDevice=device;save();notifyAdminUsers();res.json({ok:true});
 });
-app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({ip:visitorIp(req),source:process.env.RENDER==='true'?'render-cloudflare':'direct',checkedAt:now()});});
+app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const ip=visitorIp(req);
+ res.json({ip,source:ip?(process.env.RENDER==='true'?'render-ingress':'direct'):'unavailable',checkedAt:now()});
+});
 app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.set('Cache-Control','no-store');
  res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user)});
