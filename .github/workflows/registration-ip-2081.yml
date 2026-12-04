@@ -16,3 +16,5 @@ jobs:
       - run: node --check server.mjs && node --test test/visitor-ip-2081.test.mjs
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --test test/account-pin-2078.test.mjs test/registration-pin-2078.test.mjs test/recovery-tab-2079.test.mjs
+
+# Trigger verification after workflow registration.
