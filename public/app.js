@@ -405,6 +405,7 @@ function setState(data){
   if($('appScreen').classList.contains('hidden')) { $('authScreen').classList.add('hidden');$('appScreen').classList.remove('hidden'); }
   updateGeo(null, data.me.sharing || !!data.me.sos || mapTracking || pickArmed);
   queueMicrotask(showZyroTour2079);
+ queueMicrotask(showSubscriptionThanks2095);
   renderHome();renderCircles();renderProfileInvites();renderSettings();renderQuickSOSSettings();renderPickControls();renderSOSRecipients();renderChatRooms();renderV15();renderAdminAccess();renderReportContacts();renderInvitedPeople();window.ZyroModeration?.onState(data.me);window.dispatchEvent(new Event('zyro:presence-state'));
   if (data.me.alertKind === 'pickpocket' && !theftTriggered) { theftTriggered=true; pickArmed=false; showTheftOverlay('È presente un allarme antifurto. Puoi fermarlo con la password.'); startSiren(); }
   if (data.me.alertKind !== 'pickpocket' && theftTriggered && !theftIsPending) {
@@ -421,6 +422,7 @@ function setState(data){
 function renderAdminAccess(){
  const admin=Boolean(current?.me?.isAdmin), owner=current?.me?.isOwner===true || current?.me?.creatorPremium===true;
  const panel=$('zyroAdminPanel');panel.dataset.adminRole=owner?'owner':admin?'delegate':'user';
+ if(current?.me?.isOwner!==true||zyroSubscriptionOwner2095&&zyroSubscriptionOwner2095!==current.me.id)clearCreatorSubscriptions2095();
  const role=$('zyroAdminRole');if(role){role.textContent=owner?'CREATORE · ADMIN':'ADMIN DELEGATO';role.hidden=!admin;}
  const access=$('zyroAdminAccess');if(access)access.textContent=owner?'Gestione completa · nomina e revoca ADMIN · regali Premium':'Moderazione e dati account · ruoli e regali Premium riservati al creatore';
  $('zyroAdminPanel').classList.toggle('hidden',!admin);
@@ -492,6 +494,59 @@ function showAdminTab(tab){
 }
 let adminRefreshTimer=null;
 function scheduleAdminUsersRefresh(){if(adminRefreshTimer)return;adminRefreshTimer=setTimeout(()=>{adminRefreshTimer=null;if(current?.me?.isAdmin)void action(adminLoad);},350);}
+let zyroSubscriptionOwner2095='',zyroSubscriptionList2095=null,zyroSubscriptionOpen2095=false,zyroSubscriptionRequest2095=0;
+function clearCreatorSubscriptions2095(){
+ zyroSubscriptionOwner2095='';zyroSubscriptionList2095=null;zyroSubscriptionOpen2095=false;zyroSubscriptionRequest2095++;
+ $('zyroCreatorSubscriptions2095')?.remove();
+}
+function renderCreatorSubscriptions2095(){
+ const root=$('zyroAdminOverview'),me=current?.me;
+ if(!root||me?.isOwner!==true){clearCreatorSubscriptions2095();return;}
+ if(zyroSubscriptionOwner2095!==me.id){clearCreatorSubscriptions2095();zyroSubscriptionOwner2095=me.id;}
+ let section=$('zyroCreatorSubscriptions2095');
+ if(!section){section=document.createElement('section');section.id='zyroCreatorSubscriptions2095';section.className='zyro-creator-subs';root.append(section);}
+ const data=zyroSubscriptionList2095;
+ section.replaceChildren();
+ const button=document.createElement('button');button.type='button';button.className='zyro-creator-subs-toggle';
+ button.setAttribute('aria-expanded',String(zyroSubscriptionOpen2095));
+ button.innerHTML='<span>Abbonamenti Google Play</span><strong>'+ (data?.count!=null?escapeHtml(data.count):'—')+'</strong>';
+ button.onclick=()=>{zyroSubscriptionOpen2095=!zyroSubscriptionOpen2095;renderCreatorSubscriptions2095();if(zyroSubscriptionOpen2095&&!data)void loadCreatorSubscriptions2095();};
+ section.append(button);
+ const ipButton=document.createElement('button');ipButton.type='button';ipButton.className='btn btn-outline';ipButton.textContent='Verifica IP della mia connessione';
+ const ipStatus=document.createElement('p');ipStatus.className='setting-description';ipStatus.hidden=true;
+ ipButton.onclick=async()=>{
+  ipButton.disabled=true;ipStatus.hidden=false;ipStatus.textContent='Verifica in corso…';
+  try{const x=await api('/api/admin/connection-ip',{cache:'no-store'});if(current?.me?.isOwner!==true||current.me.id!==me.id)return;ipStatus.textContent=x.ip?'IP pubblico rilevato: '+x.ip:'IP pubblico non disponibile per questa connessione.';}
+  catch{ipStatus.textContent='Verifica non disponibile.';}
+  finally{ipButton.disabled=false;}
+ };
+ section.append(ipButton,ipStatus);
+ if(!zyroSubscriptionOpen2095)return;
+ const info=document.createElement('p');info.className='setting-description';info.textContent='Abbonamenti attivi verificati da Google Play, distinti dagli accessi gratuiti a vita. Eventuali acquisti di prova possono essere inclusi.';section.append(info);
+ if(!data){const p=document.createElement('p');p.textContent='Caricamento…';section.append(p);return;}
+ if(data.error){const p=document.createElement('p');p.textContent=data.error;section.append(p);}
+ else if(!data.users.length){const p=document.createElement('p');p.textContent='Nessun abbonamento attivo verificato.';section.append(p);}
+ else for(const u of data.users){
+  const row=document.createElement('article');row.className='zyro-creator-sub-row';
+  const name=document.createElement('strong');name.textContent=u.name;
+  const detail=document.createElement('small');detail.textContent='ID '+u.profileId+' · Scadenza '+fmtAdminDate(u.expiresAt)+' · '+(u.autoRenew?'Rinnovo automatico':'Rinnovo non attivo');
+  row.append(name,detail);section.append(row);
+ }
+ const refresh=document.createElement('button');refresh.type='button';refresh.className='btn btn-outline';refresh.textContent='Aggiorna abbonamenti';refresh.onclick=()=>void loadCreatorSubscriptions2095();section.append(refresh);
+}
+async function loadCreatorSubscriptions2095(){
+ const owner=current?.me?.isOwner===true?current.me.id:null;if(!owner)return;
+ const seq=++zyroSubscriptionRequest2095;
+ try{
+  const data=await api('/api/admin/subscriptions',{cache:'no-store'});
+  if(current?.me?.isOwner!==true||current.me.id!==owner||seq!==zyroSubscriptionRequest2095)return;
+  zyroSubscriptionList2095=data;
+ }catch(error){
+  if(current?.me?.isOwner!==true||current.me.id!==owner||seq!==zyroSubscriptionRequest2095)return;
+  zyroSubscriptionList2095={error:error.message||'Abbonamenti non disponibili'};
+ }
+ renderCreatorSubscriptions2095();
+}
 function renderAdminOverview(data){
  const root=$('zyroAdminOverview');if(!root||!current?.me?.isAdmin)return;
  const metrics=[
@@ -503,6 +558,8 @@ function renderAdminOverview(data){
  root.innerHTML='<h3>Centro di controllo</h3><div class="zyro-admin-overview-grid">'+
   metrics.map(([label,value])=>'<div class="zyro-admin-stat"><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(label)+'</small></div>').join('')+
   '</div>';
+ renderCreatorSubscriptions2095();
+ if(current.me.isOwner===true)void loadCreatorSubscriptions2095();
 }
 function renderAdminArchiveControls(){
  if(!current?.me?.isAdmin)return;
@@ -3510,8 +3567,8 @@ async function init(){
   });
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
-    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;closeZyroTour2079();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2094-inline-legal').catch(()=>{});
+    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2095-creator-subscriptions').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
@@ -3585,6 +3642,38 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden && activeV
 
 
 
+let zyroThanksDialog2095=null,zyroThanksKey2095='',zyroThanksSaving2095=false;
+function closeSubscriptionThanks2095(){
+ const d=zyroThanksDialog2095;zyroThanksDialog2095=null;zyroThanksKey2095='';
+ if(d){if(d.open)d.close();d.remove();}
+}
+function showSubscriptionThanks2095(){
+ const me=current?.me,pending=me?.subscriptionThanksPending;
+ if(!me||!pending?.id||!me.premiumActive||me.sos||me.alertKind==='pickpocket'||current?.alerts?.some(a=>a.userId!==me.id)||me.firstRegistrationTourPending){
+  closeSubscriptionThanks2095();return;
+ }
+ const key=me.id+':'+pending.id;
+ if(zyroThanksKey2095===key&&zyroThanksDialog2095?.open)return;
+ if(document.querySelector('dialog[open],.zyro-owner-dialog-backdrop'))return;
+ closeSubscriptionThanks2095();
+ const d=document.createElement('dialog');d.id='zyroSubscriptionThanks2095';d.setAttribute('aria-labelledby','zyroThanksTitle2095');
+ d.innerHTML='<div class="zyro-thanks-check" aria-hidden="true">✓</div><small>ZYRO 360</small><h2 id="zyroThanksTitle2095">Grazie per la tua fiducia!</h2><p>Il tuo abbonamento è attivo. Ora puoi utilizzare le funzioni incluse nel tuo piano per restare vicino alle persone che ami.</p><p>Configura i destinatari, i permessi e prova le modalità di protezione in sicurezza.</p><p data-thanks-error role="alert"></p><button type="button" data-thanks-continue>Inizia a usare Zyro 360</button>';
+ const button=d.querySelector('[data-thanks-continue]');
+ button.onclick=async()=>{
+  if(zyroThanksSaving2095||current?.me?.id!==me.id)return;
+  zyroThanksSaving2095=true;button.disabled=true;
+  try{
+   const result=await post('/api/billing/thanks/seen',{id:pending.id});
+   if(result.ok!==true)throw Error('Conferma non disponibile.');
+   if(current?.me?.id===me.id&&current.me.subscriptionThanksPending?.id===pending.id)current.me.subscriptionThanksPending=null;
+   if(zyroThanksDialog2095===d)closeSubscriptionThanks2095();
+  }catch{d.querySelector('[data-thanks-error]').textContent='Impossibile salvare la conferma. Riprova.';}
+  finally{zyroThanksSaving2095=false;button.disabled=false;}
+ };
+ d.addEventListener('cancel',e=>{e.preventDefault();button.click();});
+ document.body.append(d);zyroThanksDialog2095=d;zyroThanksKey2095=key;
+ try{d.showModal();}catch{closeSubscriptionThanks2095();}
+}
 function renderBillingActions(){
  const android=window.ZyroBillingSupported===true&&hasZyroNativeBridge();
  const ready=!!current?.billingReady;

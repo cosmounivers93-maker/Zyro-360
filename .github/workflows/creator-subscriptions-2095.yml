@@ -1,0 +1,17 @@
+name: Zyro 2095 - Abbonamenti e conferma acquisto
+on:
+  push:
+    branches: [fix/creator-subscriptions-2095]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --check server.mjs && node --check play-billing.mjs && node --check public/app.js
+      - run: node --test test/creator-subscriptions-2095.test.mjs test/play-billing-products.test.mjs
+      - run: node test/registration-terms-2093.test.mjs

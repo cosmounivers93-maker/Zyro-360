@@ -60,7 +60,7 @@ export class GooglePlayApi{
  }
 }
 export class PlayBilling{
- constructor({repo,google,cipher,clock=Date.now,onChange=()=>{}}){Object.assign(this,{repo,google,cipher,clock,onChange});this.cache=new Map();this.locks=new Map();this.retryAt=new Map();this.ready=true;}
+ constructor({repo,google,cipher,clock=Date.now,onChange=()=>{},onPurchase=()=>{}}){Object.assign(this,{repo,google,cipher,clock,onChange,onPurchase});this.cache=new Map();this.locks=new Map();this.retryAt=new Map();this.ready=true;}
  async init(){await this.repo.init();for(const r of await this.repo.all()){const list=this.cache.get(r.userId)||[];list.push(r);this.cache.set(r.userId,list);}}
  entitlement(userId){const time=this.clock();const rows=(this.cache.get(userId)||[]).filter(r=>r.active&&r.expiresAt>time&&r.checkedAt+900000>time);rows.sort((a,b)=>(b.plan==='unico')-(a.plan==='unico')||b.expiresAt-a.expiresAt);return rows[0]||null;}
  async refreshUser(id){this.cache.set(id,await this.repo.user(id));this.onChange(id);}
@@ -93,7 +93,13 @@ export class PlayBilling{
   await this.repo.put(row);
   // Reverify the linked receipt so a replaced Family plan cannot outlive an upgrade/downgrade.
   if(purchase.linkedPurchaseToken){const old=await this.repo.get(digest(purchase.linkedPurchaseToken));if(old){try{const prior=await this.google.get(purchase.linkedPurchaseToken);const priorData=evaluatePurchase(prior,userId,this.clock());await this.repo.put({...old,...priorData,checkedAt:this.clock()});}catch{await this.repo.put({...old,active:false,checkedAt:this.clock()});}}}
-  await this.refreshUser(userId);return {active:data.active,plan:data.plan,expiresAt:data.expiresAt,state:data.state,autoRenew:data.autoRenew};
+  await this.refreshUser(userId);
+  // Only a newly activated, recently started verified receipt; never a recurring sweep or old restore.
+  const started=Date.parse(purchase.startTime);
+  if(data.active&&existing?.active!==true&&Number.isFinite(started)&&started<=this.clock()+60000&&started>=this.clock()-86400000){
+   try{this.onPurchase(userId,key,data);}catch{/* A thank-you UI must never break verified access. */}
+  }
+  return {active:data.active,plan:data.plan,expiresAt:data.expiresAt,state:data.state,autoRenew:data.autoRenew};
  }
  async sweep(){if(this.sweeping)return;this.sweeping=true;try{for(const row of await this.repo.due(this.clock())){if((this.retryAt.get(row.tokenHash)||0)>this.clock())continue;try{await this.verify(row.userId,this.cipher.decrypt(row.encryptedToken));this.retryAt.delete(row.tokenHash);}catch{this.retryAt.set(row.tokenHash,this.clock()+300000);}}}finally{this.sweeping=false;}}
 }

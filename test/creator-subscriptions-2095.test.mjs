@@ -1,0 +1,52 @@
+import fs from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {isIP} from 'node:net';
+import {PlayBilling,accountId} from '../play-billing.mjs';
+const server=fs.readFileSync('server.mjs','utf8');
+const app=fs.readFileSync('public/app.js','utf8');
+test('subscription data is protected by the server owner middleware and excludes gifts and receipt secrets',()=>{
+ const start=server.indexOf("app.get('/api/admin/subscriptions',"),end=server.indexOf("app.post('/api/billing/thanks/seen'",start);
+ assert.ok(start>=0&&end>start);
+ let path,middleware,handler;
+ const mockApp={get(p,...args){path=p;middleware=args.slice(0,-1);handler=args.at(-1);}};
+ const auth=()=>{},owner=()=>{};
+ const db={users:{a:{id:'a',name:'Abbonato'},b:{id:'b',name:'Regalo',premiumGiftLifetime:true},c:{id:'c',name:'Scaduto'}}};
+ const receipt={productId:'zyro360_unico',expiresAt:Date.now()+1000,autoRenew:true,state:'SUBSCRIPTION_STATE_ACTIVE',encryptedToken:'never expose',tokenHash:'never expose'};
+ new Function('app','requireAuth','requireOwner','billingReady','db','paidReceipt','publicProfileId','now',server.slice(start,end))(mockApp,auth,owner,()=>true,db,u=>u.id==='a'?receipt:null,u=>'P-'+u.id,Date.now);
+ assert.equal(path,'/api/admin/subscriptions');assert.deepEqual(middleware,[auth,owner]);
+ let result;
+ handler({}, {set(){return this},json(x){result=x}});
+ assert.equal(result.count,1);assert.equal(result.users[0].name,'Abbonato');
+ assert.ok(!JSON.stringify(result).includes('never expose'));
+});
+test('new verified receipt thanks once, no repeat for renewals or old restored purchase',async()=>{
+ const time=Date.now(),uid='test-user',rows=new Map(),events=[];
+ let purchase;
+ const repo={async get(k){return rows.get(k)},async put(v){rows.set(v.tokenHash,{...v})},async user(id){return [...rows.values()].filter(x=>x.userId===id)}};
+ const google={async get(){return purchase},async acknowledge(){}};
+ const billing=new PlayBilling({repo,google,cipher:{encrypt:()=> 'sealed'},clock:()=>time,onPurchase:(...args)=>events.push(args)});
+ const valid=(start,expiry=time+86400000)=>({startTime:new Date(start).toISOString(),externalAccountIdentifiers:{obfuscatedExternalAccountId:accountId(uid)},subscriptionState:'SUBSCRIPTION_STATE_ACTIVE',acknowledgementState:'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',lineItems:[{productId:'zyro360_unico',offerDetails:{basePlanId:'unico-mensile'},autoRenewingPlan:{autoRenewEnabled:true},expiryTime:new Date(expiry).toISOString()}]});
+ purchase=valid(time-1000);await billing.verify(uid,'new-receipt-123456789');assert.equal(events.length,1);
+ await billing.verify(uid,'new-receipt-123456789');assert.equal(events.length,1);
+ purchase=valid(time-3*86400000);await billing.verify(uid,'old-restore-123456789');assert.equal(events.length,1);
+ purchase=valid(time-1000,time-100);await billing.verify(uid,'expired-receipt-123456789');assert.equal(events.length,1);
+});
+test('Render IP extraction accepts public edge address and rejects untrusted or ambiguous forwarding',()=>{
+ const a=server.indexOf('function normalizedClientIp('),b=server.indexOf('function notifyAdminUsers(',a);
+ const get=new Function('isIP','process',server.slice(a,b)+'\nreturn visitorIp;')(isIP,{env:{RENDER:'true'}});
+ const req=(peer,headers)=>({socket:{remoteAddress:peer},headers});
+ assert.equal(get(req('10.0.0.3',{'cf-ray':'test','cf-connecting-ip':'8.8.8.8'})),'8.8.8.8');
+ assert.equal(get(req('9.9.9.9',{'cf-ray':'test','rndr-id':'test','cf-connecting-ip':'8.8.8.8'})),'8.8.8.8');
+ assert.equal(get(req('10.0.0.3',{'cf-ray':'test','rndr-id':'test','x-forwarded-for':'8.8.4.4'})),'8.8.4.4');
+ assert.equal(get(req('10.0.0.3',{'cf-ray':'test','rndr-id':'test','x-forwarded-for':'8.8.4.4, 9.9.9.9'})),null);
+ assert.equal(get(req('10.0.0.3',{'x-forwarded-for':'8.8.4.4'})),null);
+ assert.equal(get(req('9.9.9.9',{'cf-ray':'test','cf-connecting-ip':'8.8.8.8'})),null);
+ assert.equal(get(req('10.0.0.3',{'cf-ray':'test','cf-connecting-ip':'192.168.1.1'})),null);
+});
+test('thank-you UI is driven by server state; creator controls are explicitly owner guarded',()=>{
+ assert.ok(app.includes("me?.subscriptionThanksPending"));
+ assert.ok(app.includes("post('/api/billing/thanks/seen',{id:pending.id})"));
+ assert.ok(app.includes("me?.isOwner!==true"));
+ assert.ok(app.includes("api('/api/admin/subscriptions'"));
+});

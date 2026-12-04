@@ -349,7 +349,7 @@ function stateFor(id) {
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteLockContacts:familyActive(me)?(me.pickRemoteLockContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
-  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
+  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 function pushState(id) { const payload = { type: 'state', data: stateFor(id) }; for (const ws of connections(id)) sendSocket(ws, payload); }
@@ -449,12 +449,21 @@ function visitorIp(req){
  if(process.env.RENDER==='true'){
   // Render public ingress is Cloudflare + internal load balancers. Trust only
   // that deployment path, not arbitrary client-supplied X-Forwarded-For values.
-  if(!peer||publicClientIp(peer)||typeof req.headers['cf-ray']!=='string')return null;
+  // Render may use public-address load balancers; the earlier private-only
+  // check discarded legitimate ingress. Require Render's request marker as
+  // well as Cloudflare's marker when accepting a public proxy peer.
+  const renderIngress=typeof req.headers['rndr-id']==='string'&&req.headers['rndr-id'].length>0;
+  if(!peer||typeof req.headers['cf-ray']!=='string'||(publicClientIp(peer)&&!renderIngress))return null;
   const cf=publicClientIp(req.headers['cf-connecting-ip']);
   // Cloudflare Pseudo IPv4 can preserve the original visitor IPv6 here.
   if(cf)return cf;
   const raw=normalizedClientIp(req.headers['cf-connecting-ip']);
   if(raw&&isIP(raw)===4&&Number(raw.split('.')[0])>=240)return publicClientIp(req.headers['cf-connecting-ipv6']);
+  // Render documents X-Forwarded-For for public ingress. Accept its single
+  // public entry only when both ingress markers are present; reject ambiguous
+  // chains rather than trusting a client-controlled leftmost value.
+  const forwarded=req.headers['x-forwarded-for'];
+  if(renderIngress&&typeof forwarded==='string'&&!forwarded.includes(','))return publicClientIp(forwarded);
   return null;
  }
  // Outside Render ignore forwarded headers. Direct public connections only.
@@ -675,7 +684,11 @@ app.post('/api/settings/device',requireAuth,limit,(req,res)=>{
  const device=deviceForRequest(req);
  req.user.lastDevice=device;save();notifyAdminUsers();res.json({ok:true});
 });
-app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{res.set('Cache-Control','no-store');res.json({ip:visitorIp(req),source:process.env.RENDER==='true'?'render-cloudflare':'direct',checkedAt:now()});});
+app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const ip=visitorIp(req);
+ res.json({ip,source:ip?(process.env.RENDER==='true'?'render-ingress':'direct'):'unavailable',checkedAt:now()});
+});
 app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.set('Cache-Control','no-store');
  res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user)});
@@ -691,6 +704,20 @@ app.post('/api/admin/role',requireAuth,requireAdmin,requireOwner,limit,(req,res)
  recordAction(enabled?'admin-grant':'admin-revoke',req.user.id,userId);
  save();pushState(userId);notifyAdminUsers();
  res.json({ok:true,user:adminUser(u)});
+});
+// The list contains only verified subscription entitlements, never gifts or payment tokens.
+app.get('/api/admin/subscriptions',requireAuth,requireOwner,(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(!billingReady())return res.status(503).json({error:'Verifica Google Play temporaneamente non disponibile.'});
+ const users=Object.values(db.users).flatMap(u=>{
+  const receipt=paidReceipt(u);
+  return receipt?[{id:u.id,name:u.name,profileId:publicProfileId(u),productId:receipt.productId,expiresAt:receipt.expiresAt,autoRenew:receipt.autoRenew,state:receipt.state}]:[];
+ }).sort((a,b)=>a.name.localeCompare(b.name,'it'));
+ res.json({count:users.length,users,updatedAt:now()});
+});
+app.post('/api/billing/thanks/seen',requireAuth,(req,res)=>{
+ if(req.user.subscriptionThanksPending?.id===req.body?.id){delete req.user.subscriptionThanksPending;save();}
+ res.set('Cache-Control','no-store').json({ok:true});
 });
 app.get('/api/admin/overview',requireAuth,requireAdmin,(req,res)=>{
  const users=Object.values(db.users),messages=Object.values(db.messages||{});
@@ -2427,7 +2454,12 @@ async function initializeBilling(){
  catch{throw Error('Configurazione del service account Google Play non valida.');}
  if(!credentials.client_email||!credentials.private_key)throw Error('Configura il service account Google Play sul server.');
  const cipher=createTokenCipher(process.env.GOOGLE_PLAY_TOKEN_KEY);
- const instance=new PlayBilling({repo:new PlayRepository(pgPool),google:new GooglePlayApi(credentials),cipher,onChange:id=>refreshRelated(id)});
+ const instance=new PlayBilling({repo:new PlayRepository(pgPool),google:new GooglePlayApi(credentials),cipher,
+  onChange:id=>{refreshRelated(id);if(ADMIN_ID)for(const ws of connections(ADMIN_ID))sendSocket(ws,{type:'admin-users-changed'});},
+  onPurchase:(id,key)=>{
+   const u=db.users[id];if(!u||u.subscriptionThanksLastReceipt===key)return;
+   u.subscriptionThanksLastReceipt=key;u.subscriptionThanksPending={id:token(12),at:now()};save();pushState(id);
+  }});
  await instance.init();
  // Check that credentials can obtain a token before exposing purchase buttons.
  await instance.google.accessToken();

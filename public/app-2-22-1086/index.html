@@ -614,6 +614,23 @@ html body #zyroTour2079 [data-actions] button{min-height:50px;border-radius:16px
 html body #zyroTour2079 [data-actions] button[data-next]{background:linear-gradient(125deg,#345d9e,#7152be)!important;color:white!important;-webkit-text-fill-color:white!important;border-color:transparent}
 #zyroTour2079 button:disabled{opacity:.45}
 
+
+/* 2095: creator-only verified subscriptions and first purchase acknowledgement */
+.zyro-creator-subs{margin:12px 0;display:grid;gap:10px}
+.zyro-creator-subs-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:16px;border:1px solid #c5d5ea;border-radius:17px;background:linear-gradient(135deg,#f8fbff,#e2e8fc);color:#34518a;font-weight:750;text-align:left}
+.zyro-creator-subs-toggle strong{font-size:25px;color:#6251af}
+.zyro-creator-sub-row{display:flex;flex-direction:column;gap:6px;border:1px solid #d5deed;background:#ffffffa8;padding:12px 14px;border-radius:14px;overflow-wrap:anywhere}
+.zyro-creator-sub-row small{color:#485b78;font-size:12px}
+html body #zyroSubscriptionThanks2095{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(90vw,410px);max-height:88dvh;overflow:auto;padding:28px 24px;border:1px solid #fff;border-radius:26px;background:linear-gradient(145deg,#fafcff,#e6eaff 65%,#def3ed);color:#34456c;text-align:center;box-shadow:0 20px 60px #25386655}
+#zyroSubscriptionThanks2095::backdrop{background:#263b6599}
+#zyroSubscriptionThanks2095 .zyro-thanks-check{margin:0 auto 15px;display:grid;place-items:center;width:75px;height:75px;border-radius:50%;background:#d6f2e5;color:#23795c;font-size:43px;font-weight:800}
+#zyroSubscriptionThanks2095 small{color:#6051aa;font-weight:800;letter-spacing:.1em}
+#zyroSubscriptionThanks2095 h2{color:#344b83;font-size:27px;line-height:1.2;margin:14px 0}
+#zyroSubscriptionThanks2095 p{color:#435675;font-size:15px;line-height:1.55}
+#zyroSubscriptionThanks2095 [data-thanks-error]{color:#a12940;font-size:13px}
+#zyroSubscriptionThanks2095 [data-thanks-continue]{width:100%;min-height:50px;border:0;border-radius:16px;background:linear-gradient(125deg,#345d9e,#7152be);color:#fff;font-size:15px;font-weight:750;padding:12px}
+#zyroSubscriptionThanks2095 button:disabled{opacity:.55}
+
 /* 2094: readable legal documents inside the existing onboarding dialog. */
 html body #zyroTour2079[data-legal-mode] main{justify-content:flex-start;text-align:left;padding:8px 22px 18px;gap:12px}
 #zyroTour2079 [hidden]{display:none!important}
@@ -1220,7 +1237,7 @@ html body #zyroAdminPanel #adminRecoveryRequests:not([hidden]){display:grid;gap:
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<script src="/app.js?v=3.0.2094-inline-legal" defer></script>
+<script src="/app.js?v=3.0.2095-creator-subscriptions" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=3" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
