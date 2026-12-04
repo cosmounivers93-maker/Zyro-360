@@ -3510,7 +3510,7 @@ async function init(){
   });
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
-    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
+    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');if(watchId!==null)navigator.geolocation?.clearWatch(watchId);watchId=null;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;closeZyroTour2079();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
   if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2093-registration-terms').catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
@@ -3657,7 +3657,7 @@ function showZyroTour2079(){
  const legal=document.createElement('section');
  legal.setAttribute('data-registration-terms','2093');
  legal.style.cssText='display:flex;flex-direction:column;gap:12px;width:100%;text-align:left;color:#31456b;';
- legal.innerHTML='<p style="margin:0">Prima di iniziare, leggi i documenti ufficiali di ZYRO 360. L’app non sostituisce i servizi di emergenza: in caso di pericolo chiama il 112.</p><p style="margin:0"><a href="/terms.html" target="_blank" rel="noopener noreferrer">Leggi i Termini e condizioni</a></p><p style="margin:0"><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Leggi l’informativa Privacy</a></p><label style="display:flex;align-items:flex-start;gap:10px;font-weight:600"><input type="checkbox" data-accept-terms style="flex:none;width:22px;height:22px;accent-color:#5273c7">Dichiaro di aver letto e accetto i Termini e condizioni e di aver preso visione dell’informativa Privacy.</label><button type="button" data-legal-retry hidden>Riprova a caricare i documenti</button>';
+ legal.innerHTML='<p style="margin:0">Prima di iniziare, leggi i documenti ufficiali di ZYRO 360. L’app non sostituisce i servizi di emergenza: in caso di pericolo chiama il 112.</p><p style="margin:0"><a href="/terms.html" target="_blank" rel="noopener noreferrer">Leggi i Termini e condizioni</a></p><p style="margin:0"><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Leggi l’informativa Privacy</a></p><label style="display:flex;align-items:flex-start;gap:10px;font-weight:600"><input type="checkbox" data-accept-terms style="flex:none;width:22px;height:22px;accent-color:#5273c7">Dichiaro di aver letto e accetto i Termini e condizioni e di aver preso visione dell’informativa Privacy.</label><button type="button" data-legal-retry hidden>Riprova a caricare i documenti</button><button type="button" data-legal-exit>Esci dall’account</button>';
  q('[data-copy]').after(legal);
  const checkbox=legal.querySelector('[data-accept-terms]');
  const retry=legal.querySelector('[data-legal-retry]');
@@ -3674,7 +3674,7 @@ function showZyroTour2079(){
   }catch{if(d.isConnected){q('[data-error]').textContent='Impossibile caricare i documenti ufficiali. Riprova.';retry.hidden=false;}}
   finally{legalBusy=false;if(index===-1&&d.isConnected)syncLegal();}
  }
- checkbox.onchange=syncLegal;retry.onclick=()=>void loadLegal();
+ checkbox.onchange=syncLegal;retry.onclick=()=>void loadLegal();legal.querySelector('[data-legal-exit]').onclick=()=>{if(!legalBusy&&current?.me?.id===account)$('logoutButton')?.click();};
  function render(){
   legal.hidden=index!==-1;legal.style.display=index===-1?'flex':'none';
   q('[data-copy]').hidden=index===-1;
