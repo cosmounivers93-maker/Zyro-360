@@ -512,6 +512,15 @@ function renderCreatorSubscriptions2095(){
  button.innerHTML='<span>Abbonamenti Google Play</span><strong>'+ (data?.count!=null?escapeHtml(data.count):'—')+'</strong>';
  button.onclick=()=>{zyroSubscriptionOpen2095=!zyroSubscriptionOpen2095;renderCreatorSubscriptions2095();if(zyroSubscriptionOpen2095&&!data)void loadCreatorSubscriptions2095();};
  section.append(button);
+ const ipButton=document.createElement('button');ipButton.type='button';ipButton.className='btn btn-outline';ipButton.textContent='Verifica IP della mia connessione';
+ const ipStatus=document.createElement('p');ipStatus.className='setting-description';ipStatus.hidden=true;
+ ipButton.onclick=async()=>{
+  ipButton.disabled=true;ipStatus.hidden=false;ipStatus.textContent='Verifica in corso…';
+  try{const x=await api('/api/admin/connection-ip',{cache:'no-store'});if(current?.me?.isOwner!==true||current.me.id!==me.id)return;ipStatus.textContent=x.ip?'IP pubblico rilevato: '+x.ip:'IP pubblico non disponibile per questa connessione.';}
+  catch{ipStatus.textContent='Verifica non disponibile.';}
+  finally{ipButton.disabled=false;}
+ };
+ section.append(ipButton,ipStatus);
  if(!zyroSubscriptionOpen2095)return;
  const info=document.createElement('p');info.className='setting-description';info.textContent='Abbonamenti attivi verificati da Google Play, distinti dagli accessi gratuiti a vita. Eventuali acquisti di prova possono essere inclusi.';section.append(info);
  if(!data){const p=document.createElement('p');p.textContent='Caricamento…';section.append(p);return;}
