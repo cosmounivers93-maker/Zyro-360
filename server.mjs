@@ -4,6 +4,7 @@ import {advancedTheftAccess} from './pick-advanced-access.mjs';
 import {notificationProfile,callPushPayload} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
+import {createGoogleFlow} from './google-auth-flow.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {eraseAccount} from './account-deletion.mjs';
 import {normalizeChatView,summarizeChat,chatPage} from './chat-view-core.mjs';
@@ -349,7 +350,7 @@ function stateFor(id) {
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteLockContacts:familyActive(me)?(me.pickRemoteLockContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
-  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
+  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 function pushState(id) { const payload = { type: 'state', data: stateFor(id) }; for (const ws of connections(id)) sendSocket(ws, payload); }
@@ -513,6 +514,68 @@ app.get('/api/map-tile/:z/:x/:y.png', requireAuth, async (req,res) => {
     mapTileCache.set(key,{bytes,expires:now()+604800000});
     res.set('Content-Type','image/png');res.set('Cache-Control','private, max-age=604800');res.send(bytes);
   } catch {res.status(502).json({error:'Mappa temporaneamente non raggiungibile.'});}
+});
+
+// Google login is deliberately disabled until real OAuth credentials and PIN pepper are configured.
+const googleFlow=createGoogleFlow({config:()=>({enabled:process.env.ZYRO_GOOGLE_AUTH_ENABLED==='true'&&pinConfigured(),clientId:process.env.ZYRO_GOOGLE_CLIENT_ID,clientSecret:process.env.ZYRO_GOOGLE_CLIENT_SECRET})});
+app.get('/api/auth/google/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:googleFlow.configured()}));
+app.post('/api/auth/google/start',limit,(req,res)=>{
+ if(!googleFlow.configured())return res.status(503).json({error:'Accesso Google non ancora configurato.'});
+ const mode=req.body?.mode,u=auth(req);
+ if(!['access','link'].includes(mode))return res.status(400).json({error:'Richiesta non valida.'});
+ if(mode==='link'&&(!u||u.bannedAt||u.googleSub))return res.status(403).json({error:'Accedi al tuo account per collegare Google.'});
+ if(mode==='access'&&u)return res.status(409).json({error:'Esci dall’account prima di accedere con Google.'});
+ // For existing accounts, linking requires password AND the current PIN (or PIN setup on older accounts).
+ if(mode==='link'){
+  if(typeof req.body.password!=='string'||req.body.password.length>128||!verifyPassword(req.body.password,u))return res.status(401).json({error:'Password non corretta.'});
+  if(u.pinHash){if(!pinCheck(req,res,u,req.body.pin))return;}
+  else if(!validPin(req.body.pin)||req.body.pin!==req.body.pinConfirm)return res.status(400).json({error:'Scegli e conferma un PIN di 4 cifre.'});
+ }
+ try{
+  const result=googleFlow.begin(mode,mode==='link'?u.id:null);
+  // A legacy user must choose a PIN before the link; store the digest, not raw credentials.
+  if(mode==='link'&&!u.pinHash){setAccountPin(u,req.body.pin);save();}
+  res.json(result);
+ }catch{res.status(429).json({error:'Impossibile avviare Google. Riprova.'});}
+});
+app.get('/api/auth/google/callback',async(req,res)=>{
+ res.set('Cache-Control','no-store').set('Referrer-Policy','no-referrer');
+ const ok=await googleFlow.callback(req.query.state,req.query.code,req.query.error);
+ res.status(ok?200:400).type('html').send('<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zyro 360</title><body style="font:17px system-ui;background:#f4f7ff;color:#32466c;padding:32px"><h1>ZYRO 360</h1><h2>'+(ok?'Identità Google verificata':'Accesso Google non completato')+'</h2><p>Torna nell’app Zyro 360 per '+(ok?'completare la procedura con il PIN.':'riprovare.')+'</p></body></html>');
+});
+app.post('/api/auth/google/status',(req,res)=>{
+ const f=googleFlow.get(req.body?.ticket);
+ if(!f)return res.status(410).json({error:'Sessione Google scaduta. Riprova.'});
+ if(f.mode==='link'&&auth(req)?.id!==f.ownerId)return res.status(403).json({error:'Account non autorizzato.'});
+ if(f.status!=='verified')return res.json({status:f.status});
+ const p=f.identity,u=Object.values(db.users).find(x=>x.googleSub===p.sub),emailOwner=Object.values(db.users).find(x=>x.email===p.email);
+ return res.json({status:'verified',name:cleanText(p.name,36),email:p.email,kind:f.mode==='link'?'link':u?'login':emailOwner?'existing':'register'});
+});
+app.post('/api/auth/google/cancel',(req,res)=>{googleFlow.cancel(req.body?.ticket);res.json({ok:true});});
+app.post('/api/auth/google/finish',limit,(req,res)=>{
+ if(!googleFlow.configured())return res.status(503).json({error:'Accesso Google non disponibile.'});
+ const f=googleFlow.get(req.body?.ticket);
+ if(!f||f.status!=='verified')return res.status(410).json({error:'Sessione Google scaduta. Riprova.'});
+ const p=f.identity,users=Object.values(db.users),linked=users.find(x=>x.googleSub===p.sub),emailOwner=users.find(x=>x.email===p.email);
+ if(f.mode==='link'){
+  const u=auth(req);
+  if(!u||u.id!==f.ownerId||u.bannedAt||deletingAccounts.has(u.id)||!u.pinHash||u.email!==p.email||linked&&linked.id!==u.id||u.googleSub&&u.googleSub!==p.sub)return res.status(409).json({error:'Collegamento non consentito. Usa l’account Google con la stessa email.'});
+  if(!pinCheck(req,res,u,req.body.pin))return;
+  u.googleSub=p.sub;googleFlow.cancel(req.body.ticket);save();pushState(u.id);return res.json({ok:true});
+ }
+ if(auth(req))return res.status(409).json({error:'Esci dall’account corrente prima di continuare.'});
+ if(linked){
+  if(linked.bannedAt||deletingAccounts.has(linked.id)||!linked.pinHash)return res.status(403).json({error:'Account non disponibile.'});
+  if(!pinCheck(req,res,linked,req.body.pin))return;
+  googleFlow.cancel(req.body.ticket);auditLogin(req,linked);loginUser(res,linked.id);notifyAdminUsers();return res.json({ok:true});
+ }
+ if(emailOwner)return res.status(409).json({error:'Email già registrata. Accedi con password e PIN e collega Google dal profilo.'});
+ const name=cleanText(req.body.name,36),password=String(req.body.password||'');
+ if(name.length<2||password.length<10||password.length>128||password!==req.body.passwordConfirm||!validPin(req.body.pin)||req.body.pin!==req.body.pinConfirm)return res.status(400).json({error:'Inserisci nome, password di sicurezza e conferma, PIN di quattro cifre e conferma.'});
+ if(!/^\S+@\S+\.\S+$/.test(p.email))return res.status(400).json({error:'Email Google non valida.'});
+ const id=token(12),salt=token(16),u={id,name,profileNamePrefix:profileSlug(name),email:p.email,salt,passwordHash:passwordHash(password,salt),googleSub:p.sub,createdAt:now(),firstRegistrationTourPending:true,sharing:false,pushSubs:[],gpsRecipients:[],sosRecipients:[],sosAudioConsent:false,avatar:null};
+ setAccountPin(u,req.body.pin);db.users[id]=u;
+ googleFlow.cancel(req.body.ticket);auditLogin(req,u);u.registrationIp=u.lastLoginIp;u.registrationDevice=u.lastDevice;loginUser(res,id);notifyAdminUsers();res.json({ok:true});
 });
 
 app.get('/api/account-pin/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:pinFeature()}));
@@ -1921,6 +1984,17 @@ app.post('/api/settings/sos-recipients', requireAuth, limit, (req,res)=> {
   // added back later, the owner must explicitly re-enable audio for them.
   req.user.sosAudioRecipients=(req.user.sosAudioRecipients||[]).filter(id=>chosen.includes(id));
   save();refreshRelated(req.user.id);res.json({ok:true,recipients:chosen});
+});
+app.post('/api/profile/name',requireAuth,limit,(req,res)=>{
+ const u=req.user;
+ if(typeof req.body?.name!=='string')return res.status(400).json({error:'Inserisci un nome valido.'});
+ const name=cleanText(req.body.name,36);
+ if(name.length<2)return res.status(400).json({error:'Il nome deve contenere almeno due caratteri.'});
+ if(name===u.name)return res.json({ok:true,name:u.name,nameChangedAt:u.nameChangedAt||0});
+ if(Number(u.nameChangedAt||0)+7*86400e3>now())return res.status(429).json({error:'Puoi cambiare il nome una volta ogni sette giorni.'});
+ // Preserve the registered public ID prefix and all internal IDs/receipts/roles.
+ if(!u.profileNamePrefix)u.profileNamePrefix=profileSlug(u.name);
+ u.name=name;u.nameChangedAt=now();save();refreshRelated(u.id);notifyAdminUsers();res.json({ok:true,name,nameChangedAt:u.nameChangedAt});
 });
 app.post('/api/profile/avatar',requireAuth,limit,(req,res)=>{
   const avatar=req.body.avatar;
