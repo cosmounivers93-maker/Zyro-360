@@ -821,6 +821,7 @@ const reportMessaging=installReportMessaging({
  }
 });
 installPrioritySupport({app,getDb:()=>db,requireAuth,requireAdmin,limit,now,token,save,recordAction,
+ staffIdentity:u=>{const {id,name,email,profileId,registrationIp,lastLoginIp}=adminUser(u);return {id,name,email,profileId,registrationIp,lastLoginIp};},
  notify:(id,type)=>{
   const recipients=id?(db.users[id]?[id]:[]):adminIds();
   for(const recipient of recipients)for(const ws of connections(recipient))sendSocket(ws,{type});
