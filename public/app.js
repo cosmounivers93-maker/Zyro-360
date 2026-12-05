@@ -408,7 +408,7 @@ function setState(data){
   const prev = current;
   current=data;
   // Never reuse the authenticated chat directory after a profile switch.
-  if(prev?.me?.id!==data.me.id){clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
+  if(prev?.me?.id!==data.me.id){++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
   if(data.billingReady&&window.ZyroBillingSupported&&prev?.me?.id!==data.me.id)void zyroNativeRequest('billing-sync').catch(()=>{});
   void syncDeviceInfo();
   // Revoking explicit opt-in stops ongoing live audio locally as well.
@@ -1190,10 +1190,11 @@ function openChat(type,id){
 const journeyChatBusy2113=new Set();
 function journeyChatCard2113(m){
  const i=m.journeyInvite;if(!i)return '';
+ const live=(current?.journeys||[]).find(j=>j.id===i.id&&j.userId===i.ownerId);const phase=live?.status||i.phase;
  const mine=m.from===current?.me?.id,pending=i.status==='pending',accepted=i.status==='accepted';
  const status=pending?(mine?'In attesa di risposta':'Risposta richiesta'):accepted?'Accompagnamento accettato':i.status==='declined'?'Richiesta rifiutata':i.status==='arrived'?'Arrivo confermato':i.status==='cancelled'?'Percorso terminato':'Richiesta non più disponibile';
  const btn=(label,choice,cls)=>'<button type="button" class="zp-invite-btn '+cls+'" data-journey-chat-id="'+escapeHtml(m.id)+'" data-journey-chat-choice="'+choice+'"'+(journeyChatBusy2113.has(i.id)?' disabled aria-busy="true"':'')+'>'+label+'</button>';
- return '<section class="zp-invite zp-invite-2110" data-state="'+(pending?'pending':accepted?'accepted':'unavailable')+'"><div class="zp-invite-head"><span class="zp-invite-symbol" aria-hidden="true">↗</span><strong>Accompagnami</strong></div><span class="zp-invite-state" role="status">'+status+'</span>'+(pending&&!mine?'<p>Accetta la richiesta. Il viaggio inizierà quando il mittente premerà Avvia accompagnami.</p><div class="zp-invite-actions">'+btn('Accompagna','yes','yes')+btn('Non accompagnare','no','no')+'</div>':accepted&&!mine?(i.phase==='requested'?'<p>In attesa della partenza del mittente.</p>':'<p>Puoi vedere il percorso nella modalità Accompagnami.</p>')+btn('Smetti di seguire','no','revoke'):'')+'</section>';
+ return '<section class="zp-invite zp-invite-2110" data-state="'+(pending?'pending':accepted?'accepted':'unavailable')+'"><div class="zp-invite-head"><span class="zp-invite-symbol" aria-hidden="true">↗</span><strong>Accompagnami</strong></div><span class="zp-invite-state" role="status">'+status+'</span>'+(pending&&!mine?'<p>Accetta la richiesta. Il viaggio inizierà quando il mittente premerà Avvia accompagnami.</p><div class="zp-invite-actions">'+btn('Accompagna','yes','yes')+btn('Non accompagnare','no','no')+'</div>':accepted&&!mine?(phase==='requested'?'<p>In attesa della partenza del mittente.</p>':'<p>Puoi vedere il percorso nella modalità Accompagnami.</p>')+btn('Smetti di seguire','no','revoke'):'')+'</section>';
 }
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
@@ -2757,7 +2758,7 @@ async function answerJourney(button){
  toast(yes?'Richiesta accettata. Attendi l’avvio del viaggio.':'Accompagnamento non condiviso. Nessuna posizione del percorso visibile.');
 }
 let journeySearchSequence2110=0,journeyCandidate2115=null,journeyActionBusy2115=false;
-function syncJourneyChoice2115(){const c=journeyCandidate2115;$('journeyConfirmAddress2115').disabled=c?.kind!=='address';$('journeyConfirmGps2115').disabled=c?.kind!=='gps';}
+function syncJourneyChoice2115(){const c=journeyCandidate2115,a=$('journeyConfirmAddress2115'),g=$('journeyConfirmGps2115');if(a)a.disabled=c?.kind!=='address';if(g)g.disabled=c?.kind!=='gps';}
 function stageJourney2115(item,kind){if(!mapValidPoint(item))return;journeyCandidate2115={item,kind,owner:current?.me?.id};journeyTarget=null;journeyAddressChoice=null;$('journeyDestination').value='';$('journeyTargetInfo').textContent='Selezionato: '+String(item.label||'Posizione GPS')+' · conferma per continuare.';syncJourneyChoice2115();}
 function commitJourney2115(kind){const c=journeyCandidate2115;if(!c||c.kind!==kind||c.owner!==current?.me?.id)throw Error('Cerca prima la destinazione.');if(kind==='gps'){const a=c.item.address||{};for(const [id,value] of [['journeyStreet',a.street],['journeyCity',a.city],['journeyPostal',a.postcode]])$(id).value=value||'';}confirmJourneyAddress2110(c.item);journeyCandidate2115=null;syncJourneyChoice2115();$('journeyAddressResults').hidden=true;}
 async function journeyGps2115(){requireFamilyPlan();const seq=++journeySearchSequence2110,who=current?.me?.id,button=$('journeyUseCurrent2109');journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;$('journeyDestination').value='';$('journeyAddressResults').hidden=true;syncJourneyChoice2115();button.disabled=true;$('journeyFindAddress').disabled=true;$('journeyTargetInfo').textContent='Ricerca posizione GPS…';try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,()=>no(Error('GPS non disponibile. Controlla i permessi.')),{enableHighAccuracy:true,maximumAge:0,timeout:15000}));if(seq!==journeySearchSequence2110||who!==current?.me?.id)return;if(!Number.isFinite(p.coords.accuracy)||p.coords.accuracy>50)throw Error('Posizione poco precisa. Riprova all’aperto.');const item={lat:p.coords.latitude,lon:p.coords.longitude,label:'Posizione GPS · indirizzo non disponibile'};try{const a=await zyroNativeRequest('position-reverse-2109',item);if(a?.ok&&a.address){item.address=a.address;item.label=[a.address.street,a.address.city,a.address.postcode].filter(Boolean).join(', ')||item.label;}}catch{}if(seq===journeySearchSequence2110&&who===current?.me?.id)stageJourney2115(item,'gps');}catch(e){if(seq===journeySearchSequence2110){$('journeyTargetInfo').textContent=e.message;throw e;}}finally{if(seq===journeySearchSequence2110){button.disabled=false;$('journeyFindAddress').disabled=false;}}}
@@ -2862,7 +2863,7 @@ async function v15JourneyStart(){
  const dueAt=etaInput.value?new Date(etaInput.value).getTime():null;
  if(dueAt!==null&&(!Number.isSafeInteger(dueAt)||dueAt<Date.now()+5*60000||dueAt>253402300799999))
   throw Error('Scegli una data e un orario di arrivo validi, almeno 5 minuti da adesso.');
- if(!journeyTarget)throw Error('Prima seleziona un indirizzo o conferma un punto sulla mappa.');
+ if(!journeyTarget||!destination)throw Error('Prima cerca e conferma il percorso oppure la posizione attuale.');
  if(journeyActionBusy2115)return;journeyActionBusy2115=true;$('journeyStart').disabled=true;
  try{const result=await post('/api/journey/start',{destination,recipients,destinationPoint:journeyTarget,...(dueAt===null?{}:{dueAt})});
  await refresh();
@@ -3677,7 +3678,7 @@ async function init(){
      if(!response?.ok)throw Error('Risposta non confermata dal server.');
      if(current?.me?.id!==who||chatHistory.room!==room)return;
      for(const msg of chatHistory.messages)if(msg.journeyInvite?.id===i.id)msg.journeyInvite.status=yes?'accepted':'declined';
-     toast(yes?'Accompagnamento accettato.':'Non seguirai il percorso.');
+     toast(yes?'Accompagnamento accettato. Se il viaggio non è ancora iniziato, attendi la partenza.':'Non seguirai il percorso.');
      await refresh();await loadChat();
     }catch(error){if(current?.me?.id===who&&chatHistory.room===room)try{await loadChat();}catch{}throw error;}
     finally{journeyChatBusy2113.delete(i.id);if(current?.me?.id===who&&chatHistory.room===room)renderChatHistory();}
