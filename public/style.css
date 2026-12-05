@@ -1205,3 +1205,13 @@ html[data-theme="light"] body #appScreen .zyro-plan-card strong{color:#293263!im
 html[data-theme="light"] body #appScreen .zyro-plan-card p,
 html[data-theme="light"] body #appScreen .zyro-plan-card li{color:#53628a!important}
 @media (prefers-reduced-motion:reduce){html[data-theme="light"] body #appScreen *,html[data-theme="light"] body #appScreen *::before,html[data-theme="light"] body #appScreen *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* 2115 hotfix: the native modes navigator sets this flag on non-selected
+   siblings. Its concealment must outrank later injected SOS card layouts.
+   Do not change DOM ownership, listeners, enabled/armed state or services. */
+html[data-theme] body #appScreen #modesView[data-zyro-mode-page="sosRecipientsPanel"] #sosRecipientsPanel [data-zm2075-hidden="1"],
+html[data-theme] body #appScreen #modesView[data-zyro-mode-page="sosRecipientsPanel"] #sosRecipientsPanel :is(#zyroQuickSos2006,#zyroShakeSos2001,#zyroBackTap2071Panel)[data-zm2075-hidden="1"] {
+  display:none !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
