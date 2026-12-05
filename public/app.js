@@ -1882,8 +1882,13 @@ function pinDialog(title,description,fields,submitText='Continua',requestAction=
  });
 }
 const newPinFields=()=>[{key:'pin',label:'Scegli un PIN a 4 cifre',pin:true,new:true},{key:'pinConfirm',label:'Conferma PIN',pin:true,new:true}];
+function reservedRegistrationEmail(value){
+ const local=String(value??'').trim().split('@',1)[0].normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+ return /^(zyro|domino)/.test(local);
+}
 async function loginWithAccountPin(mode,payload){
  if(mode==='register'){
+  if(reservedRegistrationEmail(payload.email))throw Error('Tipo di email non valida.');
   const config=await api('/api/account-pin/config');accountPinEnabled=config.enabled===true;
   if(accountPinEnabled){
    // If configuration became available only after submit, reveal the fields
@@ -2017,6 +2022,7 @@ async function googleAccess2096(mode){
   if(result.kind==='existing')throw Error('Email già registrata: accedi con password e PIN, poi collega Google dal profilo.');
   let credentials;
   if(result.kind==='register'){
+   if(reservedRegistrationEmail(result.email))throw Error('Tipo di email non valida.');
    credentials=await pinDialog('Crea il tuo account Zyro 360','Email verificata: '+result.email+'. Imposta una password di sicurezza per il recupero e lo sblocco antifurto, e il PIN obbligatorio.',[
     {key:'name',label:'Nome visualizzato',type:'text',value:result.name,max:36},
     {key:'newValue',label:'Password di sicurezza (min. 10 caratteri)',new:true},

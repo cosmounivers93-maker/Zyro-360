@@ -37,7 +37,8 @@ test('Google completion always checks PIN and never auto-links an existing email
  const users={},db={users};
  let flow={mode:'access',status:'verified',identity:{sub:'g1',email:'test@example.com',name:'Test'}};
  let logged=null,notify=0;
- const deps={app,limit:()=>{},googleFlow:{configured:()=>true,get:()=>flow,cancel:()=>{}},db,auth:()=>null,deletingAccounts:new Set(),pinCheck:(req,res,u,pin)=>pin==='4827',validPin:pin=>/^\d{4}$/.test(pin||''),setAccountPin:(u,pin)=>{u.pinHash='hashed:'+pin},save:()=>{},pushState:()=>{},auditLogin:()=>{},loginUser:(_,id)=>logged=id,notifyAdminUsers:()=>notify++,cleanText:(s,n)=>String(s||'').trim().slice(0,n),token:()=>crypto.randomUUID(),profileSlug:s=>s.toUpperCase(),passwordHash:()=> 'hashed',now:Date.now};
+ const reservedRegistrationEmail=new Function(source.slice(source.indexOf('function reservedRegistrationEmail('),source.indexOf('// Google login is deliberately disabled'))+';return reservedRegistrationEmail;')();
+ const deps={reservedRegistrationEmail,app,limit:()=>{},googleFlow:{configured:()=>true,get:()=>flow,cancel:()=>{}},db,auth:()=>null,deletingAccounts:new Set(),pinCheck:(req,res,u,pin)=>pin==='4827',validPin:pin=>/^\d{4}$/.test(pin||''),setAccountPin:(u,pin)=>{u.pinHash='hashed:'+pin},save:()=>{},pushState:()=>{},auditLogin:()=>{},loginUser:(_,id)=>logged=id,notifyAdminUsers:()=>notify++,cleanText:(s,n)=>String(s||'').trim().slice(0,n),token:()=>crypto.randomUUID(),profileSlug:s=>s.toUpperCase(),passwordHash:()=> 'hashed',now:Date.now};
  new Function(...Object.keys(deps),source.slice(start,end))(...Object.values(deps));
  const submit=body=>{let result;const res={code:200,status(c){this.code=c;return this},json(x){result=x;return this}};handler({body},res);return {code:res.code,result}};
  const base={ticket:'ticket',name:'Test',password:'long-password',passwordConfirm:'long-password'};

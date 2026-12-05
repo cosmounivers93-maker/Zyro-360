@@ -517,6 +517,10 @@ app.get('/api/map-tile/:z/:x/:y.png', requireAuth, async (req,res) => {
   } catch {res.status(502).json({error:'Mappa temporaneamente non raggiungibile.'});}
 });
 
+function reservedRegistrationEmail(value){
+ const local=String(value??'').trim().split('@',1)[0].normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+ return /^(zyro|domino)/.test(local);
+}
 // Google login is deliberately disabled until real OAuth credentials and PIN pepper are configured.
 const googleFlow=createGoogleFlow({config:()=>({enabled:process.env.ZYRO_GOOGLE_AUTH_ENABLED==='true'&&pinConfigured(),clientId:process.env.ZYRO_GOOGLE_CLIENT_ID,clientSecret:process.env.ZYRO_GOOGLE_CLIENT_SECRET})});
 app.get('/api/auth/google/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:googleFlow.configured()}));
@@ -550,6 +554,7 @@ app.post('/api/auth/google/status',(req,res)=>{
  if(f.mode==='link'&&auth(req)?.id!==f.ownerId)return res.status(403).json({error:'Account non autorizzato.'});
  if(f.status!=='verified')return res.json({status:f.status});
  const p=f.identity,u=Object.values(db.users).find(x=>x.googleSub===p.sub),emailOwner=Object.values(db.users).find(x=>x.email===p.email);
+ if(f.mode==='access'&&!u&&!emailOwner&&reservedRegistrationEmail(p.email))return res.status(400).json({error:'Tipo di email non valida.'});
  return res.json({status:'verified',name:cleanText(p.name,36),email:p.email,kind:f.mode==='link'?'link':u?'login':emailOwner?'existing':'register'});
 });
 app.post('/api/auth/google/cancel',(req,res)=>{googleFlow.cancel(req.body?.ticket);res.json({ok:true});});
@@ -571,6 +576,7 @@ app.post('/api/auth/google/finish',limit,(req,res)=>{
   googleFlow.cancel(req.body.ticket);auditLogin(req,linked);loginUser(res,linked.id);notifyAdminUsers();return res.json({ok:true});
  }
  if(emailOwner)return res.status(409).json({error:'Email già registrata. Accedi con password e PIN e collega Google dal profilo.'});
+ if(reservedRegistrationEmail(p.email))return res.status(400).json({error:'Tipo di email non valida.'});
  const name=cleanText(req.body.name,36),password=String(req.body.password||'');
  if(name.length<2||password.length<10||password.length>128||password!==req.body.passwordConfirm||!validPin(req.body.pin)||req.body.pin!==req.body.pinConfirm)return res.status(400).json({error:'Inserisci nome, password di sicurezza e conferma, PIN di quattro cifre e conferma.'});
  if(!/^\S+@\S+\.\S+$/.test(p.email))return res.status(400).json({error:'Email Google non valida.'});
@@ -582,6 +588,7 @@ app.post('/api/auth/google/finish',limit,(req,res)=>{
 app.get('/api/account-pin/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:pinFeature()}));
 app.post('/api/register', limit, (req, res) => {
   const name = cleanText(req.body.name, 36), email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
+  if(reservedRegistrationEmail(email))return res.status(400).json({error:'Tipo di email non valida.'});
   if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 160 || password.length < 10 || password.length > 128) return res.status(400).json({error:'Inserisci nome, email valida e una password di almeno 10 caratteri.'});
   if(pinFeature()){
    if(!pinConfigured())return res.status(503).json({error:'Registrazione temporaneamente non disponibile.'});

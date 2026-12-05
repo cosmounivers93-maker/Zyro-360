@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const section=source.slice(source.indexOf('let accountPinEnabled=false;'),source.indexOf('function pinDialog('));
-const login=source.slice(source.indexOf('async function loginWithAccountPin('),source.indexOf('async function recoverAccountCredential('));
+const login=source.slice(source.indexOf('function reservedRegistrationEmail('),source.indexOf('async function recoverAccountCredential('));
 test('registration PIN fields are mandatory, masked, validated and cleared; login remains separate',async()=>{
  const nodes=new Map();
  class Node{

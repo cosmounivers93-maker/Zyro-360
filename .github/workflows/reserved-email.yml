@@ -1,0 +1,19 @@
+name: Zyro 360 - Reserved registration emails
+on:
+  push:
+    branches: [main]
+    paths: ['server.mjs','public/app.js','test/reserved-email.test.mjs','.github/workflows/reserved-email.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.mjs && node --check public/app.js
+      - run: node --test test/reserved-email.test.mjs test/registration-pin-2078.test.mjs test/google-profile-2096.test.mjs
