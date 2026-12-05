@@ -61,6 +61,18 @@ window.ZyroPlaces={inviteHtml};
 // Android releases build the actual places form locally. Keep its existing
 // geocoding, map picker, GPS and save handlers; present a new card list over it.
 let nativeBody=null,nativeObserver=null,nativeEpoch=0;
+// The installed Android editor owns its save handler. Add the new consent
+// field only to a save made through this visibly updated editor.
+const nativeFetch=window.fetch.bind(window);
+window.fetch=function(input,options){
+ if(typeof input==='string'&&options?.method?.toUpperCase()==='POST'&&typeof options.body==='string'&&nativeBody?.isConnected&&nativeBody.querySelector('.zp-native-editor:not([hidden])')){
+  const url=new URL(input,location.href);
+  if(url.origin===location.origin&&url.pathname==='/api/presence/places/save'){
+   try{const data=JSON.parse(options.body);options={...options,body:JSON.stringify({...data,departureAlerts:true})};}catch{}
+  }
+ }
+ return nativeFetch(input,options);
+};
 function nativeRefresh(){
  const section=document.getElementById('zyroPlacesMode2034');
  const body=section?.querySelector('.zyro2034-body');if(!body)return;
@@ -102,7 +114,7 @@ function nativeDraw(){
  for(const n of formNodes)form.append(n);
  // Keep the original confirmation, geocoding and map controls active.
  const save=[...form.querySelectorAll('button')].find(b=>b.textContent.trim()==='Salva luogo');
- if(save)save.textContent='Salva luogo e invia richieste';
+ if(save){save.textContent='Salva luogo e invia richieste';save.before(e('p','zp-note','Salvando autorizzi gli avvisi di entrata e uscita ai destinatari che accettano. Per un luogo già salvato sarà richiesto un nuovo consenso.'));}
  const intro=children.find(n=>n.tagName==='P'&&/avvisi/.test(n.textContent));
  if(intro)intro.textContent='Gli avvisi richiedono posizione LIVE attiva e consenso dei destinatari.';
  body.append(list,editor,originalActions);
