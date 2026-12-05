@@ -868,7 +868,7 @@ function renderHome(){
 function renderHomeJourneyRequests(){
  const root=$('homeJourneyRequests');if(!root||!current)return;
  const requests=(current.journeys||[]).filter(x=>x.userId!==current.me.id&&
-   x.response==='pending'&&['active','late'].includes(x.status));
+   x.response==='pending'&&!x.chatInvite&&['active','late'].includes(x.status));
  root.classList.toggle('hidden',!requests.length);
  const html=requests.map(x=>
   '<article class="zyro-home-journey-card"><strong>'+escapeHtml(x.name)+
@@ -1187,10 +1187,18 @@ function openChat(type,id){
   $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
   loadChat().catch(e=>toast(e.message,true));
 }
+const journeyChatBusy2113=new Set();
+function journeyChatCard2113(m){
+ const i=m.journeyInvite;if(!i)return '';
+ const mine=m.from===current?.me?.id,pending=i.status==='pending',accepted=i.status==='accepted';
+ const status=pending?(mine?'In attesa di risposta':'Risposta richiesta'):accepted?'Accompagnamento accettato':i.status==='declined'?'Richiesta rifiutata':i.status==='arrived'?'Arrivo confermato':i.status==='cancelled'?'Percorso terminato':'Richiesta non più disponibile';
+ const btn=(label,choice,cls)=>'<button type="button" class="zp-invite-btn '+cls+'" data-journey-chat-id="'+escapeHtml(m.id)+'" data-journey-chat-choice="'+choice+'"'+(journeyChatBusy2113.has(i.id)?' disabled aria-busy="true"':'')+'>'+label+'</button>';
+ return '<section class="zp-invite zp-invite-2110" data-state="'+(pending?'pending':accepted?'accepted':'unavailable')+'"><div class="zp-invite-head"><span class="zp-invite-symbol" aria-hidden="true">↗</span><strong>Accompagnami</strong></div><span class="zp-invite-state" role="status">'+status+'</span>'+(pending&&!mine?'<p>Accetta per seguire il viaggio nella modalità Accompagnami.</p><div class="zp-invite-actions">'+btn('Accompagna','yes','yes')+btn('Non accompagnare','no','no')+'</div>':accepted&&!mine?'<p>Puoi vedere il percorso nella modalità Accompagnami.</p>'+btn('Smetti di seguire','no','revoke'):'')+'</section>';
+}
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
   const oldHeight=node.scrollHeight,oldTop=node.scrollTop;
-  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}</article>`).join('');
+  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}</article>`).join('');
   node.innerHTML=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
   $('chatOlder')?.addEventListener('click',()=>loadChat(true).catch(e=>toast(e.message,true)));
   if(stickToBottom) node.scrollTop=node.scrollHeight;
@@ -3646,6 +3654,25 @@ async function init(){
     const j=(current?.journeys||[]).find(x=>x.userId===map.dataset.journeyMap&&x.response==='accepted');
     if(j&&mapValidPoint(j.currentPoint)){showView('home');requestAnimationFrame(()=>focusStableMap(j.currentPoint.lat,j.currentPoint.lon,14));}
    }
+  });
+  $('chatMessages').addEventListener('click',e=>{
+   const b=e.target.closest('[data-journey-chat-id]');if(!b)return;
+   e.preventDefault();
+   const m=chatHistory.messages.find(x=>x.id===b.dataset.journeyChatId),i=m?.journeyInvite;
+   const who=current?.me?.id,room=chatHistory.room,yes=b.dataset.journeyChatChoice==='yes';
+   if(!i||!who||i.recipientId!==who||journeyChatBusy2113.has(i.id)||!(i.status==='pending'||i.status==='accepted'&&!yes))return;
+   journeyChatBusy2113.add(i.id);renderChatHistory();
+   void action(async()=>{
+    try{
+     const response=await post('/api/journey/respond',{userId:i.ownerId,journeyId:i.id,accept:yes});
+     if(!response?.ok)throw Error('Risposta non confermata dal server.');
+     if(current?.me?.id!==who||chatHistory.room!==room)return;
+     for(const msg of chatHistory.messages)if(msg.journeyInvite?.id===i.id)msg.journeyInvite.status=yes?'accepted':'declined';
+     toast(yes?'Accompagnamento accettato.':'Non seguirai il percorso.');
+     await refresh();await loadChat();
+    }catch(error){if(current?.me?.id===who&&chatHistory.room===room)try{await loadChat();}catch{}throw error;}
+    finally{journeyChatBusy2113.delete(i.id);if(current?.me?.id===who&&chatHistory.room===room)renderChatHistory();}
+   });
   });
   $('journeyStart').addEventListener('click',()=>action(v15JourneyStart));
   $('journeyArrived').addEventListener('click',()=>action(()=>v15JourneyEnd(true)));
