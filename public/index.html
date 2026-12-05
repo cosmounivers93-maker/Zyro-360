@@ -509,6 +509,15 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
 @keyframes zyro2101Waves{0%,10%,65%,100%{opacity:.3}18%,34%,50%{opacity:1}26%,42%,58%{opacity:.6}}
 @media(prefers-reduced-motion:reduce){.zyro-sos-art2101 *{animation:none!important}}
 </style>
+<style id="journey2115-layout">
+html[data-theme] body #appScreen #journeyPanel .journey2115-pair{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:8px 0!important;}
+html[data-theme] body #appScreen #journeyPanel .journey2115-pair button{width:100%!important;min-width:0!important;min-height:48px!important;height:auto!important;line-height:1.3!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:13px!important;padding:8px!important;margin:0!important;text-align:center!important;}
+html[data-theme] body #appScreen #journeyPanel .journey2115-pair button.zyro-v15-primary:not(:disabled),html[data-theme] body #appScreen #journeyPanel :is(#journeyStart,#journeyActivate2115,#journeyArrived):not(:disabled){background:linear-gradient(115deg,#4259b5,#7650c5)!important;color:white!important;-webkit-text-fill-color:white!important;}
+html[data-theme] body #appScreen #journeyPanel .journey2115-pair button:disabled{opacity:.5!important;}
+html[data-theme] body #appScreen #journeyPanel :is(#journeyViewMap,#journeySetTarget,#journeyRetryAddress2109,#journeyPendingActions),html[data-theme] body #appScreen #journeyPanel :is(#journeyActivate2115,#journeyArrived)[hidden]{display:none!important;}
+html[data-theme] body #appScreen #journeyPanel #journeyTargetInfo{display:block!important;line-height:1.4!important;margin:8px 0!important;}
+html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-nav{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+</style>
 </head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
@@ -711,33 +720,36 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
 
       <header class="zyro-modes-group-title"><span aria-hidden="true">02</span><div><h2>Percorsi e conferme</h2><p>Scegli come farti accompagnare e restare in contatto.</p></div></header>
       <section class="zyro-v15-panel" id="journeyPanel">
-        <div class="zyro-v15-heading zyro-heading-v55"><span class="zyro-v15-symbol">↗</span><div class="zyro-heading-copy"><p class="eyebrow muted">VIAGGIA CON PIÙ TRANQUILLITÀ</p><h2>Accompagnami</h2></div><p class="zyro-heading-description">Invia una richiesta ai contatti scelti: potranno accettare o rifiutare anche dalla Home. Chi accetta può seguire il viaggio o interrompere l’accompagnamento quando vuole. L’arrivo alla meta GPS confermata può essere rilevato automaticamente e comunicato ai destinatari. Puoi comunque confermare l’arrivo o annullare il percorso manualmente.</p></div>
+        <div class="zyro-v15-heading zyro-heading-v55"><span class="zyro-v15-symbol">↗</span><div class="zyro-heading-copy"><p class="eyebrow muted">VIAGGIA CON PIÙ TRANQUILLITÀ</p><h2>Accompagnami</h2></div><p class="zyro-heading-description">Invia una richiesta in chat. Quando almeno un contatto accetta, avvia Accompagnami. Puoi confermare l’arrivo o annullare in qualsiasi momento.</p></div>
         <div id="journeyActive" class="hidden zyro-v15-active zyro-journey-active-card" aria-live="polite">
           <strong id="journeyStatus">Percorso in corso</strong>
           <p id="journeyDetail"></p>
           <div class="zyro-v15-actions">
-            <button id="journeyArrived" type="button" class="zyro-v15-primary">✓ Sono arrivato a destinazione</button>
-            <button id="journeyCancel" type="button" class="zyro-v15-secondary">Annulla percorso</button>
+            <button id="journeyActivate2115" type="button" class="zyro-v15-primary" hidden>Avvia accompagnami</button><button id="journeyArrived" type="button" class="zyro-v15-primary">Destinazione raggiunta</button>
+            <button id="journeyCancel" type="button" class="zyro-v15-secondary">Annulla</button>
           </div>
-          <small>Il destinatario riceve una richiesta in Home. Dopo l’accettazione, ricevi una notifica. Se il GPS non rileva correttamente l’arrivo puoi sempre usare il tasto di conferma manuale.</small>
+          <small>Il destinatario riceve la richiesta in chat. Il monitoraggio del viaggio e l’eventuale controllo SOS iniziano solo dopo Avvia accompagnami.</small>
         </div>
         <details id="zyroJourneyOptions" class="zyro-mode-details">
           <summary><span class="zyro-mode-summary-label">Prepara il percorso<small>Destinazione e contatti fidati</small></span><span class="zyro-mode-chevron" aria-hidden="true">⌄</span></summary>
         <div id="journeyInactive">
           <div class="zyro-journey-address">
             <h3>Dove vuoi andare?</h3>
-            <p>1. Cerca l’indirizzo. 2. Tocca il risultato corretto. 3. Scegli chi può seguirti.</p>
+            <p>Cerca e conferma la destinazione oppure usa la posizione attuale.</p>
             <label class="zyro-v15-field">Via e numero civico<input id="journeyStreet" maxlength="110" placeholder="Es. Via Roma 5" autocomplete="street-address"></label>
             <div class="zyro-journey-address-grid">
               <label class="zyro-v15-field">Città<input id="journeyCity" maxlength="90" placeholder="Es. Torino" autocomplete="address-level2"></label>
               <label class="zyro-v15-field">CAP<input id="journeyPostal" maxlength="10" inputmode="text" placeholder="Es. 10100" autocomplete="postal-code"></label>
             </div>
-            <button id="journeyFindAddress" type="button" class="zyro-v15-secondary">Cerca indirizzo</button>
+            <div class="journey2115-pair"><button id="journeyFindAddress" type="button" class="zyro-v15-secondary">Cerca percorso</button><button id="journeyConfirmAddress2115" type="button" class="zyro-v15-primary" disabled>Conferma percorso</button></div>
             <div id="journeyAddressResults" hidden aria-live="polite"></div>
-            <button id="journeyViewMap" type="button" class="zyro-v15-secondary" disabled>Verifica sulla mappa</button>
+            <div class="journey2115-pair"><button id="journeyUseCurrent2109" type="button" class="zyro-v15-secondary">Usa posizione attuale</button><button id="journeyConfirmGps2115" type="button" class="zyro-v15-primary" disabled>Conferma posizione attuale</button></div>
+            <button id="journeyViewMap" type="button" class="zyro-v15-secondary" hidden disabled>Verifica sulla mappa</button>
+            <button id="journeySetTarget" type="button" class="zyro-v15-secondary" hidden>Scegli manualmente sulla mappa</button>
+            <span id="journeyTargetInfo" role="status">Nessuna destinazione confermata</span>
             <p class="zyro-journey-provider-note">La ricerca invia l'indirizzo inserito al fornitore di geocodifica. Dati cartografici © OpenStreetMap contributors.</p>
           </div>
-          <label class="zyro-v15-field">Dove stai andando?<input id="journeyDestination" maxlength="70" placeholder="Es. Casa, Lavoro, Palestra, Altro" autocomplete="off"></label>
+          <input id="journeyDestination" type="hidden" maxlength="70">
           <div class="zyro-v15-destination">
             <div class="zyro-journey-deadline-label">
               <strong id="journeyDueLabel">Orario previsto di arrivo (facoltativo)</strong>
@@ -747,19 +759,10 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
               </button>
             </div>
             <small id="journeyDeadlineHelp">Per il controllo alla scadenza scegli data e ora (almeno 5 minuti da adesso, anche nei mesi successivi). Se l’arrivo non è stato confermato o rilevato dal GPS, il server tenterà un SOS automatico. Servono database persistente, notifiche configurate e server sempre attivo. Il GPS può non funzionare in background; l’avviso non sostituisce il 112.</small>
-            <button id="journeySetTarget" type="button" class="zyro-v15-secondary">Scegli manualmente sulla mappa</button>
-            <span id="journeyTargetInfo">Nessuna meta GPS impostata</span>
+            
           </div>
           <p class="zyro-v15-subhead">Chi può seguire il tuo percorso?</p><div id="journeyRecipients" class="zyro-v15-contacts"></div>
-          <button id="journeyStart" type="button" class="zyro-v15-primary">Avvia Accompagnami</button>
-          <div id="journeyPendingActions" class="zyro-journey-pending-actions" aria-label="Comandi disponibili dopo l’avvio del percorso">
-            <p>Quando avvii il percorso, potrai concluderlo in qualsiasi momento:</p>
-            <div class="zyro-v15-actions">
-              <button type="button" class="zyro-v15-primary" disabled aria-label="Sono arrivato a destinazione, disponibile quando il percorso è attivo">✓ Sono arrivato a destinazione</button>
-              <button type="button" class="zyro-v15-secondary" disabled aria-label="Annulla percorso, disponibile quando il percorso è attivo">Annulla percorso</button>
-            </div>
-            <small>I due comandi si attivano solo dopo «Avvia Accompagnami».</small>
-          </div>
+          <button id="journeyStart" type="button" class="zyro-v15-primary">Manda richiesta</button>
         </div>
         </details>
         <div id="journeyContactsStatus" class="zyro-v15-feed"></div>
@@ -1090,7 +1093,7 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
  </section>
 </div>
 <link rel="stylesheet" href="/zyro-places-consent.css?v=4">
-<script src="/app.js?v=3.0.2103-native-places" defer></script>
+<script src="/app.js?v=3.0.2115-journey-stages" defer></script>
 <script src="/zyro-places-consent.js?v=3" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=2101" defer></script>
