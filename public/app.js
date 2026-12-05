@@ -1016,7 +1016,7 @@ function renderProfileInvites(){
  incoming._sig=sig;outgoing._sig=sig;
  incoming.innerHTML='<h3>Richieste ricevute</h3>'+(pending.length?pending.map(x=>
    '<article class="zyro-id-invite-card"><strong>'+escapeHtml(x.peerName)+'</strong>'+
-   '<p>Invito '+(x.circleKind==='direct'?'singolo':'di gruppo')+' per «'+escapeHtml(x.circleName)+'». Vuoi accettare?</p>'+ 
+   '<p>'+(x.joinRequest?'Chiede di entrare nel gruppo «'+escapeHtml(x.circleName)+'». Vuoi accettare?':'Invito '+(x.circleKind==='direct'?'singolo':'di gruppo')+' per «'+escapeHtml(x.circleName)+'». Vuoi accettare?')+'</p>'+ 
    '<div class="zyro-id-invite-actions">'+
    '<button type="button" data-profile-accept="'+escapeHtml(x.id)+'">Accetta</button>'+
    '<button type="button" data-profile-decline="'+escapeHtml(x.id)+'">Rifiuta</button>'+
@@ -1032,7 +1032,7 @@ function renderProfileInvites(){
    const inviteId=btn.dataset['profile'+type[0].toUpperCase()+type.slice(1)];
    const choice=type==='accept'?'accept':'decline';
    if(type==='block'&&!confirm('Bloccare altre richieste di invito da questo utente?'))return;
-   if(type==='accept'&&!confirm('Entrare nella cerchia? GPS, microfono e controllo remoto non vengono autorizzati automaticamente.'))return;
+   if(type==='accept'&&!confirm((current.profileInvites||[]).find(x=>x.id===inviteId)?.joinRequest?'Ammettere questa persona nel gruppo? GPS, microfono e controllo remoto non vengono autorizzati automaticamente.':'Entrare nella cerchia? GPS, microfono e controllo remoto non vengono autorizzati automaticamente.'))return;
    await post('/api/profile-invites/respond',{inviteId,decision:choice,blockSender:type==='block'});
    await refresh();toast(type==='accept'?'Invito accettato. Chat e cerchia aggiornate.':'Invito rifiutato.');
   })));
@@ -3601,7 +3601,7 @@ async function init(){
   $('pickArm').addEventListener('click',()=>action(armPick));
   $('pickTest').addEventListener('click',()=>action(previewSiren));
   $('theftStop').addEventListener('click',()=>action(stopTheft));
-  $('createCircleForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const kind=$('circleType').value;const picker=$('zyroGroupInvitePicker2009');const inviteUserIds=kind==='group'?[...(picker?.querySelectorAll('input:checked')||[])].map(e=>e.value):[];const result=await post('/api/circles',{name:$('circleName').value,kind,inviteUserIds});picker?.querySelectorAll('input:checked').forEach(e=>e.checked=false);$('circleName').value='';if($('profileInviteMode'))$('profileInviteMode').value=kind;await refresh();toast(kind==='direct'?'Cerchia singola creata. Ora invita il tuo contatto tramite ID.':'Gruppo creato. '+(result.invitedCount?result.invitedCount+' inviti inviati; attendi le risposte.':'Puoi invitare fino a 19 persone.'));});});
+  $('createCircleForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const kind=$('circleType').value;const picker=$('zyroGroupInvitePicker2009');const inviteUserIds=kind==='group'?[...(picker?.querySelectorAll('input:checked')||[])].map(e=>e.value):[];const result=await post('/api/circles',{name:$('circleName').value,kind,inviteUserIds});picker?.querySelectorAll('input:checked').forEach(e=>e.checked=false);$('circleName').value='';if($('profileInviteMode'))$('profileInviteMode').value=kind;await refresh();if(kind==='group')window.dispatchEvent(new CustomEvent('zyro:group-created2117',{detail:{circleId:result.circleId}}));toast(kind==='direct'?'Cerchia singola creata. Ora invita il tuo contatto tramite ID.':'Gruppo creato. '+(result.invitedCount?result.invitedCount+' inviti inviati; attendi le risposte.':'Puoi invitare fino a 19 persone.'));});});
   $('circleType')?.addEventListener('change',renderGroupInvitePicker);
   $('profileInviteMode')?.addEventListener('change',renderCircles);
   $('zyroGroupCodeJoinForm').addEventListener('submit',e=>{e.preventDefault();void action(async()=>{
@@ -4292,3 +4292,78 @@ init();
  if(!document.querySelector('link[href^="/zyro-places-consent.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/zyro-places-consent.css?v=2';document.head.append(l);}
  if(!window.ZyroPlaces&&!document.querySelector('script[src^="/zyro-places-consent.js"]')){const s=document.createElement('script');s.src='/zyro-places-consent.js?v=2';document.head.append(s);}
 };if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();})();
+
+
+// 2117: QR invitations. Tokens are resolved only after authentication, and
+// sending a request is a separate explicit action from viewing a QR link.
+;(()=>{
+'use strict';
+const root=document.getElementById('circlesView');if(!root||window.ZyroQrInvites2117)return;window.ZyroQrInvites2117=true;
+const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t)n.textContent=t;if(cls)n.className=cls;return n;};
+const valid=c=>typeof c==='string'&&/^Q[A-F0-9]{32}$/.test(c);
+const link=c=>'https://zyro-360.onrender.com/app-2-22-1086/?qrInvite='+c;
+function parse(value){try{if(valid(value))return value;const u=new URL(value);const c=u.searchParams.get('qrInvite');return u.origin==='https://zyro-360.onrender.com'&&['/','/app-2-22-1086/'].includes(u.pathname)&&valid(c)?c:'';}catch{return '';}}
+let pending=parse(new URLSearchParams(location.search).get('qrInvite')||''),owner='',issued=null,preview=null,busy=false,epoch=0,nonce='',scanOwner='',nonceExpiry=0,groupSig='';
+if(pending){const u=new URL(location.href);u.searchParams.delete('qrInvite');try{history.replaceState(null,'',u.pathname+u.search+u.hash);}catch{}}
+const box=el('section',null,'zq2117-box'),result=el('div',null,'zq2117-result'),group=el('select'),status=el('p','');status.setAttribute('role','status');
+const image=el('img');image.alt='QR Code invito Zyro 360';image.hidden=true;
+const urlText=el('code'),expiry=el('p',''),incoming=el('div',null,'zq2117-preview');incoming.hidden=true;
+const scanText=el('input');scanText.placeholder='Incolla link o codice QR';scanText.maxLength=220;scanText.setAttribute('aria-label','Link invito Zyro 360');
+const buttons=[];
+function button(t,fn,primary=false){const b=el('button',t,primary?'zq2117-primary':'');b.type='button';b.onclick=()=>void run(fn);buttons.push(b);return b;}
+function who(){return current?.me?.id||'';}
+function syncButtons(){buttons.forEach(b=>b.disabled=busy||!who());makeGroup.disabled=busy||!who()||!group.value;rotate.disabled=busy||!issued;share.disabled=busy||!issued;copy.disabled=busy||!issued;send.disabled=busy||!preview;}
+async function run(fn){if(busy||!who())return;busy=true;syncButtons();try{await fn();}catch(e){status.textContent=e?.message||'Operazione non riuscita.';}finally{busy=false;syncButtons();}}
+function clearIssued(){issued=null;image.hidden=true;image.removeAttribute('src');result.hidden=true;urlText.textContent=expiry.textContent='';}
+async function generate(kind,circleId=''){
+ const me=who(),seq=epoch;clearIssued();status.textContent='Generazione invito…';
+ const q=await post('/api/qr-invites/generate',{kind,circleId});
+ if(me!==who()||seq!==epoch||!valid(q.code))return;
+ issued={kind,circleId,code:q.code,expiresAt:q.expiresAt};urlText.textContent=link(q.code);expiry.textContent='Valido fino al '+new Date(q.expiresAt).toLocaleString('it-IT');result.hidden=false;status.textContent='Invito generato. Il QR precedente non è più valido.';
+ if(isZyroNativeAvailable())try{
+  const a=await zyroNativeRequest('device2116-qr-generate',{value:link(q.code)});
+  if(me===who()&&seq===epoch&&issued?.code===q.code&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(a.image||'')&&a.image.length<100000){image.src=a.image;image.hidden=false;}
+ }catch{status.textContent='Invito generato. QR non disponibile: puoi condividere il link.';}
+}
+async function showPreview(code){
+ if(!valid(code))throw Error('Link o QR invito non valido.');
+ const me=who(),seq=epoch;preview=null;incoming.hidden=true;status.textContent='Verifica invito…';
+ const q=await post('/api/qr-invites/preview',{code});
+ if(me!==who()||seq!==epoch)return;
+ preview={code,kind:q.kind,name:q.name,circleName:q.circleName};previewTitle.textContent=q.kind==='group'?'Gruppo: '+q.circleName:'Profilo: '+q.name;
+ previewInfo.textContent=q.kind==='group'?'Invia una richiesta di ingresso a '+q.name+'. Entrerai solo dopo l’accettazione.':'Invia una richiesta di collegamento a '+q.name+'.';
+ incoming.hidden=false;status.textContent='Controlla il destinatario prima di inviare.';showView('circles');box.scrollIntoView({block:'start'});
+}
+async function scan(action){nonce=String(Date.now())+Math.random().toString(36).slice(2,8);scanOwner=who();nonceExpiry=Date.now()+180000;await zyroNativeRequest(action,{nonce});}
+const previewTitle=el('h3'),previewInfo=el('p');
+const send=button('Manda richiesta',async()=>{const p=preview,me=who();if(!p)return;await post('/api/qr-invites/request',{code:p.code});if(me!==who())return;preview=null;incoming.hidden=true;scanText.value='';await refresh();status.textContent='Richiesta inviata. Attendi la risposta.';},true);
+const cancel=button('Annulla',()=>{preview=null;incoming.hidden=true;status.textContent='Richiesta annullata. Nessun invito inviato.';});
+incoming.append(previewTitle,previewInfo,send,cancel);
+const makePersonal=button('Genera QR Code invito',()=>generate('direct'),true);
+const makeGroup=button('Genera QR Code gruppo',()=>generate('group',group.value),true);
+const rotate=button('Rigenera QR Code',()=>{if(issued)return generate(issued.kind,issued.circleId);});
+const share=button('Condividi invito',async()=>{if(!issued)return;const value=link(issued.code);if(navigator.share){await navigator.share({title:'Invito Zyro 360',text:'Apri l’invito e invia una richiesta.',url:value});}else await copyInvite(value,'Link invito copiato.');});
+const copy=button('Copia link',()=>issued&&copyInvite(link(issued.code),'Link invito copiato.'));
+result.append(image,expiry,urlText,rotate,share,copy);result.hidden=true;
+const openNative=el('a','Apri nell’app Android');openNative.hidden=true;openNative.rel='noreferrer';
+const scanCam=button('Scansiona QR con fotocamera',()=>scan('device2116-qr-camera'));
+const scanImage=button('Leggi QR da immagine',()=>scan('device2116-qr-image'));
+box.append(el('h2','Inviti QR Code'),el('p','Genera un invito personale oppure di gruppo. Il QR scade dopo 24 ore e può essere rigenerato.'),makePersonal,el('h3','Invito gruppo'),group,makeGroup,result,el('h3','Ricevi un invito QR'),scanCam,scanImage,scanText,button('Apri invito',()=>showPreview(parse(scanText.value.trim()))),openNative,incoming,status);
+(root.querySelector('.zyro1104-quick')||root.querySelector('.page-heading')||root.firstElementChild)?.after(box);
+const style=el('style');style.textContent='html[data-theme] body #appScreen #circlesView .zq2117-box{display:grid!important;gap:8px!important;margin:12px 0!important;padding:14px!important;border-radius:20px!important;background:linear-gradient(130deg,#f6fbff,#eeeaff)!important;border:1px solid #d5d9ef!important;color:#374878!important;}#circlesView .zq2117-box :is(h2,h3,p){margin:0;line-height:1.4;}#circlesView .zq2117-box p{font-size:13px;}#circlesView .zq2117-box :is(button,input,select){min-height:44px!important;width:100%!important;min-width:0!important;white-space:normal!important;border-radius:12px!important;}html[data-theme] body #appScreen #circlesView .zq2117-box button.zq2117-primary:not(:disabled){background:linear-gradient(115deg,#2467a8,#5a48b6)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:800!important;}#circlesView .zq2117-result,#circlesView .zq2117-preview{display:grid;gap:8px;padding:12px;border:1px solid #d1d9ed;border-radius:15px;background:#fff;}#circlesView .zq2117-result img{display:block;width:min(100%,240px);height:auto;margin:auto;image-rendering:pixelated;}#circlesView .zq2117-result code{overflow-wrap:anywhere;font-size:11px;}html[data-theme] body #appScreen #circlesView .zq2117-box [hidden]{display:none!important;}';document.head.append(style);
+function sync(){
+ const id=who();if(owner!==id){owner=id;epoch++;clearIssued();preview=null;incoming.hidden=true;nonce='';scanText.value='';status.textContent='';groupSig='';}
+ if(!id)return;
+ const groups=(current.circles||[]).filter(c=>c.kind==='group'&&c.mine),sig=JSON.stringify(groups.map(c=>[c.id,c.name]));
+ if(sig!==groupSig){groupSig=sig;const prev=group.value;group.replaceChildren();const blank=el('option','Seleziona un gruppo creato da te');blank.value='';group.append(blank);for(const c of groups){const o=el('option',c.name);o.value=c.id;group.append(o);}if(groups.some(c=>c.id===prev))group.value=prev;}
+ if(issued&&Date.now()>=issued.expiresAt){clearIssued();status.textContent='Invito scaduto. Generane uno nuovo.';}
+ scanCam.hidden=scanImage.hidden=!isZyroNativeAvailable();
+ if(pending&&!busy){const code=pending;pending='';if(!isZyroNativeAvailable()){openNative.href='zyro360://invite/'+code;openNative.hidden=false;}void run(()=>showPreview(code));}
+ syncButtons();
+}
+group.onchange=syncButtons;
+window.addEventListener('zyro:group-created2117',e=>{sync();const id=e.detail?.circleId;if([...group.options].some(o=>o.value===id)){group.value=id;syncButtons();box.scrollIntoView({block:'start'});}});
+window.addEventListener('zyro:device2116-qr',e=>{const d=e.detail||{};if(!nonce||d.nonce!==nonce||scanOwner!==who()||Date.now()>nonceExpiry)return;nonce='';if(d.error){status.textContent=d.error;return;}void run(()=>showPreview(parse(d.value||'')));});
+window.addEventListener('zyro:qr-link2117',e=>{const c=parse(e.detail?.code||'');if(c){pending=c;sync();}});
+setInterval(sync,800);sync();
+})();
