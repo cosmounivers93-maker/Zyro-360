@@ -726,15 +726,15 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
         <div id="journeyInactive">
           <div class="zyro-journey-address">
             <h3>Dove vuoi andare?</h3>
-            <p>Inserisci l'indirizzo e cerca il punto da verificare sulla mappa.</p>
+            <p>1. Cerca l’indirizzo. 2. Tocca il risultato corretto. 3. Scegli chi può seguirti.</p>
             <label class="zyro-v15-field">Via e numero civico<input id="journeyStreet" maxlength="110" placeholder="Es. Via Roma 5" autocomplete="street-address"></label>
             <div class="zyro-journey-address-grid">
               <label class="zyro-v15-field">Città<input id="journeyCity" maxlength="90" placeholder="Es. Torino" autocomplete="address-level2"></label>
               <label class="zyro-v15-field">CAP<input id="journeyPostal" maxlength="10" inputmode="text" placeholder="Es. 10100" autocomplete="postal-code"></label>
             </div>
-            <button id="journeyFindAddress" type="button" class="zyro-v15-secondary">Cerca</button>
+            <button id="journeyFindAddress" type="button" class="zyro-v15-secondary">Cerca indirizzo</button>
             <div id="journeyAddressResults" hidden aria-live="polite"></div>
-            <button id="journeyViewMap" type="button" class="zyro-v15-secondary" disabled>Guarda sulla mappa</button>
+            <button id="journeyViewMap" type="button" class="zyro-v15-secondary" disabled>Verifica sulla mappa</button>
             <p class="zyro-journey-provider-note">La ricerca invia l'indirizzo inserito al fornitore di geocodifica. Dati cartografici © OpenStreetMap contributors.</p>
           </div>
           <label class="zyro-v15-field">Dove stai andando?<input id="journeyDestination" maxlength="70" placeholder="Es. Casa, Lavoro, Palestra, Altro" autocomplete="off"></label>
@@ -1045,10 +1045,10 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
 <div id="journeyMapOverlay" class="zyro-journey-map-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="journeyMapTitle" aria-hidden="true">
   <div class="zyro-journey-map-overlay-card">
     <h3 id="journeyMapTitle">Verifica la destinazione sulla mappa</h3>
-    <p id="journeyMapHint">Il puntino viola resta fisso sull’indirizzo trovato: premi Imposta per confermare.</p>
+    <p id="journeyMapHint">Controlla il punto indicato sulla mappa, poi premi Conferma.</p>
     <div class="zyro-journey-map-overlay-actions">
       <button id="journeyPreviewCancel" type="button">Annulla</button>
-      <button id="journeyPreviewSet" type="button">Imposta</button>
+      <button id="journeyPreviewSet" type="button">Conferma</button>
     </div>
   </div>
 </div>
@@ -1088,9 +1088,9 @@ dialog.zyro-support-notice2100::backdrop{background:#1b304c99}
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<link rel="stylesheet" href="/zyro-places-consent.css?v=2">
+<link rel="stylesheet" href="/zyro-places-consent.css?v=3">
 <script src="/app.js?v=3.0.2103-native-places" defer></script>
-<script src="/zyro-places-consent.js?v=2" defer></script>
+<script src="/zyro-places-consent.js?v=3" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=2101" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
