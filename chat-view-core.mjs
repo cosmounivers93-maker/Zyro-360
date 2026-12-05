@@ -10,7 +10,7 @@ export function summarizeChat(messages,viewerId,view={}){
   unread:messages.slice(Math.max(cleared,read)).filter(m=>m.from!==viewerId).length,
   lastAt:latest?.at||null,lastFrom:latest?.from||null,
   lastName:latest?.name||null,hidden:view?.dismissed===true&&!latest,
-  preview:latest?(latest.text?String(latest.text).slice(0,80):'📷 Foto'):''
+  preview:latest?(latest.text?String(latest.text).slice(0,80):latest.voice?'🎙 Messaggio vocale':'📷 Foto'):''
  };
 }
 export function chatPage(messages,view={},before){
