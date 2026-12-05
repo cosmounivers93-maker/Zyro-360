@@ -1243,7 +1243,7 @@ function presenceArrivals(owner,fix,t){
    if(!presenceEnabled()||!u?.sharing||!premiumActive(u)||!u.arrivalSharingEnabled||!p?.enabled||(exit?(p.departureAlerts!==true||p.lastDepartureAt!==t):p.lastArrivalAt!==t))continue;
    const targets=event.recipients.filter(id=>p.recipients.includes(id)&&placeAccepted(p,id)&&canPresenceContact(u.id,id));
    // Reuse the installed non-emergency audible/vibrating chat channel.
-   if(targets.length)await sendEventPush(targets,'Zyro 360 · I miei luoghi',cleanText(u.name,36)+(exit?' ha lasciato ':' è rientrato/a in ')+event.label+'.','chat');
+   if(targets.length)await sendEventPush(targets,'Zyro 360 · I miei luoghi',cleanText(u.name,36)+(exit?' ha lasciato ':' è rientrato/a in ')+event.label+'.','places');
   }
  }).catch(e=>console.warn('[ZYRO places] push failed',e.message));
 }
@@ -1561,7 +1561,7 @@ app.get('/api/push/android/status',requireAuth,(req,res)=>{
   const devices=fcmEntriesFor(req.user.id);
   res.json({ok:true,firebaseConfigured:fcmReady,
     linkedToCurrentSession:Boolean(session&&devices.some(x=>x.session===session)),
-    devices:devices.length,callNotificationsLinked:Boolean(session&&devices.some(x=>x.session===session&&['zyro-v2007','zyro-v2009','zyro-v2010'].includes(x.channels)))});
+    devices:devices.length,callNotificationsLinked:Boolean(session&&devices.some(x=>x.session===session&&['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107'].includes(x.channels)))});
 });
 // The browser and Android must keep separate device registrations.
 function registerAndroidDevice(req,res){
@@ -1577,7 +1577,7 @@ function registerAndroidDevice(req,res){
   // A phone moving between accounts must not continue receiving old accounts' alerts.
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
-  const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010'].includes(previous?.channels)?previous.channels:'legacy'};
+  const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107'].includes(previous?.channels)?previous.channels:'legacy'};
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels});
@@ -1857,7 +1857,7 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
  if(req.body.destinationPoint && !point)return res.status(400).json({error:'Coordinate della destinazione non valide.'});
  const j={id:token(10),userId:req.user.id,destination,recipients,responseBy:{},startedAt:now(),status:'active',destinationPoint:point?{lat:point.lat,lon:point.lon}:null,dueAt,autoArrival:!!point,observedOutsideDestination:false,nearCount:0};
  db.journeys[req.user.id]=j;save();refreshRelated(req.user.id);
- void sendEventPush(recipients,'🚶 Richiesta Accompagnami',`${req.user.name} ti chiede di seguire il suo percorso verso ${destination}. Apri Zyro 360 per accettare o rifiutare.`);
+ void sendEventPush(recipients,'🚶 Richiesta Accompagnami',`${req.user.name} ti chiede di seguire il suo percorso verso ${destination}. Apri Zyro 360 per accettare o rifiutare.`,'journey');
  res.json({ok:true,journey:publicJourney(j,req.user.id)});
 });
 // Only the invited authenticated user may accept or refuse a particular trip.
@@ -1873,7 +1873,7 @@ app.post('/api/journey/respond',requireAuth,limit,(req,res)=>{
  j.responseBy[req.user.id]=req.body.accept?'accepted':'declined';
  save();refreshRelated(ownerId);
  void sendEventPush([ownerId],req.body.accept?'✅ Accompagnamento accettato':'Accompagnamento rifiutato',
-  `${req.user.name} ${req.body.accept?'ha accettato la tua richiesta Accompagnami. Puoi iniziare il percorso.':'ha rifiutato la richiesta Accompagnami.'}`);
+  `${req.user.name} ${req.body.accept?'ha accettato la tua richiesta Accompagnami. Puoi iniziare il percorso.':'ha rifiutato la richiesta Accompagnami.'}`,'journey');
  res.json({ok:true,accepted:req.body.accept,journey:publicJourney(j,req.user.id)});
 });
 app.post('/api/journey/end',requireAuth,(req,res)=>{
@@ -1886,7 +1886,7 @@ app.post('/api/journey/end',requireAuth,(req,res)=>{
   automatedAlert.active=false;automatedAlert.endedAt=now();
   for(const id of alertAudience(automatedAlert))for(const ws of connections(id))sendSocket(ws,{type:'sos-ended',userId:req.user.id});
  }
- save();refreshRelated(req.user.id);void sendEventPush(j.recipients.filter(id=>journeyDecision(j,id)==='accepted'),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`);res.json({ok:true});
+ save();refreshRelated(req.user.id);void sendEventPush(j.recipients.filter(id=>journeyDecision(j,id)==='accepted'),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`,'journey');res.json({ok:true});
 });
 app.post('/api/checkin/start',requireAuth,limit,(req,res)=>{
  if(!familyActive(req.user))return res.status(402).json({error:'Questa modalità richiede ZYRO Family.'});
@@ -2424,7 +2424,7 @@ const voiceHttp=createHttpCalls({
    catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));return false;}
   };
   await Promise.allSettled(entries.map(async entry=>{
-   const native=entry.channels==='zyro-v2010';
+   const native=['zyro-v2010','zyro-v2107'].includes(entry.channels);
    if(native)modern++;
    if(await send(entry,!native))accepted++;
    // Only the new client can acknowledge actual native posting.
@@ -2448,7 +2448,7 @@ app.post('/api/push/android/call-receipt',requireAuth,(req,res)=>{
  const id=req.body?.id;
  if(typeof id!=='string'||id.length>64||!voiceHttp.isRingingFor(req.user.id,id))return res.status(404).json({error:'Chiamata non disponibile.'});
  const sid=getCookie(req,'cs_session'),session=sid&&hash(sid),receipts=callNoticeReceipts.get(id);
- if(!receipts||!fcmEntriesFor(req.user.id).some(e=>e.session===session&&e.channels==='zyro-v2010'))return res.status(403).json({error:'Dispositivo non registrato.'});
+ if(!receipts||!fcmEntriesFor(req.user.id).some(e=>e.session===session&&['zyro-v2010','zyro-v2107'].includes(e.channels)))return res.status(403).json({error:'Dispositivo non registrato.'});
  if(!receipts.has(session)){receipts.add(session);console.info('[ZYRO CALL PUSH RECEIPT] Android notification posted');}
  res.json({ok:true});
 });
