@@ -653,7 +653,7 @@ async function adminLoadOnce(){
 /* V17.1: native browser confirm()/prompt() may be cancelled by Android WebView.
    Use accessible DOM dialogs; all privileged actions still require server-side
    account ownership AND owner password verification. */
-function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Conferma',defaultValue=''}) {
+function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Conferma',defaultValue='',danger=false,eyebrow=''}) {
  return new Promise(resolve=>{
   const veil=document.createElement('div');veil.className='zyro-owner-dialog-backdrop';
   const form=document.createElement('form');form.className='zyro-owner-dialog';
@@ -661,6 +661,8 @@ function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Confe
   const heading=document.createElement('h3');heading.textContent=title;
   const explanation=document.createElement('p');explanation.className='zyro-owner-dialog-description';explanation.textContent=description;
   form.setAttribute('aria-label',title);
+  if(eyebrow){const label=document.createElement('p');label.textContent=eyebrow;label.style.cssText='font-size:11px;letter-spacing:.12em;color:#326fc1;margin:0 0 8px;';form.append(label);}
+  if(danger)explanation.style.whiteSpace='pre-line';
   form.append(heading,explanation);
   let field=null;
   if(kind==='reason'||kind==='password'){
@@ -678,6 +680,7 @@ function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Confe
   const actions=document.createElement('div');actions.className='zyro-owner-dialog-actions';
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';
   const submit=document.createElement('button');submit.type='submit';submit.className='zyro-owner-dialog-ok';submit.textContent=submitLabel;
+  if(danger){submit.style.background='linear-gradient(90deg,#d83d68,#eb7196)';submit.style.color='#fff';(cancel).autofocus=true;}
   actions.append(cancel,submit);form.append(actions);veil.append(form);
   const previousFocus=document.activeElement;
   let done=false;
@@ -692,7 +695,7 @@ function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Confe
   form.addEventListener('submit',e=>{e.preventDefault();if(field){const value=field.value.trim();if(!value||kind==='reason'&&value.length<8){field.focus();field.setCustomValidity(kind==='reason'?'Scrivi almeno 8 caratteri.':'Inserisci la password.');field.reportValidity();return;}finish(value);}else finish(true);});
   field?.addEventListener('input',()=>field.setCustomValidity(''));
   document.body.append(veil);document.addEventListener('keydown',onKey,true);
-  (field||submit).focus();
+  (field||(danger?cancel:submit)).focus();
  });
 }
 async function adminChangeBan(id){
@@ -4109,6 +4112,63 @@ function installSosIllustrations2101(){
   const header=panel.querySelector(':scope > header');if(header)header.after(n);else panel.prepend(n);
  }
 }
+
+
+// Private-circle removal is not an SOS action. Installed Android wrappers
+// classify native confirm() by the presence of the word SOS in its message.
+// Use the existing accessible web dialog for this one action, keeping the
+// same authenticated endpoints, duplicate-link handling and group warning.
+function installPrivateCircleRemoval2104(){
+ let pending=false;
+ const peerOf=(c,me)=>{
+  const ids=[...new Set((c?.members||[]).map(m=>m.id).filter(Boolean))];
+  return c?.kind==='direct'&&ids.length===2&&ids.includes(me)?ids.find(id=>id!==me):null;
+ };
+ const snapshot=(me,peer)=>{
+  const all=current?.circles||[];
+  const links=all.filter(c=>peerOf(c,me)===peer);
+  const shared=all.some(c=>c.kind!=='direct'&&(c.members||[]).some(m=>m.id===me)&&(c.members||[]).some(m=>m.id===peer));
+  return {links,shared,key:JSON.stringify([shared,links.map(c=>[c.id,Boolean(c.mine)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))])};
+ };
+ document.addEventListener('click',async event=>{
+  const button=event.target?.closest?.('#circlesView button.zyro1116-remove');
+  if(!button)return;
+  // Stop the old native confirm handler before it can classify this as SOS.
+  event.preventDefault();event.stopImmediatePropagation();
+  if(pending||button.disabled)return;
+  const me=current?.me?.id;
+  const circleId=button.closest('.circle-card')?.dataset.circle;
+  const circle=(current?.circles||[]).find(c=>c.id===circleId);
+  const peer=me&&peerOf(circle,me);
+  if(!peer){toast('Collegamento non disponibile. Aggiorna la cerchia e riprova.',true);return;}
+  const before=snapshot(me,peer);
+  if(!before.links.length)return;
+  const name=circle.members.find(m=>m.id===peer)?.name||'questo contatto';
+  const description='Vuoi rimuovere '+name+' dalla tua cerchia privata?\n\n'+
+   (before.shared?'Il collegamento privato verrà interrotto. Poiché avete anche un gruppo in comune, SOS, posizione, chat e altre autorizzazioni potrebbero rimanere disponibili tramite quel gruppo. Controlla i permessi del gruppo e quelli individuali.':'Non potrete più ricevere gli SOS l’uno dell’altro, condividere la posizione o utilizzare le altre funzioni riservate ai contatti della cerchia. I permessi collegati verranno revocati dal server.')+
+   '\n\nPer ripristinare il collegamento privato dovrai inviare un nuovo invito e attendere che venga accettato.';
+  pending=true;
+  let completed=0;
+  try{
+   if(!await zyroOwnerDialog({title:'Rimuovi dalla cerchia',description,submitLabel:'Rimuovi',danger:true,eyebrow:'ZYRO 360 · CERCHIE'}))return;
+   if(current?.me?.id!==me||snapshot(me,peer).key!==before.key){
+    toast('Il collegamento è cambiato. Controlla la cerchia e riprova.',true);return;
+   }
+   for(const c of before.links){
+    if(current?.me?.id!==me)throw Error('Account cambiato. Operazione interrotta.');
+    await post(c.mine?'/api/circles/delete':'/api/circles/leave',{circleId:c.id});completed++;
+   }
+   if(current?.me?.id!==me)return;
+   await refresh();
+   toast('Collegamento privato rimosso.');
+  }catch(error){
+   if(current?.me?.id!==me)return;
+   try{await refresh();}catch{}
+   toast(completed?'Rimozione parziale. Controlla i collegamenti rimasti e riprova.':(error?.message||'Rimozione non riuscita.'),true);
+  }finally{pending=false;}
+ },true);
+}
+installPrivateCircleRemoval2104();
 
 init();
 
