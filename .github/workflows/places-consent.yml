@@ -2,7 +2,7 @@ name: Zyro 360 - Places and consent
 on:
   push:
     branches: [main]
-    paths: ['server.mjs','public/app.js','public/index.html','public/zyro-places-consent.js','public/zyro-places-consent.css','test/family-presence-http.test.mjs','.github/workflows/places-consent.yml']
+    paths: ['server.mjs','public/app.js','public/index.html','public/app-2-22-1077/index.html','public/app-2-22-1086/index.html','public/sw.js','public/zyro-places-consent.js','public/zyro-places-consent.css','test/family-presence-http.test.mjs','.github/workflows/places-consent.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,3 +17,31 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --check server.mjs && node --check public/app.js && node --check public/zyro-places-consent.js
       - run: node --test test/family-presence-http.test.mjs test/chat-view.test.mjs
+
+  live:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify native Android entry and actual updated files on Render
+        shell: bash
+        run: |
+          set -eu
+          base=https://zyro-360.onrender.com
+          for i in $(seq 1 36); do
+            if curl -fsSL --max-time 15 "$base/app-2-22-1077/?zyro_release=196" -o /tmp/native1077.html &&
+               curl -fsSL --max-time 15 "$base/app-2-22-1086/" -o /tmp/native1086.html &&
+               curl -fsSL --max-time 15 "$base/app.js?v=3.0.2103-native-places" -o /tmp/app.js &&
+               curl -fsSL --max-time 15 "$base/zyro-places-consent.js?v=2" -o /tmp/places.js &&
+               curl -fsSL --max-time 15 "$base/zyro-places-consent.css?v=2" -o /tmp/places.css &&
+               grep -Fq '3.0.2103-native-places' /tmp/native1077.html &&
+               grep -Fq '3.0.2103-native-places' /tmp/native1086.html &&
+               grep -Fq 'Places compatibility:' /tmp/app.js &&
+               grep -Fq 'function nativeDraw()' /tmp/places.js &&
+               grep -Fq 'zp-native-list' /tmp/places.css; then
+              echo 'Updated Android entry points and actual place UI files live on Render.'
+              exit 0
+            fi
+            sleep 8
+          done
+          exit 1

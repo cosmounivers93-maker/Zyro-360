@@ -4115,3 +4115,9 @@ init();
 
 
 
+
+// Places compatibility: shared app.js is loaded by all installed Android entry pages.
+(()=>{const load=()=>{if(!document.getElementById('modesView'))return;
+ if(!document.querySelector('link[href^="/zyro-places-consent.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/zyro-places-consent.css?v=2';document.head.append(l);}
+ if(!window.ZyroPlaces&&!document.querySelector('script[src^="/zyro-places-consent.js"]')){const s=document.createElement('script');s.src='/zyro-places-consent.js?v=2';document.head.append(s);}
+};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();})();

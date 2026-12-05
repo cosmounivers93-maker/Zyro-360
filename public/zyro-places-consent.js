@@ -1,8 +1,10 @@
 /* Dedicated place cards and explicit recipient consent. */
 (()=>{
 'use strict';
-const entry=document.getElementById('zyroPlacesEntry'),page=document.getElementById('zyroPlacesPage'),modes=document.getElementById('modesView');
-if(!entry||!page||!modes)return;
+if(window.ZyroPlaces)return;
+const modes=document.getElementById('modesView');if(!modes)return;
+function mount(id){let n=document.getElementById(id);if(!n){n=document.createElement('section');n.id=id;n.hidden=true;modes.append(n);}return n;}
+const entry=mount('zyroPlacesEntry'),page=mount('zyroPlacesPage');
 let settings=null,account='',epoch=0;
 const e=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
 const button=(txt,fn,cls='zp-btn')=>{const x=e('button',cls,txt);x.type='button';x.onclick=()=>void action(fn);return x;};
@@ -55,7 +57,79 @@ function inviteHtml(m){
 }
 document.getElementById('chatMessages')?.addEventListener('click',ev=>{const b=ev.target.closest('[data-zp-decision]');if(!b)return;void action(async()=>{const m=chatHistory.messages.find(x=>x.id===b.dataset.zpMessage),i=m?.placeInvite;if(!i)return;b.disabled=true;try{const result=await post('/api/presence/places/respond',{ownerId:i.ownerId,placeId:i.placeId,inviteId:i.id,decision:b.dataset.zpDecision});i.status=result.status;renderChatHistory();await loadChat();}finally{b.disabled=false;}});});
 window.ZyroPlaces={inviteHtml};
-function state(){const id=current?.me?.id||'';if(account!==id){account=id;settings=null;close();}entry.hidden=!current?.presenceAvailable;if(entry.hidden)close();}
+
+// Android releases build the actual places form locally. Keep its existing
+// geocoding, map picker, GPS and save handlers; present a new card list over it.
+let nativeBody=null,nativeObserver=null,nativeEpoch=0;
+function nativeRefresh(){
+ const section=document.getElementById('zyroPlacesMode2034');
+ const body=section?.querySelector('.zyro2034-body');if(!body)return;
+ entry.hidden=true;
+ if(nativeBody!==body){nativeObserver?.disconnect();nativeBody=body;nativeObserver=new MutationObserver(nativeDraw);nativeObserver.observe(body,{childList:true});}
+ nativeDraw();
+}
+function nativeDraw(){
+ const body=nativeBody;if(!body||body.querySelector(':scope > .zp-native-list')||!current?.me?.id)return;
+ const rows=[...body.querySelectorAll(':scope > .zyro2034-place')];
+ const children=[...body.children],presets=children.find(n=>n.classList.contains('zyro2034-presets'));
+ // The locked/premium screen deliberately remains unchanged.
+ if(!presets)return;
+ const formStart=children.indexOf(presets),formNodes=children.slice(formStart);
+ const list=e('div','zp-native-list'),editor=e('div','zp-native-editor'),form=e('div','zp-native-form');
+ const originalActions=e('div','zp-native-original');originalActions.hidden=true;
+ const top=e('h3','zp-list-title','I tuoi luoghi');top.append(e('span','zp-count',String(rows.length)));list.append(top);
+ const formTitle=e('h3','zp-list-title','Aggiungi luogo'),deleteArea=e('div');
+ const openForm=(original,remove,label)=>{
+  list.hidden=true;editor.hidden=false;formTitle.textContent=label?'Modifica '+label:'Aggiungi luogo';deleteArea.replaceChildren();
+  if(original)original.click();if(remove)deleteArea.append(button('Elimina luogo',()=>remove.click(),'zp-btn zp-delete'));
+  editor.scrollIntoView({block:'start',behavior:'auto'});
+ };
+ editor.hidden=true;editor.append(formTitle,button('‹ I miei luoghi',()=>{document.getElementById('zyroPlacesMode2034Button')?.click();},'zp-back'),form,deleteArea);
+ const cards=[];
+ for(const row of rows){
+  const label=row.querySelector('strong')?.textContent||'Luogo',k=kind(label);
+  const oldButtons=[...row.querySelectorAll('button')],editButton=oldButtons.find(b=>b.textContent.trim()==='Modifica'),toggle=oldButtons.find(b=>/^(Sospendi|Riattiva) luogo$/.test(b.textContent.trim())),remove=oldButtons.find(b=>b.textContent.trim()==='Elimina');
+  if(!editButton||!toggle)continue;
+  const card=e('article','zp-card '+k),copy=e('div','zp-copy'),address=row.querySelector('small')?.textContent||'Posizione salvata';
+  copy.append(e('strong','',label),e('div','',address));const people=e('small','zp-people','Verifica destinatari…');copy.append(people);
+  const on=toggle.textContent.trim()==='Sospendi luogo',sw=button('',()=>{sw.disabled=true;toggle.click();},'zp-switch'+(on?' on':''));
+  sw.setAttribute('role','switch');sw.setAttribute('aria-checked',String(on));sw.setAttribute('aria-label','Avvisi '+label);
+  const more=button('›',()=>openForm(editButton,remove,label),'zp-more');more.setAttribute('aria-label','Modifica '+label);
+  card.append(icon(k),copy,sw,more);list.append(card);cards.push({label,address,people});originalActions.append(row);
+ }
+ if(!rows.length)list.append(e('p','zp-note','Nessun luogo salvato. Aggiungi Casa, Scuola o Lavoro.'));
+ list.append(button('+  Aggiungi luogo',()=>openForm(null,null,''),'zp-primary'),e('p','zp-note','I miei luoghi è disponibile con l’abbonamento unico Zyro 360. Solo i destinatari che accettano ricevono gli avvisi di arrivo.'));
+ for(const n of formNodes)form.append(n);
+ // Keep the original confirmation, geocoding and map controls active.
+ const save=[...form.querySelectorAll('button')].find(b=>b.textContent.trim()==='Salva luogo');
+ if(save)save.textContent='Salva luogo e invia richieste';
+ const intro=children.find(n=>n.tagName==='P'&&/avvisi/.test(n.textContent));
+ if(intro)intro.textContent='Gli avvisi richiedono posizione LIVE attiva e consenso dei destinatari.';
+ body.append(list,editor,originalActions);
+ const header=body.parentElement.querySelector('.zyro2034-detail-heading');
+ if(header&&!header.classList.contains('zp-native-heading')){header.classList.add('zp-native-heading');header.replaceChildren(icon('pin'),(()=>{const t=e('div');t.append(e('h2','','I miei luoghi'),e('p','','Gestisci i tuoi luoghi e ricevi avvisi di arrivo'));return t;})());}
+ const seq=++nativeEpoch,id=current.me.id;
+ void api('/api/presence/settings').then(data=>{
+  if(seq!==nativeEpoch||current?.me?.id!==id||!list.isConnected)return;
+  // Order corresponds to the server's original list and the native renderer.
+  for(let i=0;i<cards.length;i++){
+   const p=data.places?.[i],c=cards[i];if(!p||p.label!==c.label){c.people.textContent='Destinatari non verificati';continue;}
+   const recipients=p.recipients||[],accepted=recipients.filter(x=>p.shareRequests?.[x]?.status==='accepted').length,waiting=recipients.filter(x=>!p.shareRequests?.[x]||p.shareRequests[x].status==='pending').length;
+   c.people.textContent='Destinatari: '+accepted+(waiting?' · '+waiting+' da confermare':'');
+  }
+  // Existing native contacts remain selectable; indicate consent for the edited place.
+ }).catch(()=>{for(const c of cards)c.people.textContent='Destinatari non verificati';});
+}
+new MutationObserver(records=>{
+ if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.id==='zyroPlacesMode2034'||n.querySelector?.('#zyroPlacesMode2034')))))nativeRefresh();
+ for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1&&n.matches?.('dialog.zyro2037-dialog')){
+  const p=n.querySelector('p');if(p?.textContent.includes('Autorizzi gli amici selezionati'))p.textContent='Invia una richiesta in chat ai destinatari scelti. Solo chi accetta riceverà gli avvisi di arrivo.';
+ }
+}).observe(document.body,{childList:true,subtree:true});
+window.addEventListener('zyro:presence-state',nativeRefresh);
+nativeRefresh();
+
+function state(){const id=current?.me?.id||'';if(account!==id){account=id;settings=null;close();}entry.hidden=!current?.presenceAvailable||!!document.getElementById('zyroPlacesMode2034');if(entry.hidden)close();}
 window.addEventListener('zyro:presence-state',state);
 document.querySelector('.bottom-nav')?.addEventListener('click',()=>{if(!page.hidden)close();});
 state();
