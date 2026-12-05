@@ -351,7 +351,7 @@ function stateFor(id) {
   const myInvites = Object.values(db.profileInvites||{}).filter(inv => inv && inv.expiresAt>now() && (inv.to===id || inv.from===id)).map(inv=>({
     id:inv.id, circleId:inv.circleId, circleName:db.circles[inv.circleId]?.name||(inv.kind==='direct'?'Collegamento privato':'Cerchia'), circleKind:inv.kind==='direct'||db.circles[inv.circleId]?.kind==='direct'?'direct':'group',
     status:inv.status, expiresAt:inv.expiresAt, createdAt:inv.createdAt,
-    direction:inv.to===id?'received':'sent',
+    direction:inv.to===id?'received':'sent',joinRequest:inv.joinRequest===true,
     peerName:db.users[inv.to===id?inv.from:inv.to]?.name||'Utente'
   })).filter(inv=>inv.status==='pending'||inv.direction==='sent').sort((a,b)=>b.createdAt-a.createdAt).slice(0,60);
   return { me: { ...publicUser(me), email: me.email, sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
@@ -1019,6 +1019,45 @@ app.post('/api/profile-invites', requireAuth, limit, (req,res)=>{
    req.user.name+' ti ha invitato in una cerchia. Apri l’app per accettare o rifiutare.');
  res.json({ok:true,inviteId:id,recipientName:target.name,expiresInHours:24});
 });
+// QR links use separate high-entropy tokens; they never grant membership.
+function resolveQr2117(code,who){
+ if(!/^Q[A-F0-9]{32}$/.test(code))return null;
+ const inv=db.invites[hash(code)],target=inv&&db.users[inv.createdBy];
+ if(!inv||!['qr-direct','qr-group'].includes(inv.kind)||inv.expiresAt<=now()||!target||target.bannedAt||target.id===who.id||privateContactBlocked(who,target)||(target.inviteBlockedIds||[]).includes(who.id))return null;
+ const circle=inv.kind==='qr-group'?db.circles[inv.circleId]:null;
+ if(inv.kind==='qr-group'&&(!circle||circle.kind!=='group'||circle.ownerId!==target.id||!memberIds(circle.id).includes(target.id)||memberIds(circle.id).includes(who.id)||memberIds(circle.id).length>=MAX_GROUP_MEMBERS))return null;
+ if(inv.kind==='qr-direct'&&userCircles(who.id).some(c=>c.kind==='direct'&&memberIds(c.id).includes(target.id)))return null;
+ return {inv,target,circle};
+}
+app.post('/api/qr-invites/generate',requireAuth,limit,(req,res)=>{
+ const kind=req.body?.kind==='group'?'qr-group':req.body?.kind==='direct'?'qr-direct':null;
+ const circleId=kind==='qr-group'?String(req.body.circleId||''):'';
+ if(!kind)return res.status(400).json({error:'Tipo invito non valido.'});
+ const c=db.circles[circleId];
+ if(kind==='qr-group'&&(!c||c.kind!=='group'||c.ownerId!==req.user.id||!memberIds(c.id).includes(req.user.id)||memberIds(c.id).length>=MAX_GROUP_MEMBERS))return res.status(403).json({error:'Gruppo non disponibile o completo.'});
+ for(const [key,inv] of Object.entries(db.invites))if(inv.kind===kind&&inv.createdBy===req.user.id&&inv.circleId===circleId)delete db.invites[key];
+ const code='Q'+crypto.randomBytes(16).toString('hex').toUpperCase(),expiresAt=now()+24*3600000;
+ db.invites[hash(code)]={kind,circleId,createdBy:req.user.id,expiresAt};save();
+ res.set('Cache-Control','no-store').json({ok:true,code,expiresAt});
+});
+app.post('/api/qr-invites/preview',requireAuth,limit,(req,res)=>{
+ const x=resolveQr2117(String(req.body?.code||''),req.user);
+ if(!x)return res.status(404).json({error:'Invito non disponibile, scaduto o revocato.'});
+ res.set('Cache-Control','no-store').json({ok:true,kind:x.circle?'group':'direct',name:x.target.name,circleName:x.circle?.name||null,expiresAt:x.inv.expiresAt});
+});
+app.post('/api/qr-invites/request',requireAuth,limit,(req,res)=>{
+ const x=resolveQr2117(String(req.body?.code||''),req.user);
+ if(!x)return res.status(404).json({error:'Invito non disponibile, scaduto o revocato.'});
+ const circleId=x.circle?.id||'',from=req.user.id,to=x.target.id,requests=Object.values(db.profileInvites||{});
+ if(userCircles(from).length>=MAX_USER_CIRCLES||(!x.circle&&userCircles(to).length>=MAX_USER_CIRCLES))return res.status(409).json({error:'Limite cerchie raggiunto.'});
+ if(requests.some(i=>i.from===from&&i.to===to&&i.circleId===circleId&&(i.status==='pending'&&i.expiresAt>now()||i.status==='declined'&&i.createdAt>now()-86400000)))return res.status(409).json({error:'Richiesta già inviata o rifiutata di recente.'});
+ if(requests.filter(i=>i.from===from&&i.status==='pending'&&i.expiresAt>now()).length>=15||requests.filter(i=>i.to===to&&i.status==='pending'&&i.expiresAt>now()).length>=30)return res.status(429).json({error:'Limite richieste raggiunto.'});
+ const id=token(12);
+ db.profileInvites[id]={id,circleId,kind:x.circle?'group':'direct',joinRequest:!!x.circle,from,to,status:'pending',createdAt:now(),expiresAt:now()+86400000};
+ save();pushState(from);pushState(to);
+ void sendEventPush([to],x.circle?'Richiesta di ingresso nel gruppo · Zyro 360':'Invito alla cerchia · Zyro 360',cleanText(req.user.name,36)+(x.circle?' chiede di entrare in «'+x.circle.name+'».':' ti ha inviato una richiesta di collegamento.')+' Apri Cerchie per rispondere.').catch(()=>{});
+ res.json({ok:true,inviteId:id});
+});
 app.post('/api/profile-invites/respond',requireAuth,limit,(req,res)=>{
  const invite=db.profileInvites?.[String(req.body?.inviteId||'')];
  const decision=req.body?.decision;
@@ -1042,17 +1081,18 @@ app.post('/api/profile-invites/respond',requireAuth,limit,(req,res)=>{
      db.memberships.push({circleId:id,userId:sender.id,joinedAt:now()});
      invite.circleId=id;
    }
-   if(!circle||!memberIds(circle.id).includes(sender.id))
+   if(!circle||(invite.joinRequest?(circle.kind!=='group'||circle.ownerId!==req.user.id||!memberIds(circle.id).includes(req.user.id)):!memberIds(circle.id).includes(sender.id)))
      return res.status(410).json({error:'La cerchia non è più disponibile.'});
-   if(userCircles(req.user.id).length>=MAX_USER_CIRCLES||memberIds(circle.id).length>=circleCapacity(circle))
+   const joiningId=invite.joinRequest?sender.id:req.user.id;
+   if(userCircles(joiningId).length>=MAX_USER_CIRCLES||memberIds(circle.id).length>=circleCapacity(circle))
      return res.status(409).json({error:'Limite cerchie o membri raggiunto.'});
-   if(!memberIds(circle.id).includes(req.user.id)){
+   if(!memberIds(circle.id).includes(joiningId)){
      // Materialize legacy permissions BEFORE introducing new relationships.
      // Joining a group grants chat membership, not automatic GPS or SOS access.
-     for(const uid of [...memberIds(circle.id),req.user.id]){
+     for(const uid of [...memberIds(circle.id),joiningId]){
        const u=db.users[uid];if(u&&!Array.isArray(u.gpsRecipients))u.gpsRecipients=gpsRecipientsFor(u);
      }
-     db.memberships.push({circleId:circle.id,userId:req.user.id,invitedBy:invite.from,joinedAt:now()});
+     db.memberships.push({circleId:circle.id,userId:joiningId,invitedBy:invite.joinRequest?req.user.id:invite.from,joinedAt:now()});
    }
  }
  invite.status=decision==='accept'?'accepted':'declined';
@@ -1127,7 +1167,7 @@ app.post('/api/invites', requireAuth, limit, (req,res) => {
 app.post('/api/invites/join', requireAuth, limit, (req,res) => {
   const code = String(req.body.code || '').replace(/[\s-]/g,'').toUpperCase();
   const key = hash(code), inv = db.invites[key];
-  if (!inv || inv.kind==='group' || inv.kind==='circle-group' || inv.expiresAt < now() || !db.circles[inv.circleId]) return res.status(400).json({error:'Codice non valido o scaduto.'});
+  if (!inv || inv.kind==='group' || inv.kind==='circle-group' || inv.kind==='qr-direct' || inv.kind==='qr-group' || inv.expiresAt < now() || !db.circles[inv.circleId]) return res.status(400).json({error:'Codice non valido o scaduto.'});
   if (userCircles(req.user.id).length >= MAX_USER_CIRCLES) return res.status(400).json({error:'Limite cerchie raggiunto.'});
   if (memberIds(inv.circleId).includes(req.user.id)) return res.status(400).json({error:'Sei già nella cerchia.'});
   if (db.circles[inv.circleId]?.kind==='direct') return res.status(400).json({error:'Le cerchie singole richiedono un invito tramite ID.'});
