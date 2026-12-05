@@ -48,14 +48,35 @@ function edit(p){
  const save=button('Salva e invia richieste',async()=>{const recipients=[...people.querySelectorAll('input:checked')].map(i=>i.value);if(!name.value.trim()||!point||!recipients.length)throw Error('Completa il luogo, seleziona la posizione e almeno un destinatario.');const address=street.value.trim()||city.value.trim()||cap.value.trim()?{street:street.value.trim(),city:city.value.trim(),postcode:cap.value.trim()}:null;save.disabled=true;try{await post('/api/presence/places/save',{id:p?.id,label:name.value,point,address,recipients,departureAlerts:true});await reload();toast('Luogo salvato. Le nuove richieste sono in chat.');}finally{save.disabled=false;}},'zp-primary');save.disabled=!settings.placesPremiumAvailable;form.append(save);
  if(p)form.append(button('Elimina luogo',async()=>{if(confirm('Eliminare il luogo e revocare tutti gli inviti?')){await post('/api/presence/places/delete',{id:p.id});await reload();}},'zp-btn zp-delete'));page.append(form);
 }
+const inviteBusy2110=new Set();
 function inviteHtml(m){
  const i=m.placeInvite;if(!i)return '';
- const words={pending:'In attesa di risposta',accepted:'Condivisione accettata',declined:'Condivisione rifiutata',unavailable:'Invito non più disponibile'};
- const mine=m.from===current.me.id;
- const b=(label,decision)=>'<button type="button" class="zp-invite-btn '+(decision==='accepted'?'yes':'')+'" data-zp-decision="'+decision+'" data-zp-message="'+escapeHtml(m.id)+'">'+label+'</button>';
- return '<div class="zp-invite"><strong>Invito · I miei luoghi</strong><small>'+escapeHtml(words[i.status]||'Invito non disponibile')+'</small>'+(!mine&&i.status==='pending'?b('Accetta','accepted')+b('Rifiuta','declined'):!mine&&i.status==='accepted'?b('Revoca consenso','declined'):'')+'</div>';
+ const mine=m.from===current.me.id,pending=i.status==='pending',accepted=i.status==='accepted',declined=i.status==='declined';
+ const words=pending?(mine?'Richiesta inviata · in attesa':'Risposta richiesta'):accepted?'Condivisione attiva':declined?'Condivisione non attiva':'Invito non più disponibile';
+ const b=(label,decision,cls)=>'<button type="button" class="zp-invite-btn '+cls+'" data-zp-decision="'+decision+'" data-zp-message="'+escapeHtml(m.id)+'"'+(inviteBusy2110.has(i.id)?' disabled aria-busy="true"':'')+'>'+label+'</button>';
+ const explanation=pending?(mine?'Il destinatario deve accettare prima di ricevere gli avvisi.':'Se accetti, riceverai gli avvisi di entrata e uscita autorizzati. Non condividi la tua posizione.'):accepted?(mine?'Il destinatario ha accettato gli avvisi.':'Riceverai gli avvisi quando il proprietario li attiva. Puoi revocare il consenso.'):declined?'Non riceverai avvisi da questo invito.':'La richiesta è scaduta o è stata sostituita.';
+ return '<section class="zp-invite zp-invite-2110" data-state="'+(pending?'pending':accepted?'accepted':declined?'declined':'unavailable')+'"><div class="zp-invite-head"><span class="zp-invite-symbol" aria-hidden="true">⌖</span><strong>I miei luoghi</strong></div><span class="zp-invite-state" role="status">'+words+'</span><p>'+explanation+'</p>'+(!mine&&pending?'<div class="zp-invite-actions">'+b('Accetta avvisi','accepted','yes')+b('Rifiuta','declined','no')+'</div>':!mine&&accepted?b('Revoca consenso','declined','revoke'):'')+'</section>';
 }
-document.getElementById('chatMessages')?.addEventListener('click',ev=>{const b=ev.target.closest('[data-zp-decision]');if(!b)return;void action(async()=>{const m=chatHistory.messages.find(x=>x.id===b.dataset.zpMessage),i=m?.placeInvite;if(!i)return;b.disabled=true;try{const result=await post('/api/presence/places/respond',{ownerId:i.ownerId,placeId:i.placeId,inviteId:i.id,decision:b.dataset.zpDecision});i.status=result.status;renderChatHistory();await loadChat();}finally{b.disabled=false;}});});
+document.getElementById('chatMessages')?.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-zp-decision]');if(!b)return;
+ ev.preventDefault();ev.stopPropagation();
+ void action(async()=>{
+  const m=chatHistory.messages.find(x=>x.id===b.dataset.zpMessage),i=m?.placeInvite;
+  if(!i||m.from===current?.me?.id||inviteBusy2110.has(i.id))return;
+  const decision=b.dataset.zpDecision;
+  if(!['accepted','declined'].includes(decision)||!(i.status==='pending'||i.status==='accepted'&&decision==='declined'))return;
+  const owner=current.me.id,room=chatHistory.room;
+  inviteBusy2110.add(i.id);renderChatHistory();
+  try{
+   const result=await post('/api/presence/places/respond',{ownerId:i.ownerId,placeId:i.placeId,inviteId:i.id,decision});
+   if(!result?.ok||!['accepted','declined'].includes(result.status))throw Error('Risposta non confermata dal server.');
+   if(current?.me?.id!==owner||chatHistory.room!==room)return;
+   for(const msg of chatHistory.messages)if(msg.placeInvite?.id===i.id)msg.placeInvite.status=result.status;
+   toast(result.status==='accepted'?'Condivisione accettata.':'Consenso rifiutato o revocato.');
+   try{await loadChat();}catch{}
+  }finally{inviteBusy2110.delete(i.id);if(current?.me?.id===owner&&chatHistory.room===room)renderChatHistory();}
+ });
+});
 window.ZyroPlaces={inviteHtml};
 
 // Android releases build the actual places form locally. Keep its existing
