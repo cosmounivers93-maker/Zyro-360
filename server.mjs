@@ -267,7 +267,7 @@ function pruneDisconnectedPermissions(){
     for(const place of owner.savedArrivalPlaces||[]){
       place.recipients=(place.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
       for(const id of Object.keys(place.shareRequests||{}))if(!place.recipients.includes(id))delete place.shareRequests[id];
-      if(!place.recipients.length){place.enabled=false;place.armed=false;}
+      if(!place.recipients.length){place.enabled=false;place.armed=false;place.insideConfirmed=false;}
     }
     if(!(owner.pickRemoteRingContacts??owner.pickRemoteContacts??[]).length &&
        !(owner.pickRemoteLockContacts??owner.pickRemoteContacts??[]).length)
@@ -1157,7 +1157,7 @@ app.post('/api/circles/delete', requireAuth, (req,res) => {
 app.post('/api/sharing', requireAuth, (req,res) => {
   const enabled = req.body.enabled === true;
   req.user.sharing = enabled;
-  if(!enabled){req.user.arrivalSharingEnabled=false;for(const p of req.user.savedArrivalPlaces||[])p.armed=false;resetPlaceCandidates(req.user);}
+  if(!enabled){req.user.arrivalSharingEnabled=false;for(const p of req.user.savedArrivalPlaces||[]){p.armed=false;p.insideConfirmed=false;}resetPlaceCandidates(req.user);}
   if (!enabled && !(currentAlert(req.user.id)?.kind==='pickpocket' && currentAlert(req.user.id).recipients?.length)) locations.delete(req.user.id);
   save(); refreshRelated(req.user.id); res.json({ok:true});
 });
@@ -1210,29 +1210,42 @@ function safePlaceChatPage(page,viewer){
 
 function presenceArrivals(owner,fix,t){
  if(!presenceEnabled()||!owner.sharing||!owner.arrivalSharingEnabled)return;
- if(!premiumActive(owner)){resetPlaceCandidates(owner);owner.arrivalSharingEnabled=false;for(const p of owner.savedArrivalPlaces||[])p.armed=false;save();return;}
+ if(!premiumActive(owner)){resetPlaceCandidates(owner);owner.arrivalSharingEnabled=false;for(const p of owner.savedArrivalPlaces||[]){p.armed=false;p.insideConfirmed=false;}save();return;}
  const places=owner.savedArrivalPlaces||[];
  let candidates=placeCandidates.get(owner.id)||new Map(),changed=false;
- const arrivals=[];
+ const events=[];
  for(const p of places){
   if(!p.enabled)continue;
   const recipients=(p.recipients||[]).filter(id=>placeAccepted(p,id)&&canPresenceContact(owner.id,id));
   if(!recipients.length){candidates.delete(p.id);continue;}
-  const result=placeTransition(p,fix,candidates.get(p.id),t);
+  const candidate=candidates.get(p.id);
+  let result=placeTransition(p,fix,candidate,t);
+  // Establish an initial inside baseline silently; never announce a departure
+  // merely because the owner enabled a place while already away.
+  if(p.departureAlerts===true&&!p.armed&&!p.insideConfirmed&&!result.changed&&!result.candidate){
+   const baseline=placeTransition({...p,armed:true},fix,candidate,t);
+   if(baseline.changed&&baseline.arrival){p.insideConfirmed=true;changed=true;}
+   result={candidate:baseline.candidate,changed:false,arrival:false};
+  }
   if(result.candidate)candidates.set(p.id,result.candidate);else candidates.delete(p.id);
-  if(result.changed){p.armed=result.armed;changed=true;}
-  if(result.arrival){p.lastArrivalAt=t;arrivals.push({id:p.id,label:p.label,recipients});}
+  if(!result.changed)continue;
+  const wasInside=p.insideConfirmed===true;
+  p.armed=result.armed;p.insideConfirmed=result.arrival===true;changed=true;
+  if(result.arrival){p.lastArrivalAt=t;events.push({id:p.id,label:p.label,recipients,kind:'arrival'});}
+  else if(wasInside&&p.departureAlerts===true){p.lastDepartureAt=t;events.push({id:p.id,label:p.label,recipients,kind:'departure'});}
  }
  if(candidates.size)placeCandidates.set(owner.id,candidates);else resetPlaceCandidates(owner);
  if(changed)save();
- if(arrivals.length)void Promise.resolve(persistenceQueue).then(async()=>{
-  for(const event of arrivals){
+ if(events.length)void Promise.resolve(persistenceQueue).then(async()=>{
+  for(const event of events){
    const u=db.users[owner.id],p=u?.savedArrivalPlaces?.find(x=>x.id===event.id);
-   if(!presenceEnabled()||!u?.sharing||!premiumActive(u)||!u.arrivalSharingEnabled||!p?.enabled||p.lastArrivalAt!==t)continue;
+   const exit=event.kind==='departure';
+   if(!presenceEnabled()||!u?.sharing||!premiumActive(u)||!u.arrivalSharingEnabled||!p?.enabled||(exit?(p.departureAlerts!==true||p.lastDepartureAt!==t):p.lastArrivalAt!==t))continue;
    const targets=event.recipients.filter(id=>p.recipients.includes(id)&&placeAccepted(p,id)&&canPresenceContact(u.id,id));
-   if(targets.length)await sendEventPush(targets,'Arrivo confermato',cleanText(u.name,36)+' è arrivato/a: '+event.label+'.');
+   // Reuse the installed non-emergency audible/vibrating chat channel.
+   if(targets.length)await sendEventPush(targets,'Zyro 360 · I miei luoghi',cleanText(u.name,36)+(exit?' ha lasciato ':' è rientrato/a in ')+event.label+'.','chat');
   }
- }).catch(e=>console.warn('[ZYRO arrival] push failed',e.message));
+ }).catch(e=>console.warn('[ZYRO places] push failed',e.message));
 }
 const presenceGuard=(req,res,next)=>presenceEnabled()?next():res.status(404).json({error:'Funzione non ancora disponibile.'});
 app.get('/api/presence/settings',requireAuth,presenceGuard,(req,res)=>{
@@ -1366,7 +1379,7 @@ app.post('/api/presence/arrivals/settings',requireAuth,presenceGuard,limit,(req,
  if(req.body.enabled&&!premiumActive(u))return res.status(402).json({error:'I miei luoghi richiede l’abbonamento unico Zyro 360 da 2,99 €/mese.'});
  if(req.body.enabled&&!u.sharing)return res.status(409).json({error:'Attiva prima la posizione LIVE.'});
  u.arrivalSharingEnabled=req.body.enabled;
- for(const p of u.savedArrivalPlaces||[])p.armed=false;
+ for(const p of u.savedArrivalPlaces||[]){p.armed=false;p.insideConfirmed=false;}
  resetPlaceCandidates(u);save();res.json({ok:true});
 });
 app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>{
@@ -1382,18 +1395,19 @@ app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>
  const existing=requested?places.find(p=>p.id===requested):null;
  if(requested&&!existing)return res.status(404).json({error:'Luogo non disponibile.'});
  if(!existing&&places.length>=10)return res.status(409).json({error:'Puoi salvare fino a dieci luoghi.'});
- const same=existing&&existing.label===label&&JSON.stringify(existing.address||null)===JSON.stringify(address||null)&&existing.point?.lat===point.lat&&existing.point?.lon===point.lon;
+ const departureAlerts=req.body?.departureAlerts===true||existing?.departureAlerts===true;
+ const same=existing&&(existing.departureAlerts===true)===departureAlerts&&existing.label===label&&JSON.stringify(existing.address||null)===JSON.stringify(address||null)&&existing.point?.lat===point.lat&&existing.point?.lon===point.lon;
  const shareRequests={},events=[];
  for(const id of recipients){
   const old=same&&existing.recipients?.includes(id)?existing.shareRequests?.[id]:null;
   if(old){shareRequests[id]=old;continue;}
   shareRequests[id]={id:token(16),status:'pending'};
  }
- const item={id:existing?.id||token(10),label,address:address||null,point:{lat:point.lat,lon:point.lon},recipients,shareRequests,enabled:existing?existing.enabled!==false:true,armed:false,lastArrivalAt:existing?.lastArrivalAt||null};
+ const item={id:existing?.id||token(10),label,address:address||null,point:{lat:point.lat,lon:point.lon},recipients,shareRequests,enabled:existing?existing.enabled!==false:true,departureAlerts,armed:false,insideConfirmed:false,lastArrivalAt:existing?.lastArrivalAt||null,lastDepartureAt:existing?.lastDepartureAt||null};
  u.savedArrivalPlaces=existing?places.map(p=>p.id===existing.id?item:p):[...places,item];
  for(const id of recipients){
   if(same&&existing.shareRequests?.[id]===shareRequests[id])continue;
-  events.push(placeChatMessage(u,id,u.name+' vuole condividere con te gli avvisi di arrivo per «'+label+'». Vuoi accettare?',{id:shareRequests[id].id,ownerId:u.id,placeId:item.id,recipientId:id}));
+  events.push(placeChatMessage(u,id,u.name+' vuole condividere con te gli avvisi di '+(departureAlerts?'entrata e uscita':'arrivo')+' per «'+label+'». Vuoi accettare?',{id:shareRequests[id].id,ownerId:u.id,placeId:item.id,recipientId:id}));
  }
  resetPlaceCandidates(u);save();for(const event of events)publishPlaceChat(event);res.json({ok:true,place:item});
 });
@@ -1405,8 +1419,8 @@ app.post('/api/presence/places/respond',requireAuth,presenceGuard,limit,(req,res
  if(status==='unavailable')return res.status(404).json({error:'Invito non più disponibile.'});
  if(status===decision)return res.json({ok:true,status});
  if(status!=='pending'&&!(status==='accepted'&&decision==='declined'))return res.status(409).json({error:'Invito già rifiutato.'});
- p.shareRequests[recipient.id].status=decision;p.armed=false;resetPlaceCandidates(owner);
- const event=placeChatMessage(recipient,owner.id,recipient.name+(decision==='accepted'?' ha accettato gli avvisi di arrivo per «':' ha rifiutato o revocato gli avvisi di arrivo per «')+p.label+'».');
+ p.shareRequests[recipient.id].status=decision;p.armed=false;p.insideConfirmed=false;resetPlaceCandidates(owner);
+ const event=placeChatMessage(recipient,owner.id,recipient.name+(decision==='accepted'?' ha accettato gli avvisi per «':' ha rifiutato o revocato gli avvisi per «')+p.label+'».');
  save();publishPlaceChat(event);pushState(owner.id);res.json({ok:true,status:decision});
 });
 app.post('/api/presence/places/toggle',requireAuth,presenceGuard,limit,(req,res)=>{
@@ -1414,7 +1428,7 @@ app.post('/api/presence/places/toggle',requireAuth,presenceGuard,limit,(req,res)
  if(!p)return res.status(404).json({error:'Luogo non disponibile.'});
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
  if(req.body.enabled&&!premiumActive(u))return res.status(402).json({error:'I miei luoghi richiede l’abbonamento unico Zyro 360 da 2,99 €/mese.'});
- p.enabled=req.body.enabled;p.armed=false;resetPlaceCandidates(u);save();res.json({ok:true});
+ p.enabled=req.body.enabled;p.armed=false;p.insideConfirmed=false;resetPlaceCandidates(u);save();res.json({ok:true});
 });
 app.post('/api/presence/places/delete',requireAuth,presenceGuard,limit,(req,res)=>{
  const u=req.user;u.savedArrivalPlaces=(u.savedArrivalPlaces||[]).filter(p=>p.id!==req.body?.id);
@@ -2138,7 +2152,7 @@ app.post('/api/contact-profiles/:id/block',requireAuth,limit,(req,res)=>{
    for(const [owner,peer] of [[req.user,u],[u,req.user]]){
     if(owner.batterySharing){owner.batterySharing.recipients=(owner.batterySharing.recipients||[]).filter(id=>id!==peer.id);if(!owner.batterySharing.recipients.length){owner.batterySharing.enabled=false;batteryReadings.delete(owner.id);}}
     if(owner.crashSettings)owner.crashSettings.recipients=(owner.crashSettings.recipients||[]).filter(id=>id!==peer.id);
-    for(const p of owner.savedArrivalPlaces||[]){p.recipients=(p.recipients||[]).filter(id=>id!==peer.id);if(p.shareRequests)delete p.shareRequests[peer.id];if(!p.recipients.length){p.enabled=false;p.armed=false;}}
+    for(const p of owner.savedArrivalPlaces||[]){p.recipients=(p.recipients||[]).filter(id=>id!==peer.id);if(p.shareRequests)delete p.shareRequests[peer.id];if(!p.recipients.length){p.enabled=false;p.armed=false;p.insideConfirmed=false;}}
     resetPlaceCandidates(owner);
    }
  }
