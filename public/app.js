@@ -294,6 +294,13 @@ let zyroTheme='light';
 // Pick Pocket is a foreground browser experiment, not an Android system lock.
 let pickArmed=false, theftTriggered=false, lastMotionAt=0, motionPeaks=0, motionSamples=0, armTime=0;
 const pickSelected = new Set();
+function restorePick2118(id){
+ pickSelected.clear();const notify=$('pickNotify');if(!notify)return;notify.checked=false;
+ try{const saved=JSON.parse(localStorage.getItem('zyro.pick2118.'+encodeURIComponent(id))||'null');if(saved){for(const x of (Array.isArray(saved.ids)?saved.ids:[]).slice(0,60))if(typeof x==='string')pickSelected.add(x);notify.checked=saved.notify===true;}}catch{}
+}
+function savePick2118(){
+ const id=current?.me?.id;if(!id)return;try{localStorage.setItem('zyro.pick2118.'+encodeURIComponent(id),JSON.stringify({notify:!!$('pickNotify')?.checked,ids:[...pickSelected]}));}catch{}
+}
 let sirenContext=null, sirenOscillator=null, sirenGain=null, sirenTimer=null, theftIsPending=false;
 
 function escapeHtml(t) { return String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])); }
@@ -408,7 +415,7 @@ function setState(data){
   const prev = current;
   current=data;
   // Never reuse the authenticated chat directory after a profile switch.
-  if(prev?.me?.id!==data.me.id){++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
+  if(prev?.me?.id!==data.me.id){restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
   if(data.billingReady&&window.ZyroBillingSupported&&prev?.me?.id!==data.me.id)void zyroNativeRequest('billing-sync').catch(()=>{});
   void syncDeviceInfo();
   // Revoking explicit opt-in stops ongoing live audio locally as well.
@@ -436,8 +443,15 @@ function setState(data){
     if(hasZyroNativeBridge())void zyroNativeRequest('theft-alarm-stop').catch(error=>console.warn('Android alarm stop:',error.message));
   }
 
+  if(data.me.alertKind==='pickpocket'&&data.me.theftDelivery&&$('theftNetwork')){
+   const d=data.me.theftDelivery,p=d.push;
+   $('theftNetwork').textContent=!d.recipients?'Sirena locale. Nessun destinatario selezionato.':!p?'Allarme registrato. Invio notifiche in corso…':p.accepted>0?'Allarme registrato · notifiche accettate dal servizio push: '+p.accepted+'. Ricezione sul telefono da verificare.':p.attempted?'Allarme registrato · invio push non confermato.':'Allarme registrato · nessun dispositivo notificabile. Controlla i permessi e il collegamento dei destinatari.';
+  }
   const key = data.alerts.filter(a=>a.userId!==data.me.id).map(a=>a.id).sort().join(',');
-  if(prev && key && key !== lastAlertKey) toast('🆘 Nuovo SOS nella tua cerchia.',true);
+  if(prev && key && key !== lastAlertKey){
+   const old=new Set((lastAlertKey||'').split(','));const added=data.alerts.filter(a=>a.userId!==data.me.id&&!old.has(a.id));
+   if(added.length)toast(added.some(a=>a.kind==='pickpocket')?'🚨 Possibile furto nella tua cerchia.':'🆘 Nuovo SOS nella tua cerchia.',true);
+  }
   lastAlertKey=key;
   if(zyroQuickSOSRequestedAt)runRequestedQuickSOS();
 }
@@ -2631,7 +2645,7 @@ async function armPick(){
   if(isZyroNativeAvailable()){
     const confirmed=confirm('Attiva Pick Pocket: il monitoraggio continuerà a schermo bloccato tramite una notifica Android. Movimenti bruschi possono creare falsi allarmi. Vuoi attivarlo?');
     if(!confirmed)return;
-    await nativeBackgroundSync({pick:true});
+    savePick2118();await nativeBackgroundSync({pick:true});
     pickArmed=true;armTime=Date.now();renderPickControls();
     toast('Monitoraggio nativo richiesto. Controlla la notifica permanente di Zyro 360.');
     return;
@@ -3563,8 +3577,8 @@ async function init(){
   $('mapZoomIn').addEventListener('click',()=>{if(stableMap)stableMap.zoomTo(Math.min(18,stableMap.getZoom()+1),{duration:250});});
   $('mapZoomOut').addEventListener('click',()=>{if(stableMap)stableMap.zoomTo(Math.max(2,stableMap.getZoom()-1),{duration:250});});
   $('locateMe').addEventListener('click',()=>action(async()=>{mapTracking=true;ownCentered=false;geoPermissionBlocked=false;mapLocateNextAt=0;if(!mapValidPoint(lastCoords)){clearGeoWatch();geoRetryDelay=5000;}void orientationPermission();updateGeo(null,true);if(lastCoords){focusStableMap(lastCoords.lat,lastCoords.lon,16);ownCentered=true;renderMap();}else toast('Ricerca posizione in corso. Consenti l’accesso al GPS se richiesto.');}));
-  $('pickNotify').addEventListener('change',renderPickControls);
-  $('pickRecipientsList').addEventListener('change',e=>{if(!e.target.matches('[data-pickcontact]'))return;const id=e.target.dataset.pickcontact;if(e.target.checked)pickSelected.add(id);else pickSelected.delete(id);});
+  $('pickNotify').addEventListener('change',()=>{savePick2118();renderPickControls();});
+  $('pickRecipientsList').addEventListener('change',e=>{if(!e.target.matches('[data-pickcontact]'))return;const id=e.target.dataset.pickcontact;if(e.target.checked)pickSelected.add(id);else pickSelected.delete(id);savePick2118();});
   $('zyroNativeCheck')?.addEventListener('click',()=>action(async()=>{
     await readNativeSafetyStatus();
     toast('Stato del servizio Android aggiornato.');
