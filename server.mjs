@@ -1045,6 +1045,14 @@ app.post('/api/qr-invites/preview',requireAuth,limit,(req,res)=>{
  if(!x)return res.status(404).json({error:'Invito non disponibile, scaduto o revocato.'});
  res.set('Cache-Control','no-store').json({ok:true,kind:x.circle?'group':'direct',name:x.target.name,circleName:x.circle?.name||null,expiresAt:x.inv.expiresAt});
 });
+app.post('/api/qr-invites/block',requireAuth,limit,(req,res)=>{
+ const x=resolveQr2117(String(req.body?.code||''),req.user);
+ if(!x)return res.status(404).json({error:'Invito non disponibile.'});
+ req.user.inviteBlockedIds=[...new Set([...(req.user.inviteBlockedIds||[]),x.target.id])].slice(-200);
+ for(const i of Object.values(db.profileInvites||{}))if(i.from===x.target.id&&i.to===req.user.id&&i.status==='pending'){i.status='declined';i.respondedAt=now();}
+ save();pushState(req.user.id);pushState(x.target.id);
+ res.json({ok:true});
+});
 app.post('/api/qr-invites/request',requireAuth,limit,(req,res)=>{
  const x=resolveQr2117(String(req.body?.code||''),req.user);
  if(!x)return res.status(404).json({error:'Invito non disponibile, scaduto o revocato.'});
