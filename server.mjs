@@ -354,7 +354,7 @@ function stateFor(id) {
     direction:inv.to===id?'received':'sent',joinRequest:inv.joinRequest===true,
     peerName:db.users[inv.to===id?inv.from:inv.to]?.name||'Utente'
   })).filter(inv=>inv.status==='pending'||inv.direction==='sent').sort((a,b)=>b.createdAt-a.createdAt).slice(0,60);
-  return { me: { ...publicUser(me), email: me.email, sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
+  return { me: { ...publicUser(me), email: me.email, sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), theftDelivery:currentAlert(id)?.kind==='pickpocket'?{recipients:currentAlert(id).recipients.length,push:currentAlert(id).pushResult||null}:null, sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
   sosAudioRecipients:(me.sosAudioRecipients||[]).filter(x=>sharedCircle(id,x)),
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
@@ -2464,18 +2464,27 @@ app.post('/api/pickpocket/remote/consume',requireAuth,(req,res)=>{
 });
 app.post('/api/pickpocket/start', requireAuth, limit, (req,res) => {
  if(!premiumActive(req.user))return res.status(402).json({error:'Pick Pocket richiede l’abbonamento unico ZYRO 360 attivo.'});
+  const eventId=String(req.body?.eventId||'');
+  if(eventId&&!/^[a-f0-9-]{36}$/i.test(eventId))return res.status(400).json({error:'Identificativo allarme non valido.'});
+  const prior=eventId&&Object.values(db.alerts).find(a=>a.userId===req.user.id&&a.kind==='pickpocket'&&a.eventId===eventId);
+  if(prior)return res.json({ok:true,id:prior.id,notifiedUsers:prior.recipients.length,push:prior.pushResult||null,active:prior.active});
   const existing = currentAlert(req.user.id);
   if (existing) return res.status(409).json({error:'Un altro allarme è già attivo.'});
   const ids = req.body.recipients;
   if (!Array.isArray(ids) || ids.length > 60 || !ids.every(id => typeof id === 'string' && id.length < 100)) return res.status(400).json({error:'Destinatari non validi.'});
   const recipients = [...new Set(ids)];
-  if (recipients.some(id => id === req.user.id || !sharedCircle(req.user.id,id))) return res.status(403).json({error:'Puoi avvisare solo membri delle tue cerchie.'});
+  if (recipients.some(id => id === req.user.id || !sharedCircle(req.user.id,id) || !db.users[id] || db.users[id].bannedAt || privateContactBlocked(req.user,db.users[id]))) return res.status(403).json({error:'Puoi avvisare solo membri delle tue cerchie.'});
   // Old clients and missing/false flags never authorize remote actions.
-  const alert = {id:token(12),userId:req.user.id,kind:'pickpocket',recipients,active:true,startedAt:now(),hasAudio:false,advancedProtection:req.body.advancedProtection===true};
+  const alert = {id:token(12),userId:req.user.id,kind:'pickpocket',recipients,active:true,startedAt:now(),hasAudio:false,advancedProtection:req.body.advancedProtection===true,eventId:eventId||null,pushResult:null};
   db.alerts[alert.id]=alert;
   save(); refreshRelated(req.user.id);
-  if (recipients.length) void notifyContacts(req.user.id,req.user.name, recipients, true).catch(()=>{});
-  res.json({ok:true,id:alert.id,notifiedUsers:recipients.length});
+  if(recipients.length)void notifyContacts(req.user.id,req.user.name,recipients,true).then(out=>{
+    alert.pushResult={configured:!!out.configured,attempted:out.attempted,accepted:out.accepted};
+    save();pushState(req.user.id);
+    console.info('[Pick Pocket delivery]',JSON.stringify({targets:recipients.length,...alert.pushResult}));
+  }).catch(()=>{alert.pushResult={configured:!!(fcmReady||configuredPush),attempted:0,accepted:0,failed:true};save();pushState(req.user.id);});
+  else {alert.pushResult={configured:!!(fcmReady||configuredPush),attempted:0,accepted:0};save();pushState(req.user.id);}
+  res.json({ok:true,id:alert.id,notifiedUsers:recipients.length,push:alert.pushResult});
 });
 // Revocation is one-way for an existing incident; only a new detection may opt in.
 app.post('/api/pickpocket/advanced/revoke', requireAuth, limit, (req,res) => {
