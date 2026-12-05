@@ -1193,7 +1193,7 @@ function journeyChatCard2113(m){
  const mine=m.from===current?.me?.id,pending=i.status==='pending',accepted=i.status==='accepted';
  const status=pending?(mine?'In attesa di risposta':'Risposta richiesta'):accepted?'Accompagnamento accettato':i.status==='declined'?'Richiesta rifiutata':i.status==='arrived'?'Arrivo confermato':i.status==='cancelled'?'Percorso terminato':'Richiesta non più disponibile';
  const btn=(label,choice,cls)=>'<button type="button" class="zp-invite-btn '+cls+'" data-journey-chat-id="'+escapeHtml(m.id)+'" data-journey-chat-choice="'+choice+'"'+(journeyChatBusy2113.has(i.id)?' disabled aria-busy="true"':'')+'>'+label+'</button>';
- return '<section class="zp-invite zp-invite-2110" data-state="'+(pending?'pending':accepted?'accepted':'unavailable')+'"><div class="zp-invite-head"><span class="zp-invite-symbol" aria-hidden="true">↗</span><strong>Accompagnami</strong></div><span class="zp-invite-state" role="status">'+status+'</span>'+(pending&&!mine?'<p>Accetta per seguire il viaggio nella modalità Accompagnami.</p><div class="zp-invite-actions">'+btn('Accompagna','yes','yes')+btn('Non accompagnare','no','no')+'</div>':accepted&&!mine?'<p>Puoi vedere il percorso nella modalità Accompagnami.</p>'+btn('Smetti di seguire','no','revoke'):'')+'</section>';
+ return '<section class="zp-invite zp-invite-2110" data-state="'+(pending?'pending':accepted?'accepted':'unavailable')+'"><div class="zp-invite-head"><span class="zp-invite-symbol" aria-hidden="true">↗</span><strong>Accompagnami</strong></div><span class="zp-invite-state" role="status">'+status+'</span>'+(pending&&!mine?'<p>Accetta la richiesta. Il viaggio inizierà quando il mittente premerà Avvia accompagnami.</p><div class="zp-invite-actions">'+btn('Accompagna','yes','yes')+btn('Non accompagnare','no','no')+'</div>':accepted&&!mine?(i.phase==='requested'?'<p>In attesa della partenza del mittente.</p>':'<p>Puoi vedere il percorso nella modalità Accompagnami.</p>')+btn('Smetti di seguire','no','revoke'):'')+'</section>';
 }
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
@@ -2699,7 +2699,7 @@ function renderV15(){if(!current)return;
   const root=$(container);const members=uniqueContacts();const signature=members.map(x=>x.id).join(',');
   if(root.dataset.members!==signature){root.dataset.members=signature;root.innerHTML=v15ContactsHtml(selected,tag);}
  }
- const j=me.journey,onJ=!!(j&&['active','late'].includes(j.status));
+ const j=me.journey,waitingJ=j?.status==='requested',onJ=!!(j&&['requested','active','late'].includes(j.status));
  const journeyOptions=$('zyroJourneyOptions');
  // While a trip is active, show its two stop actions immediately below the
  // section title. Do not leave them beneath the long destination form.
@@ -2707,19 +2707,22 @@ function renderV15(){if(!current)return;
  if(onJ)journeyOptions.open=false;
  $('journeyInactive').classList.toggle('hidden',onJ);
  $('journeyActive').classList.toggle('hidden',!onJ);
- if(onJ){$('journeyStatus').textContent=j.status==='late'?(j.autoSosTriggeredAt?'Orario scaduto · SOS creato':'Orario scaduto · SOS non attivato'):(j.responseCounts?.accepted>0?'Accompagnamento accettato · percorso attivo':'Richiesta inviata · in attesa di accettazione');$('journeyDetail').textContent=`Meta: ${j.destination}${j.dueAt?' · Arrivo previsto: '+new Date(j.dueAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):''}${j.autoSosTriggeredAt?' · SOS creato per mancato arrivo'+(j.autoSosPushAccepted>0?' · Notifica accettata dal servizio, recapito non confermato':' · Notifica non confermata'):''}`;}
+ const begin=$('journeyActivate2115');
+ if(begin){begin.hidden=!waitingJ||!j.responseCounts?.accepted;begin.disabled=!waitingJ||!j.responseCounts?.accepted||journeyActionBusy2115;}
+ $('journeyArrived').hidden=!!waitingJ;
+ if(onJ){$('journeyStatus').textContent=waitingJ?(j.responseCounts?.accepted?'Richiesta accettata · puoi partire':j.responseCounts?.pending?'Richiesta inviata · in attesa di risposta':'Nessun destinatario ha accettato · annulla e riprova'):j.status==='late'?(j.autoSosTriggeredAt?'Orario scaduto · SOS creato':'Orario scaduto · SOS non attivato'):'Accompagnami attivo';$('journeyDetail').textContent=`Meta: ${j.destination}${j.dueAt?' · Arrivo previsto: '+new Date(j.dueAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):''}${j.autoSosTriggeredAt?' · SOS creato per mancato arrivo'+(j.autoSosPushAccepted>0?' · Notifica accettata dal servizio, recapito non confermato':' · Notifica non confermata'):''}`;}
  const c=me.checkin,onC=c&&['pending','late'].includes(c.status);
  $('checkinInactive').classList.toggle('hidden',!!onC);$('checkinActive').classList.toggle('hidden',!onC);
  if(onC){$('checkinStatus').textContent=c.status==='late'?(c.autoSosTriggeredAt?'Check-in scaduto · SOS automatico attivato':'Check-in scaduto · SOS non attivato'):'Check-in programmato';$('checkinDetail').textContent=`Conferma prevista entro ${v15Time(c.dueAt)}.`;}
  const others=(current.journeys||[]).filter(x=>x.userId!==me.id);
  updateMarkupIfChanged($('journeyContactsStatus'),others.map(x=>{
-  const pending=x.response==='pending' && ['active','late'].includes(x.status);
-  const accepted=x.response==='accepted' && ['active','late'].includes(x.status);
+  const pending=x.response==='pending' && ['requested','active','late'].includes(x.status);
+  const accepted=x.response==='accepted' && ['requested','active','late'].includes(x.status);
   const route=accepted&&mapValidPoint(x.currentPoint)&&mapValidPoint(x.destinationPoint);
   const distance=route?Math.round(zyroJourneyMeters(x.currentPoint,x.destinationPoint)):null;
   const finished=['arrived','cancelled'].includes(x.status);
   return `<article class="zyro-journey-request"><div class="zyro-mode-feed-heading"><strong>🚶 ${escapeHtml(x.name)}: ${escapeHtml(x.destination)}</strong>${finished?`<button type="button" class="zyro-mode-dismiss" data-dismiss-mode="journey" data-dismiss-id="${escapeHtml(x.id)}" aria-label="Rimuovi accompagnamento concluso di ${escapeHtml(x.name)}">×</button>`:''}</div>
-   <p>${pending?'Ti chiede di seguire il suo percorso. Accetta o rifiuta prima di vedere la posizione.':x.status==='arrived'?'Arrivo confermato':x.status==='cancelled'?'Percorso terminato':'In viaggio verso la destinazione'}</p>
+   <p>${pending?'Ti chiede di seguire il suo percorso. Accetta o rifiuta prima di vedere la posizione.':x.status==='arrived'?'Arrivo confermato':x.status==='cancelled'?'Percorso terminato':x.status==='requested'?'In attesa che il mittente avvii il viaggio':'In viaggio verso la destinazione'}</p>
    ${x.dueAt?`<p>Arrivo previsto: ${v15Time(x.dueAt)}. Se non conferma, il server tenterà un SOS automatico.</p>`:''}
    ${pending?`<div class="zyro-journey-request-actions"><button type="button" data-journey-answer="yes" data-journey-user="${escapeHtml(x.userId)}" data-journey-id="${escapeHtml(x.id)}">Accetta</button><button type="button" data-journey-answer="no" data-journey-user="${escapeHtml(x.userId)}" data-journey-id="${escapeHtml(x.id)}">Rifiuta</button></div>`:''}
    ${accepted?`<p>Accompagnamento accettato${distance!==null?' · Distanza in linea d’aria: '+(distance>=1000?(distance/1000).toFixed(1)+' km':distance+' m'):''}.</p><div class="zyro-journey-request-actions"><button type="button" data-journey-answer="no" data-journey-user="${escapeHtml(x.userId)}" data-journey-id="${escapeHtml(x.id)}">Smetti di seguire</button></div>`:''}
@@ -2751,9 +2754,14 @@ async function answerJourney(button){
  await post('/api/journey/respond',{userId:button.dataset.journeyUser,
   journeyId:button.dataset.journeyId,accept:yes});
  await refresh();
- toast(yes?'Richiesta accettata. Puoi seguire la posizione e vedere la mappa.':'Accompagnamento non condiviso. Nessuna posizione del percorso visibile.');
+ toast(yes?'Richiesta accettata. Attendi l’avvio del viaggio.':'Accompagnamento non condiviso. Nessuna posizione del percorso visibile.');
 }
-let journeySearchSequence2110=0;
+let journeySearchSequence2110=0,journeyCandidate2115=null,journeyActionBusy2115=false;
+function syncJourneyChoice2115(){const c=journeyCandidate2115;$('journeyConfirmAddress2115').disabled=c?.kind!=='address';$('journeyConfirmGps2115').disabled=c?.kind!=='gps';}
+function stageJourney2115(item,kind){if(!mapValidPoint(item))return;journeyCandidate2115={item,kind,owner:current?.me?.id};journeyTarget=null;journeyAddressChoice=null;$('journeyDestination').value='';$('journeyTargetInfo').textContent='Selezionato: '+String(item.label||'Posizione GPS')+' · conferma per continuare.';syncJourneyChoice2115();}
+function commitJourney2115(kind){const c=journeyCandidate2115;if(!c||c.kind!==kind||c.owner!==current?.me?.id)throw Error('Cerca prima la destinazione.');if(kind==='gps'){const a=c.item.address||{};for(const [id,value] of [['journeyStreet',a.street],['journeyCity',a.city],['journeyPostal',a.postcode]])$(id).value=value||'';}confirmJourneyAddress2110(c.item);journeyCandidate2115=null;syncJourneyChoice2115();$('journeyAddressResults').hidden=true;}
+async function journeyGps2115(){requireFamilyPlan();const seq=++journeySearchSequence2110,who=current?.me?.id,button=$('journeyUseCurrent2109');journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;$('journeyDestination').value='';$('journeyAddressResults').hidden=true;syncJourneyChoice2115();button.disabled=true;$('journeyFindAddress').disabled=true;$('journeyTargetInfo').textContent='Ricerca posizione GPS…';try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,()=>no(Error('GPS non disponibile. Controlla i permessi.')),{enableHighAccuracy:true,maximumAge:0,timeout:15000}));if(seq!==journeySearchSequence2110||who!==current?.me?.id)return;if(!Number.isFinite(p.coords.accuracy)||p.coords.accuracy>50)throw Error('Posizione poco precisa. Riprova all’aperto.');const item={lat:p.coords.latitude,lon:p.coords.longitude,label:'Posizione GPS · indirizzo non disponibile'};try{const a=await zyroNativeRequest('position-reverse-2109',item);if(a?.ok&&a.address){item.address=a.address;item.label=[a.address.street,a.address.city,a.address.postcode].filter(Boolean).join(', ')||item.label;}}catch{}if(seq===journeySearchSequence2110&&who===current?.me?.id)stageJourney2115(item,'gps');}catch(e){if(seq===journeySearchSequence2110){$('journeyTargetInfo').textContent=e.message;throw e;}}finally{if(seq===journeySearchSequence2110){button.disabled=false;$('journeyFindAddress').disabled=false;}}}
+async function activateJourney2115(){const j=current?.me?.journey;if(j?.status!=='requested'||!j.responseCounts?.accepted||journeyActionBusy2115)return;journeyActionBusy2115=true;$('journeyActivate2115').disabled=true;try{await post('/api/journey/activate',{journeyId:j.id});await refresh();toast('Accompagnami avviato.');}finally{journeyActionBusy2115=false;renderV15();}}
 function confirmJourneyAddress2110(item){
  if(!mapValidPoint(item))return;
  journeyAddressChoice=item;journeyTarget={lat:Number(item.lat),lon:Number(item.lon)};
@@ -2765,7 +2773,7 @@ async function searchJourneyAddress(){
  const street=$('journeyStreet').value.trim(),city=$('journeyCity').value.trim(),postal=$('journeyPostal').value.trim();
  if(street.length<4||city.length<2)throw Error('Inserisci via, numero civico e città prima della ricerca.');
  const seq=++journeySearchSequence2110,owner=current?.me?.id,button=$('journeyFindAddress'),root=$('journeyAddressResults');
- button.disabled=true;button.textContent='Ricerca in corso…';root.hidden=false;root.textContent='Ricerca indirizzo…';
+ button.disabled=true;$('journeyUseCurrent2109').disabled=true;journeyCandidate2115=null;syncJourneyChoice2115();button.textContent='Ricerca in corso…';root.hidden=false;root.textContent='Ricerca indirizzo…';
  journeyAddressChoice=null;journeyTarget=null;$('journeyViewMap').disabled=true;$('journeyTargetInfo').textContent='Scegli un indirizzo dai risultati.';
  try{
  let result=null;
@@ -2785,10 +2793,10 @@ async function searchJourneyAddress(){
  // Search results are never confirmed until the user explicitly selects one.
  $('journeyTargetInfo').textContent='Scegli la destinazione.';
  root.innerHTML=journeyAddressResults.length
-  ?'<strong>Risultati · tocca per confermare la destinazione</strong>'+journeyAddressResults.map((item,index)=>`<button type="button" data-journey-address-index="${index}" aria-pressed="false">${escapeHtml(item.label||'Indirizzo trovato')}</button>`).join('')
-  :'<p>Indirizzo non trovato. Controlla i dati o scegli manualmente sulla mappa.</p>';
- }catch(error){if(seq===journeySearchSequence2110){root.textContent='Ricerca non riuscita. Riprova oppure scegli sulla mappa.';throw error;}}
- finally{if(seq===journeySearchSequence2110){button.disabled=false;button.textContent='Cerca indirizzo';}}
+  ?'<strong>Risultati · seleziona e premi Conferma percorso</strong>'+journeyAddressResults.map((item,index)=>`<button type="button" data-journey-address-index="${index}" aria-pressed="false">${escapeHtml(item.label||'Indirizzo trovato')}</button>`).join('')
+  :'<p>Indirizzo non trovato. Controlla i dati o usa la posizione attuale.</p>';
+ }catch(error){if(seq===journeySearchSequence2110){root.textContent='Ricerca non riuscita. Riprova oppure usa la posizione attuale.';throw error;}}
+ finally{if(seq===journeySearchSequence2110){button.disabled=false;$('journeyUseCurrent2109').disabled=false;button.textContent='Cerca percorso';}}
 }
 
 function positionJourneyPreviewDialog(){
@@ -2855,14 +2863,15 @@ async function v15JourneyStart(){
  if(dueAt!==null&&(!Number.isSafeInteger(dueAt)||dueAt<Date.now()+5*60000||dueAt>253402300799999))
   throw Error('Scegli una data e un orario di arrivo validi, almeno 5 minuti da adesso.');
  if(!journeyTarget)throw Error('Prima seleziona un indirizzo o conferma un punto sulla mappa.');
- const result=await post('/api/journey/start',{destination,recipients,destinationPoint:journeyTarget,...(dueAt===null?{}:{dueAt})});
+ if(journeyActionBusy2115)return;journeyActionBusy2115=true;$('journeyStart').disabled=true;
+ try{const result=await post('/api/journey/start',{destination,recipients,destinationPoint:journeyTarget,...(dueAt===null?{}:{dueAt})});
  await refresh();
- if(result.ok&&current?.me?.journey&&['active','late'].includes(current.me.journey.status)){
+ if(result.ok&&current?.me?.journey&&['requested','active','late'].includes(current.me.journey.status)){
   $('journeyActive').scrollIntoView({block:'start',behavior:'smooth'});
  }
- toast(result.ok?'Richiesta Accompagnami inviata. Il destinatario deve accettare prima di seguire il viaggio. Potrai concludere il percorso in ogni momento.':'Richiesta non inviata.');
+ toast(result.ok?'Richiesta inviata in chat. Attendi l’accettazione, poi premi Avvia accompagnami.':'Richiesta non inviata.');}finally{journeyActionBusy2115=false;$('journeyStart').disabled=false;renderV15();}
 }
-async function v15JourneyEnd(arrived){if(!confirm(arrived?'Confermi di essere arrivato a destinazione?':'Vuoi annullare il percorso? I contatti che lo seguono saranno avvisati.'))return;await post('/api/journey/end',{arrived});journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];$('journeyAddressResults').hidden=true;$('journeyAddressResults').replaceChildren();$('journeyViewMap').disabled=true;['journeyStreet','journeyCity','journeyPostal'].forEach(id=>$(id).value='');$('journeyDueAt').value='';updateZyroDueTrigger();$('journeyTargetInfo').textContent='Nessuna meta GPS impostata';$('journeyDestination').value='';journeySelected.clear();$('journeyRecipients').querySelectorAll('input').forEach(input=>input.checked=false);await refresh();toast(arrived?'Arrivo confermato nel server.':'Percorso terminato. Per ripartire crea una nuova richiesta.');}
+async function v15JourneyEnd(arrived){if(!confirm(arrived?'Confermi di essere arrivato a destinazione?':'Vuoi annullare il percorso? I contatti che lo seguono saranno avvisati.'))return;const id=current?.me?.journey?.id;await post('/api/journey/end',{arrived,journeyId:id});++journeySearchSequence2110;journeyCandidate2115=null;syncJourneyChoice2115();journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];$('journeyAddressResults').hidden=true;$('journeyAddressResults').replaceChildren();$('journeyViewMap').disabled=true;['journeyStreet','journeyCity','journeyPostal'].forEach(id=>$(id).value='');$('journeyDueAt').value='';updateZyroDueTrigger();$('journeyTargetInfo').textContent='Nessuna meta GPS impostata';$('journeyDestination').value='';journeySelected.clear();$('journeyRecipients').querySelectorAll('input').forEach(input=>input.checked=false);await refresh();toast(arrived?'Arrivo confermato nel server.':'Percorso terminato. Per ripartire crea una nuova richiesta.');}
 async function v15CheckinStart(){requireFamilyPlan();if(!checkinSelected.size)throw Error('Scegli almeno un destinatario.');await post('/api/checkin/start',{minutes:Number($('checkinMinutes').value),recipients:[...checkinSelected]});await refresh();toast('Check-in impostato sul server. Verifica che le notifiche siano abilitate.');}
 async function v15CheckinEnd(confirmed){await post('/api/checkin/end',{confirmed});await refresh();toast(confirmed?'Check-in confermato.':'Check-in annullato.');}
 
@@ -3624,7 +3633,7 @@ async function init(){
   // Editing the address invalidates any previously selected map point.
   for(const id of ['journeyStreet','journeyCity','journeyPostal']){
    $(id).addEventListener('input',()=>{
-    ++journeySearchSequence2110; $('journeyFindAddress').disabled=false;$('journeyFindAddress').textContent='Cerca indirizzo';
+    ++journeySearchSequence2110;journeyCandidate2115=null;syncJourneyChoice2115();$('journeyUseCurrent2109').disabled=false; $('journeyFindAddress').disabled=false;$('journeyFindAddress').textContent='Cerca percorso';
     journeyAddressChoice=null;journeyAddressResults=[];journeyTarget=null;$('journeyDestination').value='';
     $('journeyViewMap').disabled=true;
     $('journeyAddressResults').hidden=true;
@@ -3636,7 +3645,7 @@ async function init(){
   $('journeyAddressResults').addEventListener('click',e=>{
    const item=e.target.closest('[data-journey-address-index]');if(!item)return;
    const index=Number(item.dataset.journeyAddressIndex);
-   confirmJourneyAddress2110(journeyAddressResults[index]);
+   stageJourney2115(journeyAddressResults[index],'address');
    $('journeyAddressResults').querySelectorAll('[data-journey-address-index]').forEach(button=>button.setAttribute('aria-pressed',String(button===item)));
   });
   $('journeyViewMap').addEventListener('click',()=>{if(journeyAddressChoice)openJourneyMapPreview(journeyAddressChoice,true);});
@@ -3674,6 +3683,10 @@ async function init(){
     finally{journeyChatBusy2113.delete(i.id);if(current?.me?.id===who&&chatHistory.room===room)renderChatHistory();}
    });
   });
+  $('journeyConfirmAddress2115').addEventListener('click',()=>action(()=>commitJourney2115('address')));
+  $('journeyUseCurrent2109').addEventListener('click',()=>action(journeyGps2115));
+  $('journeyConfirmGps2115').addEventListener('click',()=>action(()=>commitJourney2115('gps')));
+  $('journeyActivate2115').addEventListener('click',()=>action(activateJourney2115));
   $('journeyStart').addEventListener('click',()=>action(v15JourneyStart));
   $('journeyArrived').addEventListener('click',()=>action(()=>v15JourneyEnd(true)));
   $('journeyCancel').addEventListener('click',()=>action(()=>v15JourneyEnd(false)));
