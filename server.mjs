@@ -163,6 +163,12 @@ function metersBetween(a,b){const r=Math.PI/180,phi=(b.lat-a.lat)*r,l=(b.lon-a.l
 // A selected contact receives an invitation, not automatic live-route access.
 function journeyDecision(j,viewer){return j?.responseBy?.[viewer] || 'pending';}
 function journeyAccepted2115(j){return (j.recipients||[]).filter(id=>db.users[j.userId]&&db.users[id]&&!db.users[id].bannedAt&&sharedCircle(j.userId,id)&&!privateContactBlocked(db.users[j.userId],db.users[id])&&journeyDecision(j,id)==='accepted');}
+function notifyJourneyProgress2116(j,owner,arrived){
+ const title=arrived?'Destinazione raggiunta · Zyro 360':'Quasi a destinazione · Zyro 360';
+ const targets=journeyAccepted2115(j),name=cleanText(owner.name,36);
+ void sendEventPush([owner.id],title,arrived?'Hai raggiunto la destinazione.':'Hai quasi raggiunto la destinazione.','journey').catch(e=>console.warn('[journey owner push]',e.message));
+ if(targets.length)void sendEventPush(targets,title,name+(arrived?' ha raggiunto la destinazione.':' ha quasi raggiunto la destinazione.'),'journey').catch(e=>console.warn('[journey recipient push]',e.message));
+}
 function journeyAccessFor(ownerId,viewer){
  const j=db.journeys[ownerId];
  return !!j && ['active','late'].includes(j.status) && (j.recipients||[]).includes(viewer) &&
@@ -171,7 +177,7 @@ function journeyAccessFor(ownerId,viewer){
 const publicJourney = (j,viewer) => {
  if(!j)return null;
  const owner=j.userId===viewer;
- if(!owner && (!(j.recipients||[]).includes(viewer)||!sharedCircle(j.userId,viewer)))return null;
+ if(!owner && (!(j.recipients||[]).includes(viewer)||!db.users[j.userId]||!db.users[viewer]||!sharedCircle(j.userId,viewer)||privateContactBlocked(db.users[j.userId],db.users[viewer])))return null;
  const response=owner?'owner':journeyDecision(j,viewer);
  if(response==='declined')return null;
  const active=['active','late'].includes(j.status);
@@ -181,10 +187,10 @@ const publicJourney = (j,viewer) => {
   destination:j.destination,dueAt:Number.isFinite(j.dueAt)?j.dueAt:null,startedAt:j.startedAt,status:j.status,chatInvite:!owner&&(j.chatInviteRecipients||[]).includes(viewer),
   autoSosTriggeredAt:j.autoSosTriggeredAt||null,
   autoSosPushAccepted:owner?(j.autoSosPushAccepted??null):undefined,
-  arrivedAt:j.arrivedAt||null,autoArrival:!!j.autoArrival,response,
+  arrivedAt:j.arrivedAt||null,approachingAt:visible?j.approachingAt||null:null,autoArrival:!!j.autoArrival,response,
   destinationPoint:visible?(j.destinationPoint||null):null,
   currentPoint:visible && active && db.users[j.userId]?.sharing && gps &&
-    now()-gps.updatedAt<120000 ? {lat:gps.lat,lon:gps.lon,updatedAt:gps.updatedAt}:null,
+    now()-gps.updatedAt<120000 ? {lat:gps.lat,lon:gps.lon,accuracy:gps.accuracy,updatedAt:gps.updatedAt}:null,
   responseCounts:owner?{accepted:journeyAccepted2115(j).length,
    pending:(j.recipients||[]).filter(id=>journeyDecision(j,id)==='pending').length,
    declined:(j.recipients||[]).filter(id=>journeyDecision(j,id)==='declined').length}:undefined};
@@ -1455,12 +1461,19 @@ app.post('/api/position', requireAuth, (req,res) => {
   locations.set(req.user.id,{lat,lon,accuracy,updatedAt:t});
   presenceArrivals(req.user,{lat,lon,accuracy},t);
   const j=db.journeys[req.user.id];
-  if(j && ['active','late'].includes(j.status) && j.autoArrival===true && j.destinationPoint && accuracy<=60){
+  if(j && req.user.sharing && ['active','late'].includes(j.status) && j.autoArrival===true && j.destinationPoint && accuracy<=60){
     const distance=metersBetween({lat,lon},j.destinationPoint);
+    // One near-arrival notification per trip after two reliable fixes.
+    if(j.observedOutsideDestination && !j.approachingAt){
+      if(distance+accuracy<=300){
+        if(!j.lastApproachFixAt||t-j.lastApproachFixAt>=8000){j.approachCount=(j.approachCount||0)+1;j.lastApproachFixAt=t;save();}
+        if(j.approachCount>=2){j.approachingAt=t;save();notifyJourneyProgress2116(j,req.user,false);}
+      }else if(j.approachCount){j.approachCount=0;j.lastApproachFixAt=null;save();}
+    }
     // Reject one-off GPS drift and trips started already beside the destination.
-    if(distance>180 && !j.observedOutsideDestination){
+    if(distance-accuracy>180 && !j.observedOutsideDestination){
       j.observedOutsideDestination=true;j.nearCount=0;save();
-    }else if(distance<=100 && j.observedOutsideDestination){
+    }else if(distance+accuracy<=100 && j.observedOutsideDestination){
       if(!j.lastNearAt||t-j.lastNearAt>=8000){
         j.nearCount=(j.nearCount||0)+1;j.lastNearAt=t;save();
       }
@@ -1473,10 +1486,9 @@ app.post('/api/position', requireAuth, (req,res) => {
           for(const id of alertAudience(alert))for(const ws of connections(id))sendSocket(ws,{type:'sos-ended',userId:req.user.id});
         }
         save();
-        void sendEventPush(j.recipients.filter(id=>journeyDecision(j,id)==='accepted'),
-          '✅ Arrivo a destinazione',`${req.user.name} è arrivato a destinazione: ${j.destination}.`);
+        notifyJourneyProgress2116(j,req.user,true);
       }
-    }else if(distance>100 && j.nearCount){
+    }else if(distance+accuracy>100 && j.nearCount){
       j.nearCount=0;j.lastNearAt=null;save();
     }
   }
@@ -1926,7 +1938,7 @@ app.post('/api/journey/activate',requireAuth,limit,(req,res)=>{
  if(currentAlert(req.user.id))return res.status(409).json({error:'Termina prima l’allarme attivo.'});
  if(j.dueAt!==null&&(!Number.isSafeInteger(j.dueAt)||j.dueAt<now()+5*60000))return res.status(409).json({error:'L’orario previsto è troppo vicino o scaduto. Annulla e invia una nuova richiesta con un orario valido.'});
  if(j.dueAt!==null&&(storageKind!=='postgres'||(!fcmReady&&!configuredPush)||process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON!=='true'))return res.status(503).json({error:'Controllo SOS alla scadenza non disponibile.'});
- j.status='active';j.startedAt=now();j.observedOutsideDestination=false;j.nearCount=0;j.lastNearAt=null;
+ j.status='active';j.startedAt=now();j.observedOutsideDestination=false;j.nearCount=0;j.lastNearAt=null;j.approachingAt=null;j.approachCount=0;j.lastApproachFixAt=null;
  save();refreshRelated(req.user.id);
  void sendEventPush(journeyAccepted2115(j),'Accompagnami avviato • Zyro 360',cleanText(req.user.name,36)+' ha iniziato il viaggio.','journey').catch(()=>{});
  res.json({ok:true,journey:publicJourney(j,req.user.id)});
@@ -1944,7 +1956,7 @@ app.post('/api/journey/end',requireAuth,(req,res)=>{
   automatedAlert.active=false;automatedAlert.endedAt=now();
   for(const id of alertAudience(automatedAlert))for(const ws of connections(id))sendSocket(ws,{type:'sos-ended',userId:req.user.id});
  }
- save();refreshRelated(req.user.id);void sendEventPush(wasRequested?(j.chatInviteRecipients||[]).filter(id=>db.users[id]&&!db.users[id].bannedAt&&sharedCircle(req.user.id,id)&&!privateContactBlocked(req.user,db.users[id])&&journeyDecision(j,id)!=='declined'):journeyAccepted2115(j),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`,'journey');res.json({ok:true});
+ save();refreshRelated(req.user.id);if(arrived){notifyJourneyProgress2116(j,req.user,true);return res.json({ok:true});}void sendEventPush(wasRequested?(j.chatInviteRecipients||[]).filter(id=>db.users[id]&&!db.users[id].bannedAt&&sharedCircle(req.user.id,id)&&!privateContactBlocked(req.user,db.users[id])&&journeyDecision(j,id)!=='declined'):journeyAccepted2115(j),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`,'journey');res.json({ok:true});
 });
 app.post('/api/checkin/start',requireAuth,limit,(req,res)=>{
  if(!familyActive(req.user))return res.status(402).json({error:'Questa modalità richiede ZYRO Family.'});
