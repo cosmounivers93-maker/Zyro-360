@@ -51,6 +51,16 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   await post('eve','/api/presence/places/delete',{id:ownerPlace.id});
   const place=(await post('alice','/api/presence/places/save',{label:'Casa',address:{street:'Via di prova 1',city:'Torino',postcode:'10100'},point:{lat:45,lon:7},recipients:['bob']})).place;
   assert.equal(place.address.postcode,'10100');
+  assert.equal(place.shareRequests.bob.status,'pending');
+  const invite=place.shareRequests.bob.id;
+  const bobChat=await get('bob','/api/chat/direct/alice');
+  assert.equal(bobChat.messages.at(-1).placeInvite.status,'pending');
+  assert.equal(bobChat.messages.at(-1).text.includes('Via di prova'),false);
+  assert.equal((await call('eve','/api/presence/places/respond',{ownerId:'alice',placeId:place.id,inviteId:invite,decision:'accepted'})).status,404);
+  assert.equal((await call('bob','/api/presence/places/respond',{ownerId:'alice',placeId:place.id,inviteId:'fake',decision:'accepted'})).status,404);
+  await post('bob','/api/presence/places/respond',{ownerId:'alice',placeId:place.id,inviteId:invite,decision:'accepted'});
+  assert.equal((await get('alice',settings)).places[0].shareRequests.bob.status,'accepted');
+  assert.equal((await get('bob','/api/chat/direct/alice')).messages.find(m=>m.placeInvite).placeInvite.status,'accepted');
   assert.equal((await call('alice','/api/presence/places/save',{label:'Invalid',address:{street:'Via di prova 1',city:'Torino',postcode:'xyz'},point:{lat:45,lon:7},recipients:['bob']})).status,400);
   assert.equal((await call('bob','/api/presence/crash/settings',{recipients:['alice'],autoSosRequested:true,enabled:true})).status,402);
   assert.equal((await get('bob',settings)).places.length,0);

@@ -1,0 +1,62 @@
+/* Dedicated place cards and explicit recipient consent. */
+(()=>{
+'use strict';
+const entry=document.getElementById('zyroPlacesEntry'),page=document.getElementById('zyroPlacesPage'),modes=document.getElementById('modesView');
+if(!entry||!page||!modes)return;
+let settings=null,account='',epoch=0;
+const e=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
+const button=(txt,fn,cls='zp-btn')=>{const x=e('button',cls,txt);x.type='button';x.onclick=()=>void action(fn);return x;};
+const paths={home:'M3 11 12 3l9 8v10H3z M9 21v-7h6v7',school:'M2 9l10-5 10 5-10 5z M6 11v6q6 5 12 0v-6 M22 9v7',work:'M4 7h16v13H4z M9 7V4h6v3 M4 12h16 M10 12v2h4v-2',pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6'};
+function icon(kind){const n=e('span','zp-icon '+kind);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',paths[kind]);p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.8');p.setAttribute('stroke-linejoin','round');p.setAttribute('stroke-linecap','round');svg.append(p);n.append(svg);return n;}
+function kind(label){const s=label.toLowerCase();return s==='casa'?'home':s==='scuola'?'school':s==='lavoro'?'work':'pin';}
+function close(){epoch++;page.hidden=true;modes.classList.remove('zp-open');}
+async function reload(){const seq=++epoch,id=current?.me?.id;const next=await api('/api/presence/settings');if(seq!==epoch||current?.me?.id!==id||page.hidden)return;settings=next;draw();}
+async function open(){page.hidden=false;modes.classList.add('zp-open');window.scrollTo(0,0);page.replaceChildren(button('‹ Modalità',close),e('p','','Caricamento…'));await reload();}
+entry.append(button('I miei luoghi · Avvisi di arrivo ›',open,'zp-entry'));
+function heading(){const wrap=e('div','zp-heading');const text=e('div');text.append(e('h2','','I miei luoghi'),e('p','','Gestisci i tuoi luoghi e ricevi avvisi di arrivo'));wrap.append(icon('pin'),text);return wrap;}
+function draw(){
+ if(!settings)return;page.replaceChildren(button('‹ Modalità',close,'zp-back'),heading());
+ const list=settings.places||[];const title=e('h3','zp-list-title','I tuoi luoghi');title.append(e('span','zp-count',String(list.length)));page.append(title);
+ for(const p of list){const k=kind(p.label),row=e('article','zp-card '+k),copy=e('div','zp-copy');copy.append(e('strong','',p.label));
+ if(p.address){copy.append(e('div','',p.address.street),e('div','',p.address.city+' - '+p.address.postcode));}else copy.append(e('div','','Posizione salvata'));
+ const accepted=(p.recipients||[]).filter(id=>p.shareRequests?.[id]?.status==='accepted').length,waiting=(p.recipients||[]).filter(id=>!p.shareRequests?.[id]||p.shareRequests[id].status==='pending').length;
+ copy.append(e('small','zp-people','Destinatari: '+accepted+(waiting?' · '+waiting+' da confermare':'')));
+ const sw=button('',async()=>{await post('/api/presence/places/toggle',{id:p.id,enabled:p.enabled===false});await reload();},'zp-switch'+(p.enabled!==false?' on':''));sw.setAttribute('role','switch');sw.setAttribute('aria-checked',String(p.enabled!==false));sw.setAttribute('aria-label','Avvisi '+p.label);sw.disabled=!settings.placesPremiumAvailable&&p.enabled===false;
+ const more=button('›',()=>edit(p),'zp-more');more.setAttribute('aria-label','Gestisci '+p.label);
+ row.append(icon(k),copy,sw,more);page.append(row);}
+ if(!list.length)page.append(e('p','zp-note','Nessun luogo salvato. Aggiungi Casa, Scuola o Lavoro.'));
+ const add=button('+  Aggiungi luogo',()=>edit(null),'zp-primary');add.disabled=!settings.placesPremiumAvailable||list.length>=10;page.append(add);
+ if(settings.placesPremiumAvailable){page.append(button(settings.arrivalSharingEnabled?'Sospendi avvisi di arrivo':'Attiva avvisi di arrivo',async()=>{await post('/api/presence/arrivals/settings',{enabled:!settings.arrivalSharingEnabled});await reload();}));}
+ page.append(e('p','zp-note','I miei luoghi è disponibile con l’abbonamento unico Zyro 360. Gli avvisi richiedono posizione LIVE attiva e consenso dei destinatari.'));
+}
+function edit(p){
+ page.replaceChildren(button('‹ I miei luoghi',draw,'zp-back'),heading());
+ const form=e('div','zp-form');let point=p?.point||null;
+ const field=(label,value,max)=>{const l=e('label','',label),i=e('input');i.value=value||'';i.maxLength=max;l.append(i);form.append(l);return i;};
+ const name=field('Nome del luogo',p?.label,45),street=field('Via e numero civico',p?.address?.street,120),city=field('Città',p?.address?.city,80),cap=field('CAP',p?.address?.postcode,5);cap.inputMode='numeric';
+ const status=e('p','zp-note',point?'Posizione salvata':'Seleziona la posizione');const results=e('div','zp-results');
+ for(const i of [street,city,cap])i.addEventListener('input',()=>{point=null;status.textContent='Cerca di nuovo l’indirizzo.';results.replaceChildren();});
+ form.append(button('Cerca indirizzo',async()=>{if(!street.value.trim()||!city.value.trim()||!/^\d{5}$/.test(cap.value.trim()))throw Error('Inserisci via, città e CAP valido.');const q=[street.value,city.value,cap.value,'Italia'].join(', ');if(!confirm('Inviare l’indirizzo al servizio di ricerca Android?'))return;
+ const query=await zyroNativeRequest('route-geocode',{query:q});results.replaceChildren();
+ for(const x of query.results||[])if(Number.isFinite(x.lat)&&Number.isFinite(x.lon))results.append(button(String(x.label||q),()=>{point={lat:x.lat,lon:x.lon};status.textContent='Posizione selezionata: '+String(x.label||q);results.replaceChildren();}));
+ if(!results.children.length)status.textContent='Nessun risultato. Riprova.';}),results,status);
+ const people=e('fieldset','zp-contacts');people.append(e('legend','','Scegli i destinatari'));
+ for(const c of uniqueContacts()){const l=e('label'),i=e('input');i.type='checkbox';i.value=c.id;i.checked=!!p?.recipients?.includes(c.id);const st=p?.shareRequests?.[c.id]?.status;l.append(i,document.createTextNode(c.name+(st?' · '+({accepted:'Accettato',pending:'In attesa',declined:'Rifiutato'}[st]||''):'')));people.append(l);}form.append(people);
+ form.append(e('p','zp-note','I destinatari ricevono un invito in chat. Solo chi accetta riceverà gli avvisi di arrivo. La richiesta non condivide l’indirizzo né la posizione GPS.'));
+ const save=button('Salva e invia richieste',async()=>{const recipients=[...people.querySelectorAll('input:checked')].map(i=>i.value);if(!name.value.trim()||!point||!recipients.length)throw Error('Completa il luogo, seleziona la posizione e almeno un destinatario.');const address=street.value.trim()||city.value.trim()||cap.value.trim()?{street:street.value.trim(),city:city.value.trim(),postcode:cap.value.trim()}:null;save.disabled=true;try{await post('/api/presence/places/save',{id:p?.id,label:name.value,point,address,recipients});await reload();toast('Luogo salvato. Le nuove richieste sono in chat.');}finally{save.disabled=false;}},'zp-primary');save.disabled=!settings.placesPremiumAvailable;form.append(save);
+ if(p)form.append(button('Elimina luogo',async()=>{if(confirm('Eliminare il luogo e revocare tutti gli inviti?')){await post('/api/presence/places/delete',{id:p.id});await reload();}},'zp-btn zp-delete'));page.append(form);
+}
+function inviteHtml(m){
+ const i=m.placeInvite;if(!i)return '';
+ const words={pending:'In attesa di risposta',accepted:'Condivisione accettata',declined:'Condivisione rifiutata',unavailable:'Invito non più disponibile'};
+ const mine=m.from===current.me.id;
+ const b=(label,decision)=>'<button type="button" class="zp-invite-btn '+(decision==='accepted'?'yes':'')+'" data-zp-decision="'+decision+'" data-zp-message="'+escapeHtml(m.id)+'">'+label+'</button>';
+ return '<div class="zp-invite"><strong>Invito · I miei luoghi</strong><small>'+escapeHtml(words[i.status]||'Invito non disponibile')+'</small>'+(!mine&&i.status==='pending'?b('Accetta','accepted')+b('Rifiuta','declined'):!mine&&i.status==='accepted'?b('Revoca consenso','declined'):'')+'</div>';
+}
+document.getElementById('chatMessages')?.addEventListener('click',ev=>{const b=ev.target.closest('[data-zp-decision]');if(!b)return;void action(async()=>{const m=chatHistory.messages.find(x=>x.id===b.dataset.zpMessage),i=m?.placeInvite;if(!i)return;b.disabled=true;try{const result=await post('/api/presence/places/respond',{ownerId:i.ownerId,placeId:i.placeId,inviteId:i.id,decision:b.dataset.zpDecision});i.status=result.status;renderChatHistory();await loadChat();}finally{b.disabled=false;}});});
+window.ZyroPlaces={inviteHtml};
+function state(){const id=current?.me?.id||'';if(account!==id){account=id;settings=null;close();}entry.hidden=!current?.presenceAvailable;if(entry.hidden)close();}
+window.addEventListener('zyro:presence-state',state);
+document.querySelector('.bottom-nav')?.addEventListener('click',()=>{if(!page.hidden)close();});
+state();
+})();

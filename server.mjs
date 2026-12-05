@@ -266,6 +266,7 @@ function pruneDisconnectedPermissions(){
     if(owner.crashSettings)owner.crashSettings.recipients=(owner.crashSettings.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
     for(const place of owner.savedArrivalPlaces||[]){
       place.recipients=(place.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
+      for(const id of Object.keys(place.shareRequests||{}))if(!place.recipients.includes(id))delete place.shareRequests[id];
       if(!place.recipients.length){place.enabled=false;place.armed=false;}
     }
     if(!(owner.pickRemoteRingContacts??owner.pickRemoteContacts??[]).length &&
@@ -1178,6 +1179,35 @@ function readContactBattery(owner,viewer){
 function resetPlaceCandidates(owner){
  placeCandidates.delete(owner.id);
 }
+// Place invitations are server-issued, per recipient and per version of a place.
+function placeAccepted(p,id){return p.shareRequests?.[id]?.status==='accepted';}
+function placeInviteStatus(owner,p,id,inviteId){
+ if(!owner||!p||!p.recipients?.includes(id)||!canPresenceContact(owner.id,id)||!premiumActive(owner)||!presenceEnabled())return 'unavailable';
+ const request=p.shareRequests?.[id];
+ return request?.id===inviteId?request.status:'unavailable';
+}
+function placeChatMessage(from,to,text,invite){
+ const room=chatAccess(from.id,'direct',to);if(!room||!canPresenceContact(from.id,to))return;
+ db.messages ||= {};const message={id:token(9),from:from.id,name:from.name,text,image:null,at:now(),...(invite?{placeInvite:invite}:{})};
+ (db.messages[room.key] ||= []).push(message);
+ return {message,room,to,from};
+}
+function publishPlaceChat(event){
+ if(!event)return;
+ const {message,room,to,from}=event;
+ for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
+ void sendEventPush([to],'Nuovo messaggio Zyro 360',from.name+' ti ha inviato un messaggio.','chat').catch(e=>console.warn('[ZYRO place invite]',e.message));
+}
+function safePlaceChatPage(page,viewer){
+ return {...page,messages:page.messages.map(m=>{
+  if(!m.placeInvite)return m;
+  const {ownerId,placeId,recipientId,id}=m.placeInvite;
+  if(viewer!==ownerId&&viewer!==recipientId)return {...m,placeInvite:undefined};
+  const owner=db.users[ownerId],p=owner?.savedArrivalPlaces?.find(x=>x.id===placeId);
+  return {...m,placeInvite:{...m.placeInvite,status:placeInviteStatus(owner,p,recipientId,id)}};
+ })};
+}
+
 function presenceArrivals(owner,fix,t){
  if(!presenceEnabled()||!owner.sharing||!owner.arrivalSharingEnabled)return;
  if(!premiumActive(owner)){resetPlaceCandidates(owner);owner.arrivalSharingEnabled=false;for(const p of owner.savedArrivalPlaces||[])p.armed=false;save();return;}
@@ -1186,7 +1216,7 @@ function presenceArrivals(owner,fix,t){
  const arrivals=[];
  for(const p of places){
   if(!p.enabled)continue;
-  const recipients=(p.recipients||[]).filter(id=>canPresenceContact(owner.id,id));
+  const recipients=(p.recipients||[]).filter(id=>placeAccepted(p,id)&&canPresenceContact(owner.id,id));
   if(!recipients.length){candidates.delete(p.id);continue;}
   const result=placeTransition(p,fix,candidates.get(p.id),t);
   if(result.candidate)candidates.set(p.id,result.candidate);else candidates.delete(p.id);
@@ -1199,7 +1229,7 @@ function presenceArrivals(owner,fix,t){
   for(const event of arrivals){
    const u=db.users[owner.id],p=u?.savedArrivalPlaces?.find(x=>x.id===event.id);
    if(!presenceEnabled()||!u?.sharing||!premiumActive(u)||!u.arrivalSharingEnabled||!p?.enabled||p.lastArrivalAt!==t)continue;
-   const targets=event.recipients.filter(id=>p.recipients.includes(id)&&canPresenceContact(u.id,id));
+   const targets=event.recipients.filter(id=>p.recipients.includes(id)&&placeAccepted(p,id)&&canPresenceContact(u.id,id));
    if(targets.length)await sendEventPush(targets,'Arrivo confermato',cleanText(u.name,36)+' è arrivato/a: '+event.label+'.');
   }
  }).catch(e=>console.warn('[ZYRO arrival] push failed',e.message));
@@ -1352,9 +1382,32 @@ app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>
  const existing=requested?places.find(p=>p.id===requested):null;
  if(requested&&!existing)return res.status(404).json({error:'Luogo non disponibile.'});
  if(!existing&&places.length>=10)return res.status(409).json({error:'Puoi salvare fino a dieci luoghi.'});
- const item={id:existing?.id||token(10),label,address:address||null,point:{lat:point.lat,lon:point.lon},recipients,enabled:existing?existing.enabled!==false:true,armed:false,lastArrivalAt:existing?.lastArrivalAt||null};
+ const same=existing&&existing.label===label&&JSON.stringify(existing.address||null)===JSON.stringify(address||null)&&existing.point?.lat===point.lat&&existing.point?.lon===point.lon;
+ const shareRequests={},events=[];
+ for(const id of recipients){
+  const old=same&&existing.recipients?.includes(id)?existing.shareRequests?.[id]:null;
+  if(old){shareRequests[id]=old;continue;}
+  shareRequests[id]={id:token(16),status:'pending'};
+ }
+ const item={id:existing?.id||token(10),label,address:address||null,point:{lat:point.lat,lon:point.lon},recipients,shareRequests,enabled:existing?existing.enabled!==false:true,armed:false,lastArrivalAt:existing?.lastArrivalAt||null};
  u.savedArrivalPlaces=existing?places.map(p=>p.id===existing.id?item:p):[...places,item];
- resetPlaceCandidates(u);save();res.json({ok:true,place:item});
+ for(const id of recipients){
+  if(same&&existing.shareRequests?.[id]===shareRequests[id])continue;
+  events.push(placeChatMessage(u,id,u.name+' vuole condividere con te gli avvisi di arrivo per «'+label+'». Vuoi accettare?',{id:shareRequests[id].id,ownerId:u.id,placeId:item.id,recipientId:id}));
+ }
+ resetPlaceCandidates(u);save();for(const event of events)publishPlaceChat(event);res.json({ok:true,place:item});
+});
+app.post('/api/presence/places/respond',requireAuth,presenceGuard,limit,(req,res)=>{
+ const recipient=req.user,{ownerId,placeId,inviteId,decision}=req.body||{};
+ if(!['accepted','declined'].includes(decision)||typeof ownerId!=='string'||typeof placeId!=='string'||typeof inviteId!=='string')return res.status(400).json({error:'Risposta non valida.'});
+ const owner=db.users[ownerId],p=owner?.savedArrivalPlaces?.find(x=>x.id===placeId);
+ const status=placeInviteStatus(owner,p,recipient.id,inviteId);
+ if(status==='unavailable')return res.status(404).json({error:'Invito non più disponibile.'});
+ if(status===decision)return res.json({ok:true,status});
+ if(status!=='pending'&&!(status==='accepted'&&decision==='declined'))return res.status(409).json({error:'Invito già rifiutato.'});
+ p.shareRequests[recipient.id].status=decision;p.armed=false;resetPlaceCandidates(owner);
+ const event=placeChatMessage(recipient,owner.id,recipient.name+(decision==='accepted'?' ha accettato gli avvisi di arrivo per «':' ha rifiutato o revocato gli avvisi di arrivo per «')+p.label+'».');
+ save();publishPlaceChat(event);pushState(owner.id);res.json({ok:true,status:decision});
 });
 app.post('/api/presence/places/toggle',requireAuth,presenceGuard,limit,(req,res)=>{
  const u=req.user,p=u.savedArrivalPlaces?.find(x=>x.id===req.body?.id);
@@ -2085,7 +2138,7 @@ app.post('/api/contact-profiles/:id/block',requireAuth,limit,(req,res)=>{
    for(const [owner,peer] of [[req.user,u],[u,req.user]]){
     if(owner.batterySharing){owner.batterySharing.recipients=(owner.batterySharing.recipients||[]).filter(id=>id!==peer.id);if(!owner.batterySharing.recipients.length){owner.batterySharing.enabled=false;batteryReadings.delete(owner.id);}}
     if(owner.crashSettings)owner.crashSettings.recipients=(owner.crashSettings.recipients||[]).filter(id=>id!==peer.id);
-    for(const p of owner.savedArrivalPlaces||[]){p.recipients=(p.recipients||[]).filter(id=>id!==peer.id);if(!p.recipients.length){p.enabled=false;p.armed=false;}}
+    for(const p of owner.savedArrivalPlaces||[]){p.recipients=(p.recipients||[]).filter(id=>id!==peer.id);if(p.shareRequests)delete p.shareRequests[peer.id];if(!p.recipients.length){p.enabled=false;p.armed=false;}}
     resetPlaceCandidates(owner);
    }
  }
@@ -2126,7 +2179,7 @@ app.get('/api/chat/:type/:target', requireAuth,(req,res)=>{
   if(rawBefore===undefined&&view.read<all.length)
     setChatView(req.user.id,chat.key,{read:all.length});
   res.set('Cache-Control','no-store');
-  res.json(chatPage(all,view,rawBefore===undefined?undefined:Number(rawBefore)));
+  res.json(safePlaceChatPage(chatPage(all,view,rawBefore===undefined?undefined:Number(rawBefore)),req.user.id));
 });
 app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
   if(req.params.type==='direct'&&privateContactBlocked(req.user,db.users[req.params.target]))return res.status(403).json({error:'Messaggi privati non disponibili per questo contatto.'});

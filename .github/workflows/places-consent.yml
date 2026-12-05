@@ -1,0 +1,19 @@
+name: Zyro 360 - Places and consent
+on:
+  push:
+    branches: [main]
+    paths: ['server.mjs','public/app.js','public/index.html','public/zyro-places-consent.js','public/zyro-places-consent.css','test/family-presence-http.test.mjs','.github/workflows/places-consent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --check server.mjs && node --check public/app.js && node --check public/zyro-places-consent.js
+      - run: node --test test/family-presence-http.test.mjs test/chat-view.test.mjs
