@@ -1249,7 +1249,7 @@ async function sendChat(text,image,quick=false){
 function voiceBubble2119(m){
  if(!chatRoom||typeof m.id!=='string')return '';
  const src='/api/chat/'+encodeURIComponent(chatRoom.type)+'/'+encodeURIComponent(chatRoom.id)+'/voice/'+encodeURIComponent(m.id);
- return '<div class="zv2119-bubble"><span>🎙 Messaggio vocale</span><audio controls preload="none" src="'+escapeHtml(src)+'" aria-label="Ascolta messaggio vocale"></audio></div>';
+ return '<div class="zv2119-bubble zv2121-player"><button type="button" class="zv2121-play" aria-label="Riproduci vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l12-7z" fill="currentColor"/></svg></button><div class="zv2121-track"><strong>Messaggio vocale</strong><input class="zv2121-seek" type="range" min="0" max="1000" value="0" aria-label="Posizione riproduzione" disabled><div class="zv2121-time"><span>0:00</span><span>—</span></div></div><audio preload="metadata" src="'+escapeHtml(src)+'"></audio></div>';
 }
 
 function renderSettings(){if(!current)return;const profileName=$('profileName');profileName.textContent=current.me.name;const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-chip',current.me.isAdmin===true);$('profileAccessLabel').dataset.role=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(current.me.isAdmin===true){$('profileAccessLabel').insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
@@ -4322,88 +4322,14 @@ init();
 };if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();})();
 
 
-// 2120: separate personal/group QR issuance and dedicated authenticated consent.
+// 2121: ID-only circle invites; old QR links are ignored.
 ;(()=>{
 'use strict';
-const root=document.getElementById('circlesView'),idInput=document.getElementById('profileInviteId');
-if(!root||window.ZyroQrInvites2117)return;window.ZyroQrInvites2117=true;
+const idInput=document.getElementById('profileInviteId');
+if(!idInput)return;
+const who=()=>current?.me?.id||'';
 const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t)n.textContent=t;if(cls)n.className=cls;return n;};
-const valid=c=>typeof c==='string'&&/^Q[A-F0-9]{32}$/.test(c);
-const link=c=>'https://zyro-360.onrender.com/app-2-22-1086/?qrInvite='+c;
-function parse(value){try{if(valid(value))return value;const u=new URL(value),c=u.searchParams.get('qrInvite');return u.origin==='https://zyro-360.onrender.com'&&['/','/app-2-22-1086/'].includes(u.pathname)&&valid(c)?c:'';}catch{return '';}}
-let pending=parse(new URLSearchParams(location.search).get('qrInvite')||''),owner='',preview=null,busy=false,epoch=0,groupSig='';
-if(pending){const u=new URL(location.href);u.searchParams.delete('qrInvite');try{history.replaceState(null,'',u.pathname+u.search+u.hash);}catch{}}
-const issued={direct:null,group:null},box=el('section',null,'zq2120-box'),group=el('select'),status=el('p','','zq2120-status');status.setAttribute('role','status');
-const buttons=[];
-function button(t,fn,cls=''){const b=el('button',t,cls);b.type='button';b.onclick=()=>void run(fn);buttons.push(b);return b;}
-function who(){return current?.me?.id||'';}
-function syncButtons(){const id=who();buttons.forEach(b=>b.disabled=busy||!id);makeGroup.disabled=busy||!id||!group.value;for(const k of ['direct','group']){cards[k].rotate.disabled=busy||!issued[k];cards[k].share.disabled=busy||!issued[k]?.image;cards[k].close.disabled=busy||!issued[k];}send.disabled=block.disabled=busy||!preview;cancel.disabled=busy;}
-async function run(fn){if(busy||!who())return;busy=true;syncButtons();try{await fn();}catch(e){const msg=e?.message||'Operazione non riuscita.';status.textContent=msg;if(incoming.open)previewStatus.textContent=msg;}finally{busy=false;syncButtons();}}
-const icon=(kind)=>{const n=el('span',null,'zq2120-icon');n.innerHTML=kind==='direct'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="7" r="3"/><path d="M3 20v-3a7 7 0 0 1 14 0v3m2-12v8m-4-4h8"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="7" r="3"/><path d="M2 20v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg>';return n;};
-const card=(kind,title,desc)=>{
- const root=el('article',null,'zq2120-card');root.dataset.kind=kind;
- const header=el('div',null,'zq2120-header'),labels=el('div');labels.append(el('h3',title),el('p',desc));header.append(icon(kind),labels);root.append(header);
- const result=el('div',null,'zq2120-result'),image=el('img'),expiry=el('p'),label=el('strong');image.alt='QR di invito '+(kind==='direct'?'personale':'gruppo');image.hidden=true;
- const rotate=button('Rigenera QR',()=>{const item=issued[kind];if(item)return generate(kind,item.circleId);},'zq2120-secondary');
- const share=button('Condividi QR',()=>shareQr(kind),'zq2120-secondary');
- const close=button('Chiudi',()=>clear(kind),'zq2120-subtle');
- const actions=el('div',null,'zq2120-actions');actions.append(rotate,share);result.append(label,image,expiry,actions,close);result.hidden=true;
- return {root,result,image,expiry,label,rotate,share,close};
-};
-const cards={direct:card('direct','Invito personale','Collega una persona, anche senza gruppi.'),group:card('group','Invito gruppo','Invita qualcuno in un gruppo creato da te.')};
-function clear(kind){issued[kind]=null;const c=cards[kind];c.image.hidden=true;c.image.removeAttribute('src');c.result.hidden=true;c.expiry.textContent='';c.label.textContent='';}
-async function generate(kind,circleId=''){
- const me=who(),seq=epoch;clear(kind);status.textContent='Generazione QR…';
- const q=await post('/api/qr-invites/generate',{kind,circleId});
- if(me!==who()||seq!==epoch||!valid(q.code))return;
- const c=cards[kind];issued[kind]={kind,circleId,code:q.code,expiresAt:q.expiresAt,image:null};
- c.label.textContent=kind==='direct'?'Il tuo QR personale':'QR · '+((current.circles||[]).find(x=>x.id===circleId)?.name||'Gruppo');
- c.expiry.textContent='Valido fino al '+new Date(q.expiresAt).toLocaleString('it-IT');c.result.hidden=false;
- try{
-  const a=await zyroNativeRequest('device2116-qr-generate',{value:link(q.code)});
-  if(me!==who()||seq!==epoch||issued[kind]?.code!==q.code)return;
-  if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(a.image||'')||a.image.length>100000)throw Error('Immagine QR non disponibile.');
-  issued[kind].image=a.image;c.image.src=a.image;c.image.hidden=false;status.textContent='QR pronto. Mostralo alla fotocamera dell’altra persona.';
- }catch(e){if(me===who()&&seq===epoch)status.textContent='QR non visualizzabile. Aggiorna Zyro 360 e riprova.';}
-}
-async function shareQr(kind){
- const item=issued[kind];if(!item?.image)return;
- if(isZyroNativeAvailable()){
-  try{await zyroNativeRequest('device2120-share-qr',{image:item.image});return;}catch{}
- }
- const bin=atob(item.image.split(',')[1]),bytes=Uint8Array.from(bin,c=>c.charCodeAt(0)),file=new File([bytes],'Zyro360-invito.png',{type:'image/png'});
- if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'Invito Zyro 360'});return;}
- throw Error('Condivisione immagine non disponibile su questo telefono. Mostra il QR sullo schermo.');
-}
-const makePersonal=button('Genera QR personale',()=>generate('direct'),'zq2120-primary');
-const makeGroup=button('Genera QR gruppo',()=>generate('group',group.value),'zq2120-primary');
-cards.direct.root.append(makePersonal,cards.direct.result);
-group.setAttribute('aria-label','Seleziona gruppo');cards.group.root.append(group,makeGroup,cards.group.result);
-box.append(el('h2','Inviti QR Code'),el('p','Scegli il tipo di invito. Ogni QR dura 24 ore; rigenerarlo invalida quello precedente.'),cards.direct.root,cards.group.root,el('p','Per ricevere un invito, inquadra il QR con la fotocamera del telefono.'),status);
-const inviteForm=root.querySelector('.zyro-id-invites');
-if(inviteForm)inviteForm.after(box);else root.prepend(box);
-const incoming=el('dialog',null,'zq2120-dialog');incoming.setAttribute('aria-labelledby','zq2120PreviewTitle');incoming.setAttribute('aria-modal','true');
-const previewAvatar=el('div',null,'zq2120-avatar'),previewTitle=el('h2'),previewInfo=el('p'),previewStatus=el('p','','zq2120-status');
-previewTitle.id='zq2120PreviewTitle';previewStatus.setAttribute('role','status');
-function closePreview(){preview=null;if(incoming.open)incoming.close();previewStatus.textContent='';}
-const send=button('Manda richiesta',async()=>{const p=preview,me=who();if(!p)return;await post('/api/qr-invites/request',{code:p.code});if(me!==who())return;closePreview();await refresh();status.textContent='Richiesta inviata. Attendi la risposta.';toast('Richiesta inviata.');},'zq2120-primary');
-const cancel=button('Annulla',closePreview,'zq2120-secondary');
-const block=button('Blocca inviti',async()=>{const p=preview,me=who();if(!p||!confirm('Bloccare gli inviti da questo profilo?'))return;await post('/api/qr-invites/block',{code:p.code});if(me!==who())return;closePreview();await refresh();toast('Inviti del profilo bloccati.');},'zq2120-danger');
-const openNative=el('a','Apri nell’app Zyro 360','zq2120-secondary');openNative.hidden=true;openNative.rel='noreferrer';
-incoming.append(el('span','ZYRO 360 · INVITO','zq2120-kicker'),previewAvatar,previewTitle,previewInfo,openNative,send,cancel,block,previewStatus);
-document.body.append(incoming);incoming.addEventListener('cancel',e=>{e.preventDefault();if(!busy)closePreview();});
-async function showPreview(code){
- if(!valid(code))throw Error('QR invito non valido.');
- const me=who(),seq=epoch;closePreview();status.textContent='Verifica invito…';
- const q=await post('/api/qr-invites/preview',{code});
- if(me!==who()||seq!==epoch)return;
- preview={code,kind:q.kind,name:q.name,circleName:q.circleName};setAvatar(previewAvatar,{name:q.name,avatar:q.avatar});
- previewTitle.textContent=q.kind==='group'?q.circleName:q.name;
- previewInfo.textContent=q.kind==='group'?'Gruppo di '+q.name+'. Puoi chiedere di entrare; l’ingresso richiede la sua accettazione.':'Invito personale di '+q.name+'. Il collegamento nasce solo dopo l’accettazione.';
- send.textContent=q.kind==='group'?'Invia richiesta di ingresso':'Manda richiesta';
- openNative.hidden=isZyroNativeAvailable();if(!openNative.hidden)openNative.href='zyro360://invite/'+code;
- showView('circles');incoming.showModal();status.textContent='';
-}
+const u=new URL(location.href);if(u.searchParams.has('qrInvite')){u.searchParams.delete('qrInvite');try{history.replaceState(null,'',u.pathname+u.search+u.hash);}catch{}}
 if(idInput){
  idInput.removeAttribute('readonly');idInput.removeAttribute('disabled');
  idInput.style.setProperty('user-select','text','important');idInput.style.setProperty('-webkit-user-select','text','important');
@@ -4421,29 +4347,8 @@ if(idInput){
   }catch(e){idInput.focus();toast(e.message||'Tieni premuto sul campo ID e scegli Incolla.',true);}
  };
 }
-const style=el('style');style.textContent='html[data-theme] body #appScreen #circlesView .zq2120-box{display:grid!important;gap:12px!important;margin:12px 0!important;padding:14px!important;border-radius:22px!important;background:linear-gradient(145deg,#f8fbff,#eeebfa)!important;border:1px solid #d5d9ef!important;color:#374878!important;}'+
-'.zq2120-box h2,.zq2120-box h3,.zq2120-box p,.zq2120-dialog h2,.zq2120-dialog p{margin:0;line-height:1.4;overflow-wrap:anywhere;}.zq2120-box p,.zq2120-dialog p{font-size:13px;}'+
-'.zq2120-card{display:grid;gap:9px;padding:12px;border:1px solid #d4dfef;border-radius:18px;background:linear-gradient(130deg,#f3faff,#e5eefc);min-width:0;}.zq2120-card[data-kind="group"]{background:linear-gradient(130deg,#faf7ff,#e9e1fa);border-color:#e0d5f3;}.zq2120-header{display:flex;align-items:center;gap:10px;}.zq2120-header h3{font-size:16px;font-weight:800;}.zq2120-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:#fff9;color:#3768a8;}.zq2120-icon svg{width:26px;height:26px;}'+
-'.zq2120-result{display:grid;gap:9px;background:#fff;border:1px solid #d5dff2;padding:12px;border-radius:16px;text-align:center;}.zq2120-result img{display:block;width:min(100%,228px);height:auto;margin:auto;image-rendering:pixelated;}.zq2120-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}'+
-'html[data-theme] body :is(#circlesView .zq2120-box,.zq2120-dialog,.zq2120-id-row) :is(button,select,a){box-sizing:border-box;min-height:44px!important;width:100%!important;min-width:0!important;white-space:normal!important;border-radius:13px!important;font-weight:700!important;font-size:13px!important;line-height:1.25!important;padding:9px!important;text-align:center;}'+
-'html[data-theme] body :is(#circlesView .zq2120-box,.zq2120-dialog) button.zq2120-primary:not(:disabled){background:linear-gradient(115deg,#2476b6,#6352b9)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:0!important;}'+
-'html[data-theme] body :is(#circlesView .zq2120-box,.zq2120-dialog,.zq2120-id-row) .zq2120-secondary{background:#edf2fc!important;border:1px solid #c9d7ec!important;color:#3e5187!important;-webkit-text-fill-color:#3e5187!important;text-decoration:none;display:grid;place-items:center;}'+
-'html[data-theme] body .zq2120-dialog .zq2120-danger{color:#a73551!important;-webkit-text-fill-color:#a73551!important;background:#fff1f4!important;border:1px solid #ecd0d7!important;}html[data-theme] body #circlesView .zq2120-subtle{background:transparent!important;border:0!important;color:#525f8a!important;}html[data-theme] body :is(#circlesView .zq2120-box,.zq2120-dialog) [hidden]{display:none!important;}'+
-'.zq2120-dialog:not([open]){display:none!important;}.zq2120-dialog[open]{display:grid!important;gap:12px;width:min(360px,calc(100% - 32px));max-height:85dvh;overflow:auto;box-sizing:border-box;margin:auto;padding:20px!important;border:1px solid #d7ddf0!important;border-radius:24px!important;background:linear-gradient(145deg,#f8fbff,#ece7fb)!important;color:#344478!important;text-align:center;}.zq2120-dialog::backdrop{background:#18264380;backdrop-filter:blur(4px);}'+
-'.zq2120-avatar{display:grid;place-items:center;justify-self:center;width:78px;height:78px;border:3px solid #fff;border-radius:50%;background:#dfdefa center/cover;color:#5744a0;font-size:30px;font-weight:800;box-shadow:0 3px 14px #415d9226;}.zq2120-kicker{font-size:11px;font-weight:800;letter-spacing:.13em;color:#435f9b;}.zq2120-id-row{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px;align-items:center;}.zq2120-id-row input{min-width:0!important;width:100%!important;user-select:text!important;-webkit-user-select:text!important;}';document.head.append(style);
-function sync(){
- const id=who();if(owner!==id){owner=id;epoch++;clear('direct');clear('group');closePreview();status.textContent='';groupSig='';}
- if(!id)return;
- const groups=(current.circles||[]).filter(c=>c.kind==='group'&&c.mine),sig=JSON.stringify(groups.map(c=>[c.id,c.name]));
- if(sig!==groupSig){groupSig=sig;const prev=group.value;group.replaceChildren();const blank=el('option','Seleziona un gruppo');blank.value='';group.append(blank);for(const c of groups){const o=el('option',c.name);o.value=c.id;group.append(o);}if(groups.some(c=>c.id===prev))group.value=prev;}
- for(const k of ['direct','group'])if(issued[k]&&Date.now()>=issued[k].expiresAt){clear(k);status.textContent='QR scaduto. Generane uno nuovo.';}
- if(pending&&!busy){const code=pending;pending='';void run(()=>showPreview(code));}
- syncButtons();
-}
-group.onchange=syncButtons;
-window.addEventListener('zyro:group-created2117',e=>{sync();const id=e.detail?.circleId;if([...group.options].some(o=>o.value===id)){group.value=id;syncButtons();cards.group.root.scrollIntoView({block:'start'});}});
-window.addEventListener('zyro:qr-link2117',e=>{const c=parse(e.detail?.code||'');if(c){pending=c;sync();}});
-setInterval(sync,800);sync();
+
+const st=el('style');st.textContent='#circlesView .zq2120-id-row{display:flex;align-items:center;gap:8px;min-width:0}#circlesView .zq2120-id-row input{flex:1;min-width:0}#circlesView .zq2120-id-row button{width:auto!important;flex:none;min-height:44px;background:linear-gradient(130deg,#e3f2ff,#e9e2fc)!important;color:#425795!important;border-radius:12px!important}';document.head.append(st);
 })();
 
 // 2119: explicit voice recording with local preview, and live quick-message reactions.
@@ -4518,18 +4423,18 @@ function animate(m){
  if(seenOwner!==who){seenOwner=who;seen.clear();}
  if(seen.has(m.messageId))return;seen.add(m.messageId);if(seen.size>200)seen.delete(seen.values().next().value);
  visual?.remove();
- const reaction=el('div',null,'zv2119-reaction zv2120-rain');reaction.setAttribute('aria-hidden','true');
+ const reaction=el('div',null,'zv2119-reaction zv2120-rain');reaction.dataset.kind=m.quick;reaction.setAttribute('aria-hidden','true');
  const rect=conv.getBoundingClientRect();if(rect.height<100)return;
  Object.assign(reaction.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
  reaction.style.setProperty('--height',(rect.height+100)+'px');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,count=reduced?3:26;
  for(let i=0;i<count;i++){
   const n=el('span',icons[m.quick]);n.style.setProperty('--x',(reduced?18+i*30:3+(i*37%88))+'%');
-  n.style.setProperty('--size',(24+(i*11%27))+'px');n.style.setProperty('--delay',(i*43%180)+'ms');n.style.setProperty('--duration',(1320-(i*17%160))+'ms');n.style.setProperty('--drift',((i*23%91)-45)+'px');reaction.append(n);
+  n.style.setProperty('--size',(24+(i*11%27))+'px');n.style.setProperty('--delay',(i*83%760)+'ms');n.style.setProperty('--duration',(3200+(i*47%420))+'ms');n.style.setProperty('--drift',((i*23%91)-45)+'px');reaction.append(n);
  }
  document.body.append(reaction);visual=reaction;
  if(!window.ZyroCalls1117?.isActive?.()&&!session)try{void zyroNativeRequest('device2120-reaction-sound',{kind:m.quick}).catch(()=>{});}catch{}
- setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},1500);
+ setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},4450);
 }
 window.addEventListener('zyro:chat-new',e=>animate(e.detail));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
@@ -4537,4 +4442,32 @@ window.addEventListener('pagehide',cancel);
 window.addEventListener('zyro:presence-state',()=>{if(session&&!valid(session))cancel();});
 new MutationObserver(()=>{if(conv.classList.contains('hidden')&&session)cancel();}).observe(conv,{attributes:true,attributeFilter:['class']});
 window.ZyroVoice2119={cancel,animate,isRecording:()=>!!session};
+})();
+
+/* 2121: accessible custom audio transport, five distinct slow motions. */
+;(()=>{
+const st=document.createElement('style');st.textContent=`
+#chatMessages .zv2121-player{display:flex!important;align-items:center;gap:12px!important;width:clamp(170px,52vw,255px);max-width:100%;padding:5px 0}
+#chatMessages .zv2121-player audio{display:none!important}
+#chatMessages .zv2121-player button.zv2121-play{flex:0 0 44px;width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;display:grid;place-items:center;border:0!important;border-radius:50%!important;background:linear-gradient(145deg,#2687ba,#6354b5)!important;color:white!important;-webkit-text-fill-color:white!important}
+.zv2121-play svg{width:24px;height:24px}.zv2121-track{flex:1;min-width:0;display:grid;gap:4px}.zv2121-track strong{font-size:12px;color:inherit}.zv2121-time{display:flex;justify-content:space-between;font-size:11px;font-variant-numeric:tabular-nums}
+#chatMessages .zv2121-seek{width:100%!important;min-height:20px!important;height:20px!important;margin:0!important;padding:0!important;accent-color:#5557ad;background:transparent!important;box-shadow:none!important;border:0!important}
+.zv2119-reaction.zv2120-rain[data-kind="okay"] span{animation-name:zv2121Heart;animation-timing-function:ease-in-out}
+.zv2119-reaction.zv2120-rain[data-kind="home"] span{animation-name:zv2121Home;animation-timing-function:ease-in-out}
+.zv2119-reaction.zv2120-rain[data-kind="battery"] span{animation-name:zv2121Battery;animation-timing-function:linear}
+.zv2119-reaction.zv2120-rain[data-kind="call"] span{animation-name:zv2121Call;animation-timing-function:ease-in-out}
+.zv2119-reaction.zv2120-rain[data-kind="arrived"] span{animation-name:zv2121Arrive;animation-timing-function:ease-out}
+@keyframes zv2121Heart{0%{opacity:0;transform:translateY(0) scale(.5)}15%{opacity:1}35%{transform:translate(calc(var(--drift) * .5),calc(var(--height) * -.35)) scale(1.25)}65%{transform:translate(calc(var(--drift) * -.6),calc(var(--height) * -.68)) scale(.9);opacity:1}100%{opacity:0;transform:translate(var(--drift),calc(var(--height) * -1)) scale(1.15)}}
+@keyframes zv2121Home{0%{opacity:0;transform:translateY(0) rotate(-8deg)}15%{opacity:1}40%{transform:translate(40px,calc(var(--height) * -.35)) rotate(7deg)}75%{transform:translate(-25px,calc(var(--height) * -.7));opacity:1}100%{opacity:0;transform:translateY(calc(var(--height) * -1))}}
+@keyframes zv2121Battery{0%{opacity:0;transform:translateY(0) scale(.85)}14%{opacity:1}60%{opacity:1;transform:translateY(calc(var(--height) * -.6)) scale(1)}100%{opacity:0;transform:translateY(calc(var(--height) * -1)) scale(1.12)}}
+@keyframes zv2121Call{0%{opacity:0;transform:translateY(0) rotate(-24deg)}15%{opacity:1;transform:translateY(calc(var(--height) * -.15)) rotate(20deg)}35%{transform:translateY(calc(var(--height) * -.35)) rotate(-20deg)}60%{transform:translateY(calc(var(--height) * -.6)) rotate(16deg)}80%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--height) * -1)) rotate(0)}}
+@keyframes zv2121Arrive{0%{opacity:0;transform:translateY(0) scale(.3)}22%{opacity:1;transform:translate(var(--drift),calc(var(--height) * -.45)) scale(1.2)}48%{transform:translate(var(--drift),calc(var(--height) * -.5)) scale(.95)}75%{opacity:1}100%{opacity:0;transform:translate(var(--drift),calc(var(--height) * -1)) scale(.8)}}
+@media(prefers-reduced-motion:reduce){.zv2119-reaction.zv2120-rain span{animation:none!important}}
+`;document.head.append(st);
+const root=document.getElementById('chatMessages');if(!root)return;
+const fmt=t=>Number.isFinite(t)&&t>=0?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'—';
+function sync(a){const p=a.closest('.zv2121-player');if(!p)return;const b=p.querySelector('button'),seek=p.querySelector('input'),times=p.querySelectorAll('.zv2121-time span'),d=a.duration,valid=Number.isFinite(d)&&d>0;b.setAttribute('aria-label',a.paused?'Riproduci vocale':'Pausa vocale');b.querySelector('path').setAttribute('d',a.paused?'M8 5v14l12-7z':'M6 5h4v14H6z M14 5h4v14h-4z');seek.disabled=!valid;if(valid)seek.value=String(Math.round(1000*a.currentTime/d));times[0].textContent=fmt(a.currentTime);times[1].textContent=fmt(d);}
+root.addEventListener('click',e=>{const b=e.target.closest?.('.zv2121-play');if(!b)return;const a=b.closest('.zv2121-player').querySelector('audio');if(!a.paused){a.pause();return;}for(const other of root.querySelectorAll('.zv2121-player audio'))if(other!==a)other.pause();void a.play().catch(()=>toast('Impossibile riprodurre il vocale.',true));});
+root.addEventListener('input',e=>{if(!e.target.matches('.zv2121-seek'))return;const a=e.target.closest('.zv2121-player').querySelector('audio');if(Number.isFinite(a.duration)&&a.duration>0)a.currentTime=Number(e.target.value)*a.duration/1000;});
+for(const event of ['loadedmetadata','durationchange','timeupdate','play','pause','ended'])root.addEventListener(event,e=>{if(e.target.matches?.('.zv2121-player audio'))sync(e.target);},true);
 })();
