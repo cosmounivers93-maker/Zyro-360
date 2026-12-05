@@ -136,8 +136,8 @@ function nativeDraw(){
  list.append(button('+  Aggiungi luogo',()=>openForm(null,null,''),'zp-primary'),e('p','zp-note','I miei luoghi è disponibile con l’abbonamento unico Zyro 360. Solo i destinatari che accettano ricevono gli avvisi di entrata e uscita.'));
  for(const n of formNodes)form.append(n);
  // Keep the original confirmation, geocoding and map controls active.
- const save=[...form.querySelectorAll('button')].find(b=>b.textContent.trim()==='Salva luogo');
- if(save){save.textContent='Salva luogo e invia richieste';save.before(e('p','zp-note','Salvando autorizzi gli avvisi di entrata e uscita ai destinatari che accettano. Per un luogo già salvato sarà richiesto un nuovo consenso.'));}
+ const save=[...form.querySelectorAll('button')].find(b=>['Salva luogo','Avvia luogo'].includes(b.textContent.trim()));
+ if(save){if(save.textContent.trim()==='Salva luogo')save.textContent='Salva luogo e invia richieste';save.before(e('p','zp-note','Gli avvisi di entrata e uscita sono inviati solo ai destinatari che accettano.'));}
  const intro=children.find(n=>n.tagName==='P'&&/avvisi/.test(n.textContent));
  if(intro)intro.textContent='Gli avvisi richiedono posizione LIVE attiva e consenso dei destinatari.';
  body.append(list,editor,originalActions);
