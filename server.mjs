@@ -1029,6 +1029,8 @@ function resolveQr2117(code,who){
  if(inv.kind==='qr-direct'&&userCircles(who.id).some(c=>c.kind==='direct'&&memberIds(c.id).includes(target.id)))return null;
  return {inv,target,circle};
 }
+// 2121: ID-only invitations. Existing QR tokens cannot create new requests.
+app.use('/api/qr-invites',(req,res)=>res.status(410).json({error:'Gli inviti QR non sono più disponibili. Usa l’ID di invito.'}));
 app.post('/api/qr-invites/generate',requireAuth,limit,(req,res)=>{
  const kind=req.body?.kind==='group'?'qr-group':req.body?.kind==='direct'?'qr-direct':null;
  const circleId=kind==='qr-group'?String(req.body.circleId||''):'';
