@@ -1387,7 +1387,8 @@ app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>
  if(!premiumActive(u))return res.status(402).json({error:'I miei luoghi richiede l’abbonamento unico Zyro 360 da 2,99 €/mese.'});
  const raw=req.body?.address;
  const address=raw?{street:cleanText(raw.street,120),city:cleanText(raw.city,80),postcode:cleanText(raw.postcode,12)}:null;
- if(address&&(address.street.length<3||address.city.length<2||!/^\d{5}$/.test(address.postcode)))return res.status(400).json({error:'Inserisci via, città e CAP italiano valido.'});
+ // A reverse lookup may lack a civic number or postal code. Never require invented values.
+ if(address&&((!address.street&&!address.city)||(address.street&&address.street.length<3)||(address.city&&address.city.length<2)||(address.postcode&&!/^\d{5}$/.test(address.postcode))))return res.status(400).json({error:'Indirizzo non valido. Verifica via, città e CAP se disponibile.'});
  const recipients=selectedPresenceRecipients(u,req.body?.recipients);
  if(!label||!validPlacePoint(point)||!recipients?.length)return res.status(400).json({error:'Indica luogo, posizione e destinatari autorizzati.'});
  const places=u.savedArrivalPlaces||[];
@@ -1396,7 +1397,7 @@ app.post('/api/presence/places/save',requireAuth,presenceGuard,limit,(req,res)=>
  if(requested&&!existing)return res.status(404).json({error:'Luogo non disponibile.'});
  if(!existing&&places.length>=10)return res.status(409).json({error:'Puoi salvare fino a dieci luoghi.'});
  const departureAlerts=req.body?.departureAlerts===true||existing?.departureAlerts===true;
- const same=existing&&(existing.departureAlerts===true)===departureAlerts&&existing.label===label&&JSON.stringify(existing.address||null)===JSON.stringify(address||null)&&existing.point?.lat===point.lat&&existing.point?.lon===point.lon;
+ const same=existing&&(existing.departureAlerts===true)===departureAlerts&&existing.label===label&&existing.point?.lat===point.lat&&existing.point?.lon===point.lon;
  const shareRequests={},events=[];
  for(const id of recipients){
   const old=same&&existing.recipients?.includes(id)?existing.shareRequests?.[id]:null;
