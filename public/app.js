@@ -1241,7 +1241,7 @@ async function sendChat(text,image,quick=false){
  if(!chatRoom)return;const room=chatRoom,who=current?.me?.id;
  const result=await post(`/api/chat/${encodeURIComponent(room.type)}/${encodeURIComponent(room.id)}`,{text,image,quick});
  if(who!==current?.me?.id)return;
- if(result.message?.quick)window.ZyroVoice2119?.animate({...result.message,messageId:result.message.id});
+ if(result.message?.quick&&chatRoom===room)window.ZyroVoice2119?.animate({...result.message,messageId:result.message.id,chatType:room.type,target:room.id});
  if(chatRoom!==room)return;
  if(!quick){chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';}
  await loadChat();
@@ -4453,11 +4453,25 @@ const form=document.getElementById('chatForm'),conv=document.getElementById('cha
 if(!form||!conv||window.ZyroVoice2119)return;
 const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t)n.textContent=t;if(cls)n.className=cls;return n;};
 const makeButton=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
-const mic=makeButton('🎙',()=>void begin());mic.id='zyroVoiceMic2119';mic.setAttribute('aria-label','Registra messaggio vocale');mic.title='Registra messaggio vocale';
+const mic=makeButton('',()=>void begin());mic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10v1.5a6.5 6.5 0 0 0 13 0V10M12 18v3.5m-3 0h6"/></svg>';mic.id='zyroVoiceMic2119';mic.setAttribute('aria-label','Registra messaggio vocale');mic.title='Registra messaggio vocale';
 form.insertBefore(mic,document.getElementById('chatSend'));
 const panel=el('section',null,'zv2119-record'),status=el('p',''),preview=el('audio');status.setAttribute('role','status');preview.controls=true;preview.hidden=true;
-const stop=makeButton('Termina registrazione',()=>finish()),send=makeButton('Invia vocale',()=>void upload()),discard=makeButton('Annulla',cancel);
-panel.append(status,preview,stop,send,discard);panel.hidden=true;form.before(panel);
+const stop=makeButton('',()=>finish()),send=makeButton('',()=>void upload()),discard=makeButton('',cancel),play=makeButton('',()=>{if(preview.paused)void preview.play().catch(()=>toast('Audio non disponibile.',true));else preview.pause();});
+const glyph=(d)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+function actionIcon(b,label,art,cls){b.innerHTML=glyph(art);b.setAttribute('aria-label',label);b.title=label;b.className=cls;}
+actionIcon(stop,'Termina registrazione','<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>','zv2120-stop');
+actionIcon(send,'Invia vocale','<path d="m3 11 18-8-7 18-3-7-8-3Zm8 3 10-11"/>','zv2120-send');
+actionIcon(discard,'Annulla vocale','<path d="m6 6 12 12M18 6 6 18"/>','zv2120-discard');
+const playArt='<path d="m9 5 11 7-11 7z" fill="currentColor" stroke="none"/>';
+const pauseArt='<path d="M9 5v14m6-14v14" stroke-width="4"/>';
+actionIcon(play,'Ascolta anteprima',playArt,'zv2120-play');
+play.hidden=true;preview.controls=false;preview.hidden=true;
+preview.addEventListener('play',()=>{play.innerHTML=glyph(pauseArt);play.setAttribute('aria-label','Metti in pausa');});
+for(const event of ['pause','ended'])preview.addEventListener(event,()=>{play.innerHTML=glyph(playArt);play.setAttribute('aria-label','Ascolta anteprima');});
+const middle=el('div',null,'zv2120-middle'),wave=el('div',null,'zv2120-wave');
+wave.setAttribute('aria-hidden','true');
+for(let i=0;i<24;i++){const bar=el('i');bar.style.setProperty('--h',String(6+((i*13)%20))+'px');bar.style.setProperty('--i',String(i));wave.append(bar);}
+middle.append(wave,status);panel.append(discard,play,middle,preview,stop,send);panel.hidden=true;form.append(panel);
 const css=el('style');css.textContent=
 'html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm{display:grid!important;grid-template-columns:minmax(0,1fr) 40px 40px auto!important;gap:5px!important;align-items:center!important;}'+
 'html[data-theme] body #chatConversation #zyroVoiceMic2119{min-width:0!important;width:40px!important;height:44px!important;padding:0!important;border-radius:13px!important;background:#f0edff!important;color:#5143a3!important;-webkit-text-fill-color:#5143a3!important;font-size:19px!important;}'+
@@ -4465,25 +4479,26 @@ const css=el('style');css.textContent=
 'html[data-theme] body #appScreen #chatConversation .zv2119-record [hidden],html[data-theme] body #appScreen #chatConversation .zv2119-record[hidden]{display:none!important;}'+
 '#chatMessages .zv2119-bubble{display:grid;gap:5px;max-width:100%;min-width:0;}#chatMessages .zv2119-bubble audio{width:min(235px,100%);height:42px;max-width:100%;}'+
 '.zv2119-reaction{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2147482000;}.zv2119-reaction span{font-size:76px;line-height:1;filter:drop-shadow(0 5px 16px #45529533);animation:zv2119Pop 1.5s ease both;}@keyframes zv2119Pop{0%{opacity:0;transform:scale(.45) translateY(18px)}20%{opacity:1;transform:scale(1.12)}40%{transform:scale(.96) rotate(-8deg)}65%{transform:scale(1.05) rotate(5deg)}85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.85) translateY(-30px)}}@media(prefers-reduced-motion:reduce){.zv2119-reaction span{animation:none}}';
+css.textContent+="\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm #zyroVoiceMic2119{display:grid!important;place-items:center!important;background:linear-gradient(145deg,#e4f2ff,#e6defb)!important;border:1px solid #cad4ef!important;color:#425fa8!important;box-shadow:none!important;border-radius:14px!important;}\n#zyroVoiceMic2119 svg{width:24px;height:24px;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm.zv2120-recording{display:block!important;padding:5px!important;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>:not(.zv2119-record){display:none!important;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm .zv2119-record:not([hidden]){display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;background:linear-gradient(140deg,#f6fbff,#e9e4fc)!important;border:1px solid #d5d9ee!important;border-radius:18px!important;padding:9px!important;min-height:54px!important;color:#3b4a81!important;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm .zv2119-record button{flex:none!important;display:grid;place-items:center!important;width:40px!important;height:40px!important;min-height:40px!important;min-width:40px!important;border-radius:50%!important;padding:0!important;margin:0!important;border:1px solid #cdd7ec!important;box-shadow:none!important;background:#fff!important;color:#4b578e!important;-webkit-text-fill-color:#4b578e!important;}\nhtml[data-theme] body #appScreen #chatConversation #chatForm .zv2119-record button[hidden],#chatConversation #chatForm .zv2119-record audio{display:none!important;}\nhtml[data-theme] body #appScreen #chatConversation #chatForm .zv2119-record button.zv2120-stop{background:#ffedf3!important;color:#b83860!important;-webkit-text-fill-color:#b83860!important;border-color:#efc7d7!important;}\nhtml[data-theme] body #appScreen #chatConversation #chatForm .zv2119-record button.zv2120-send{background:linear-gradient(140deg,#237ab6,#6352b9)!important;color:white!important;-webkit-text-fill-color:white!important;border:0!important;}\n#chatForm .zv2119-record svg{width:23px;height:23px;}\n.zv2120-middle{display:grid;gap:3px;flex:1;min-width:0;}\n#chatConversation .zv2120-middle p{font-size:11px!important;line-height:1.3!important;font-variant-numeric:tabular-nums;white-space:normal!important;margin:0!important;}\n.zv2120-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:28px;overflow:hidden;}\n.zv2120-wave i{display:block;width:3px;min-width:2px;height:var(--h);border-radius:3px;background:linear-gradient(#3da5d0,#7056b4);transform-origin:center;}\n.zv2119-record[data-phase=\"recording\"] .zv2120-wave i{animation:zv2120Wave .68s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-45ms);}\n@keyframes zv2120Wave{from{transform:scaleY(.28)}to{transform:scaleY(1)}}\n.zv2119-reaction.zv2120-rain{position:fixed;inset:auto;display:block;overflow:hidden;pointer-events:none;z-index:2147482000;}\n.zv2119-reaction.zv2120-rain span{position:absolute;bottom:-48px;left:var(--x);font-size:var(--size);line-height:1;opacity:0;animation:zv2120Rise var(--duration) cubic-bezier(.16,.67,.38,1) var(--delay) both;will-change:transform,opacity;filter:drop-shadow(0 3px 6px #485aa233);}\n@keyframes zv2120Rise{0%{opacity:0;transform:translate(0,10px) scale(.65) rotate(-12deg)}12%{opacity:1}72%{opacity:1}100%{opacity:0;transform:translate(var(--drift),calc(-1 * var(--height))) scale(1.05) rotate(15deg)}}\n@media(prefers-reduced-motion:reduce){.zv2119-record .zv2120-wave i{animation:none!important;}.zv2119-reaction.zv2120-rain span{bottom:42%;opacity:1;animation:none!important;}}\n";
 document.head.append(css);
 let session=null,serial=0,visual=null;
 function release(s){clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(s.url)URL.revokeObjectURL(s.url);}
-function cancel(){const s=session;session=null;serial++;if(s){s.cancelled=true;if(s.rec?.state==='recording')try{s.rec.stop();}catch{}release(s);}preview.pause();preview.removeAttribute('src');preview.hidden=true;panel.hidden=true;mic.disabled=false;send.disabled=false;}
+function cancel(){const s=session;session=null;serial++;if(s){s.cancelled=true;if(s.rec?.state==='recording')try{s.rec.stop();}catch{}release(s);}preview.pause();preview.removeAttribute('src');preview.hidden=true;play.hidden=true;panel.hidden=true;form.classList.remove('zv2120-recording');panel.dataset.phase='';mic.disabled=false;send.disabled=false;}
 function valid(s){return session===s&&!s.cancelled&&current?.me?.id===s.owner&&chatRoom===s.room&&!document.hidden;}
 async function begin(){
  if(session||!chatRoom||!current?.me)return;
  const mime='audio/webm;codecs=opus';
  if(!window.MediaRecorder||!MediaRecorder.isTypeSupported(mime)||!navigator.mediaDevices?.getUserMedia){toast('Registrazione Opus non disponibile. Aggiorna Android System WebView.',true);return;}
  if(document.getElementById('zyroCallDialog1117')?.open||window.ZyroCalls1117?.isActive?.()){toast('Termina prima la chiamata.',true);return;}
- const s={owner:current.me.id,room:chatRoom,chunks:[],bytes:0,cancelled:false};session=s;mic.disabled=true;panel.hidden=false;status.textContent='Richiesta microfono…';stop.hidden=true;send.hidden=true;preview.hidden=true;
+ const s={owner:current.me.id,room:chatRoom,chunks:[],bytes:0,cancelled:false};session=s;mic.disabled=true;panel.hidden=false;form.classList.add('zv2120-recording');panel.dataset.phase='waiting';play.hidden=true;status.textContent='Microfono…';stop.hidden=true;send.hidden=true;preview.hidden=true;
  try{
   const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   if(!valid(s)){stream.getTracks().forEach(t=>t.stop());if(session===s)cancel();return;}s.stream=stream;
   s.rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});
   s.rec.ondataavailable=e=>{if(!valid(s)||!e.data.size)return;s.bytes+=e.data.size;if(s.bytes>220000){cancel();toast('Vocale troppo grande. Riprova con una registrazione più breve.',true);return;}s.chunks.push(e.data);};
   s.rec.onerror=()=>{if(session===s){cancel();toast('Registrazione interrotta.',true);}};
-  s.rec.onstop=()=>{clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(!valid(s))return;const blob=new Blob(s.chunks,{type:'audio/webm'});if(blob.size<100||blob.size>220000){cancel();toast('Vocale non valido. Riprova.',true);return;}s.blob=blob;s.url=URL.createObjectURL(blob);preview.src=s.url;preview.hidden=false;stop.hidden=true;send.hidden=false;status.textContent='Vocale pronto · ascolta prima di inviare';};
-  s.rec.start(250);s.started=Date.now();stop.hidden=false;status.textContent='Registrazione Opus · 0 / 25 s';s.clock=setInterval(()=>{if(valid(s))status.textContent='Registrazione Opus · '+Math.min(25,Math.floor((Date.now()-s.started)/1000))+' / 25 s';},250);s.timer=setTimeout(finish,25000);
+  s.rec.onstop=()=>{clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(!valid(s))return;const blob=new Blob(s.chunks,{type:'audio/webm'});if(blob.size<100||blob.size>220000){cancel();toast('Vocale non valido. Riprova.',true);return;}s.blob=blob;s.url=URL.createObjectURL(blob);preview.src=s.url;preview.hidden=true;play.hidden=false;stop.hidden=true;send.hidden=false;panel.dataset.phase='preview';status.textContent='Vocale pronto · '+Math.min(25,Math.max(1,Math.round((Date.now()-s.started)/1000)))+' s';};
+  s.rec.start(250);s.started=Date.now();stop.hidden=false;panel.dataset.phase='recording';status.textContent='● 0:00 · HD';s.clock=setInterval(()=>{if(valid(s))status.textContent='● 0:'+String(Math.min(25,Math.floor((Date.now()-s.started)/1000))).padStart(2,'0')+' · HD';},250);s.timer=setTimeout(finish,25000);
  }catch(e){if(session===s){cancel();toast('Microfono non disponibile. Controlla i permessi Android.',true);}}
 }
 function finish(){const s=session;if(s?.rec?.state==='recording'){clearTimeout(s.timer);clearInterval(s.clock);stop.disabled=true;try{s.rec.stop();}finally{stop.disabled=false;}}}
@@ -4498,10 +4513,23 @@ async function upload(){
 }
 const icons={arrived:'✅',home:'🏠',okay:'❤️',call:'📞',battery:'🔋'},seen=new Set();let seenOwner='';
 function animate(m){
- const who=current?.me?.id;if(!who||document.hidden||!icons[m?.quick]||typeof m.messageId!=='string'||Date.now()-Number(m.at)>15000)return;
+ const who=current?.me?.id;if(!who||document.hidden||!icons[m?.quick]||typeof m.messageId!=='string'||Date.now()-Number(m.at)>15000||!chatRoom||conv.classList.contains('hidden')||activeView!=='chats')return;
+ if(m.chatType&&(m.chatType!==chatRoom.type||m.target!==chatRoom.id))return;
  if(seenOwner!==who){seenOwner=who;seen.clear();}
  if(seen.has(m.messageId))return;seen.add(m.messageId);if(seen.size>200)seen.delete(seen.values().next().value);
- visual?.remove();const reaction=el('div',null,'zv2119-reaction');reaction.setAttribute('aria-hidden','true');reaction.append(el('span',icons[m.quick]));document.body.append(reaction);visual=reaction;setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},1500);
+ visual?.remove();
+ const reaction=el('div',null,'zv2119-reaction zv2120-rain');reaction.setAttribute('aria-hidden','true');
+ const rect=conv.getBoundingClientRect();if(rect.height<100)return;
+ Object.assign(reaction.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
+ reaction.style.setProperty('--height',(rect.height+100)+'px');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,count=reduced?3:26;
+ for(let i=0;i<count;i++){
+  const n=el('span',icons[m.quick]);n.style.setProperty('--x',(reduced?18+i*30:3+(i*37%88))+'%');
+  n.style.setProperty('--size',(24+(i*11%27))+'px');n.style.setProperty('--delay',(i*43%180)+'ms');n.style.setProperty('--duration',(1320-(i*17%160))+'ms');n.style.setProperty('--drift',((i*23%91)-45)+'px');reaction.append(n);
+ }
+ document.body.append(reaction);visual=reaction;
+ if(!window.ZyroCalls1117?.isActive?.()&&!session)try{void zyroNativeRequest('device2120-reaction-sound',{kind:m.quick}).catch(()=>{});}catch{}
+ setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},1500);
 }
 window.addEventListener('zyro:chat-new',e=>animate(e.detail));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
