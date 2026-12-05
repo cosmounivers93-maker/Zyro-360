@@ -1252,7 +1252,8 @@ async function sendChat(text,image,quick=false){
 function voiceBubble2119(m){
  if(!chatRoom||typeof m.id!=='string')return '';
  const src='/api/chat/'+encodeURIComponent(chatRoom.type)+'/'+encodeURIComponent(chatRoom.id)+'/voice/'+encodeURIComponent(m.id);
- return '<div class="zv2119-bubble zv2121-player"><button type="button" class="zv2121-play" aria-label="Riproduci vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l12-7z" fill="currentColor"/></svg></button><div class="zv2121-track"><strong>Messaggio vocale</strong><input class="zv2121-seek" type="range" min="0" max="1000" value="0" aria-label="Posizione riproduzione" disabled><div class="zv2121-time"><span>0:00</span><span>—</span></div></div><audio preload="metadata" src="'+escapeHtml(src)+'"></audio></div>';
+ const bars=Array.from({length:32},(_,i)=>'<i style="--amp:'+ (0.25+((i*17+7)%31)/42).toFixed(2)+';--i:'+i+'"></i>').join('');
+ return '<div class="zv2119-bubble zv2121-player zv2122-player"><button type="button" class="zv2121-play" aria-label="Riproduci vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l12-7z" fill="currentColor"/></svg></button><div class="zv2121-track"><div class="zv2122-wave"><div class="zv2122-bars" aria-hidden="true">'+bars+'</div><input class="zv2121-seek" type="range" min="0" max="1000" value="0" aria-label="Posizione riproduzione" disabled></div><div class="zv2121-time"><span>0:00</span><span>—</span></div></div><audio preload="metadata" src="'+escapeHtml(src)+'"></audio></div>';
 }
 
 function renderSettings(){if(!current)return;const profileName=$('profileName');profileName.textContent=current.me.name;const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-chip',current.me.isAdmin===true);$('profileAccessLabel').dataset.role=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(current.me.isAdmin===true){$('profileAccessLabel').insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
@@ -4427,17 +4428,21 @@ function animate(m){
  if(seen.has(m.messageId))return;seen.add(m.messageId);if(seen.size>200)seen.delete(seen.values().next().value);
  visual?.remove();
  const reaction=el('div',null,'zv2119-reaction zv2120-rain');reaction.dataset.kind=m.quick;reaction.setAttribute('aria-hidden','true');
- const rect=conv.getBoundingClientRect();if(rect.height<100)return;
+ const messages=document.getElementById('chatMessages'),rect=messages?.getBoundingClientRect();if(!rect||rect.height<100)return;
  Object.assign(reaction.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
- reaction.style.setProperty('--height',(rect.height+100)+'px');
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,count=reduced?3:26;
+ reaction.classList.add('zv2122-effect');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,count=reduced?1:12;
+ const artwork={arrived:'<circle cx="16" cy="16" r="13" fill="#e1fff1" stroke="#319b79"/><path d="m9 16 5 5 9-11" stroke="#248c6d" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',home:'<path d="m3 15 13-11 13 11v12H19v-8h-6v8H5V15" fill="#e4edff" stroke="#4b72b4" stroke-width="2" stroke-linejoin="round"/>',okay:'<path d="M16 28 5 17C-3 6 10 0 16 9 22 0 35 6 27 17Z" fill="#e784a9" stroke="#b94f85" stroke-width="1.5"/>',call:'<circle cx="16" cy="16" r="14" fill="#e2efff" stroke="#5b7abc"/><path d="M10 7c-5 5 5 16 11 17l4-5-6-4-3 3-5-5 2-3z" fill="#4a70b5"/>',battery:'<rect x="7" y="5" width="18" height="25" rx="5" fill="#e0fff1" stroke="#2d9a83" stroke-width="2"/><path d="M12 3h8" stroke="#2d9a83" stroke-width="3" stroke-linecap="round"/><path d="m17 9-6 10h5l-1 7 7-11h-5z" fill="#2d9a83"/>'};
  for(let i=0;i<count;i++){
-  const n=el('span',icons[m.quick]);n.style.setProperty('--x',(reduced?18+i*30:3+(i*37%88))+'%');
-  n.style.setProperty('--size',(24+(i*11%27))+'px');n.style.setProperty('--delay',(i*83%760)+'ms');n.style.setProperty('--duration',(3200+(i*47%420))+'ms');n.style.setProperty('--drift',((i*23%91)-45)+'px');reaction.append(n);
+  const n=el('span');n.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true">'+artwork[m.quick]+'</svg>';
+  const lane=i%4, x=[8,25,72,89][lane]+((i*7%9)-4),rise=rect.height*(.65+(i*11%31)/100),drift=(i%2?1:-1)*(10+i*3%24);
+  n.style.setProperty('--x',(reduced?50:x)+'%');n.style.setProperty('--size',(22+i*7%13)+'px');
+  n.style.setProperty('--delay',(Math.floor(i/4)*540+lane*210)+'ms');n.style.setProperty('--duration',(2600+i*83%650)+'ms');
+  n.style.setProperty('--rise',(-rise)+'px');n.style.setProperty('--half',(-rise*.48)+'px');n.style.setProperty('--drift',drift+'px');n.style.setProperty('--reverse',(-drift)+'px');reaction.append(n);
  }
  document.body.append(reaction);visual=reaction;
  if(!window.ZyroCalls1117?.isActive?.()&&!session)try{void zyroNativeRequest('device2120-reaction-sound',{kind:m.quick}).catch(()=>{});}catch{}
- setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},4450);
+ setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},5200);
 }
 window.addEventListener('zyro:chat-new',e=>animate(e.detail));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
@@ -4473,4 +4478,48 @@ function sync(a){const p=a.closest('.zv2121-player');if(!p)return;const b=p.quer
 root.addEventListener('click',e=>{const b=e.target.closest?.('.zv2121-play');if(!b)return;const a=b.closest('.zv2121-player').querySelector('audio');if(!a.paused){a.pause();return;}for(const other of root.querySelectorAll('.zv2121-player audio'))if(other!==a)other.pause();void a.play().catch(()=>toast('Impossibile riprodurre il vocale.',true));});
 root.addEventListener('input',e=>{if(!e.target.matches('.zv2121-seek'))return;const a=e.target.closest('.zv2121-player').querySelector('audio');if(Number.isFinite(a.duration)&&a.duration>0)a.currentTime=Number(e.target.value)*a.duration/1000;});
 for(const event of ['loadedmetadata','durationchange','timeupdate','play','pause','ended'])root.addEventListener(event,e=>{if(e.target.matches?.('.zv2121-player audio'))sync(e.target);},true);
+})();
+
+/* 2122: compact audio waveform and staggered, light vector effects. */
+;(()=>{
+const style=document.createElement('style');style.textContent=`
+html[data-theme] body #appScreen #chatsView #chatConversation #chatMessages .zv2122-player{display:flex!important;align-items:center!important;gap:10px!important;width:clamp(175px,55vw,245px)!important;max-width:100%!important;padding:2px 0!important;min-height:48px!important}
+html[data-theme] body #appScreen #chatMessages .zv2122-player .zv2121-track{display:grid!important;min-width:0!important;gap:1px!important;flex:1}
+html[data-theme] body #appScreen #chatMessages .zv2122-player .zv2121-play{width:39px!important;height:39px!important;min-height:39px!important;flex-basis:39px!important;background:linear-gradient(145deg,#287eb7,#6652ae)!important;color:white!important}
+.zv2122-wave{position:relative;min-width:0;height:32px;display:grid;align-items:center}
+.zv2122-bars{display:flex;align-items:center;justify-content:space-between;gap:2px;height:30px;overflow:hidden}
+.zv2122-bars i{display:block;flex:1;min-width:2px;max-width:4px;height:calc(27px * var(--amp));border-radius:8px;background:#8fa4bf;transform-origin:center}
+.zv2122-bars i.done{background:linear-gradient(180deg,#287fba,#6a55bc)}
+.zv2122-player[data-playing="1"] .zv2122-bars i{animation:zv2122Pulse .7s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -60ms)}
+@keyframes zv2122Pulse{from{transform:scaleY(.75)}to{transform:scaleY(1.13)}}
+html[data-theme] body #appScreen #chatMessages .zv2122-player .zv2121-seek{position:absolute!important;inset:0!important;opacity:0!important;height:32px!important;width:100%!important;cursor:pointer!important;z-index:1!important}
+.zv2122-wave:focus-within{outline:2px solid #6255a9;outline-offset:2px;border-radius:4px}
+html[data-theme] body #appScreen #chatMessages .zv2122-player .zv2121-time,html[data-theme] body #appScreen #chatMessages .zv2122-player .zv2121-time span{font-size:10px!important;line-height:1.2!important;color:#31486c!important;-webkit-text-fill-color:#31486c!important}
+.zv2119-reaction.zv2122-effect span{bottom:-36px;opacity:0;filter:none;animation-name:zv2122Float!important;animation-timing-function:linear!important}
+.zv2122-effect svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 5px #556d9b24)}
+.zv2119-reaction.zv2122-effect[data-kind="okay"] span{animation-name:zv2122Heart!important}
+.zv2119-reaction.zv2122-effect[data-kind="call"] span{animation-name:zv2122Call!important}
+.zv2119-reaction.zv2122-effect[data-kind="arrived"] span{animation-name:zv2122Check!important}
+.zv2119-reaction.zv2122-effect[data-kind="battery"] span{animation-name:zv2122Charge!important}
+@keyframes zv2122Float{0%{opacity:0;transform:translate(0,0) scale(.8)}15%{opacity:.82}50%{transform:translate(var(--drift),var(--half)) rotate(7deg)}80%{opacity:.65}100%{opacity:0;transform:translate(var(--reverse),var(--rise)) rotate(-5deg)}}
+@keyframes zv2122Heart{0%{opacity:0;transform:translateY(0) scale(.65)}18%{opacity:.8}50%{transform:translate(var(--drift),var(--half)) scale(1.12)}80%{opacity:.65}100%{opacity:0;transform:translate(var(--reverse),var(--rise)) scale(.9)}}
+@keyframes zv2122Call{0%{opacity:0;transform:translateY(0) rotate(-16deg)}17%{opacity:.8}50%{transform:translate(var(--drift),var(--half)) rotate(16deg)}80%{opacity:.65}100%{opacity:0;transform:translate(var(--reverse),var(--rise)) rotate(-8deg)}}
+@keyframes zv2122Check{0%{opacity:0;transform:translateY(0) scale(.4)}18%{opacity:.85}50%{transform:translate(var(--drift),var(--half)) scale(1.06)}80%{opacity:.6}100%{opacity:0;transform:translate(var(--reverse),var(--rise)) scale(.7)}}
+@keyframes zv2122Charge{0%{opacity:0;transform:translateY(0) scale(.7)}15%{opacity:.8}50%{transform:translateY(var(--half)) scale(1)}80%{opacity:.6}100%{opacity:0;transform:translateY(var(--rise)) scale(.95)}}
+@media(prefers-reduced-motion:reduce){.zv2122-player .zv2122-bars i,.zv2119-reaction.zv2122-effect span{animation:none!important}.zv2119-reaction.zv2122-effect span{bottom:42%;opacity:.8}}
+`;document.head.append(style);
+const root=document.getElementById('chatMessages');if(!root)return;
+const waveCache=new Map();
+async function waveform(a){
+ const p=a.closest('.zv2122-player');if(!p||p.dataset.waveLoaded)return;p.dataset.waveLoaded='1';
+ const src=a.getAttribute('src');let data=waveCache.get(src);
+ if(!data){
+  data=(async()=>{let ctx;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;const res=await fetch(src,{credentials:'same-origin'});if(!res.ok)return null;const raw=await res.arrayBuffer();if(raw.byteLength>300000)return null;ctx=new AC();const audio=await ctx.decodeAudioData(raw);const samples=audio.getChannelData(0),values=[];for(let i=0;i<32;i++){const start=Math.floor(i*samples.length/32),end=Math.floor((i+1)*samples.length/32);let sum=0;for(let j=start;j<end;j++)sum+=samples[j]*samples[j];values.push(Math.sqrt(sum/Math.max(1,end-start)));}const peak=Math.max(.001,...values);return {duration:audio.duration,values:values.map(v=>.16+.84*v/peak)};}catch{return null;}finally{if(ctx)void ctx.close().catch(()=>{});}})();
+  waveCache.set(src,data);if(waveCache.size>64)waveCache.delete(waveCache.keys().next().value);
+ }
+ const result=await data;if(!result||!p.isConnected)return;p.dataset.duration=String(result.duration);p.querySelectorAll('.zv2122-bars i').forEach((bar,i)=>bar.style.setProperty('--amp',String(result.values[i])));paint(a);
+}
+function paint(a){const p=a.closest('.zv2122-player');if(!p)return;const d=Number.isFinite(a.duration)&&a.duration>0?a.duration:Number(p.dataset.duration),valid=Number.isFinite(d)&&d>0,progress=valid?Math.min(1,a.currentTime/d):0;p.dataset.playing=a.paused?'0':'1';p.querySelectorAll('.zv2122-bars i').forEach((bar,i)=>bar.classList.toggle('done',i/32<progress));if(valid){const seek=p.querySelector('input');seek.disabled=false;seek.value=String(Math.round(progress*1000));const times=p.querySelectorAll('.zv2121-time span');times[1].textContent=Math.floor(d/60)+':'+String(Math.floor(d%60)).padStart(2,'0');}}
+for(const event of ['loadedmetadata','durationchange','timeupdate','play','pause','ended'])root.addEventListener(event,e=>{if(e.target.matches?.('.zv2122-player audio')){paint(e.target);if(event==='play')void waveform(e.target);}},true);
+root.addEventListener('input',e=>{if(!e.target.matches('.zv2122-player .zv2121-seek'))return;const p=e.target.closest('.zv2122-player'),a=p.querySelector('audio'),d=Number.isFinite(a.duration)?a.duration:Number(p.dataset.duration);if(Number.isFinite(d)&&d>0)try{a.currentTime=Number(e.target.value)*d/1000;}catch{}});
 })();
