@@ -162,6 +162,7 @@ function validCoords(point){const lat=Number(point?.lat),lon=Number(point?.lon),
 function metersBetween(a,b){const r=Math.PI/180,phi=(b.lat-a.lat)*r,l=(b.lon-a.lon)*r;const q=Math.sin(phi/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(l/2)**2;return 12742000*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));}
 // A selected contact receives an invitation, not automatic live-route access.
 function journeyDecision(j,viewer){return j?.responseBy?.[viewer] || 'pending';}
+function journeyAccepted2115(j){return (j.recipients||[]).filter(id=>db.users[j.userId]&&db.users[id]&&!db.users[id].bannedAt&&sharedCircle(j.userId,id)&&!privateContactBlocked(db.users[j.userId],db.users[id])&&journeyDecision(j,id)==='accepted');}
 function journeyAccessFor(ownerId,viewer){
  const j=db.journeys[ownerId];
  return !!j && ['active','late'].includes(j.status) && (j.recipients||[]).includes(viewer) &&
@@ -184,7 +185,7 @@ const publicJourney = (j,viewer) => {
   destinationPoint:visible?(j.destinationPoint||null):null,
   currentPoint:visible && active && db.users[j.userId]?.sharing && gps &&
     now()-gps.updatedAt<120000 ? {lat:gps.lat,lon:gps.lon,updatedAt:gps.updatedAt}:null,
-  responseCounts:owner?{accepted:(j.recipients||[]).filter(id=>journeyDecision(j,id)==='accepted').length,
+  responseCounts:owner?{accepted:journeyAccepted2115(j).length,
    pending:(j.recipients||[]).filter(id=>journeyDecision(j,id)==='pending').length,
    declined:(j.recipients||[]).filter(id=>journeyDecision(j,id)==='declined').length}:undefined};
 };
@@ -352,7 +353,7 @@ function stateFor(id) {
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteLockContacts:familyActive(me)?(me.pickRemoteLockContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
-  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
+  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='requested'||j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 function pushState(id) { const payload = { type: 'state', data: stateFor(id) }; for (const ws of connections(id)) sendSocket(ws, payload); }
@@ -1206,8 +1207,8 @@ function safePlaceChatPage(page,viewer){
    if(viewer!==ownerId&&viewer!==recipientId)return {...m,journeyInvite:undefined};
    const j=db.journeys[ownerId],owner=db.users[ownerId],recipient=db.users[recipientId];
    const valid=j?.id===id&&owner&&!owner.bannedAt&&recipient&&!recipient.bannedAt&&sharedCircle(ownerId,recipientId)&&!privateContactBlocked(owner,recipient)&&(j.recipients||[]).includes(recipientId);
-   const status=!valid?'unavailable':['arrived','cancelled'].includes(j.status)?j.status:!['active','late'].includes(j.status)?'unavailable':journeyDecision(j,recipientId);
-   return {...m,journeyInvite:{ownerId,recipientId,id,status}};
+   const status=!valid?'unavailable':['arrived','cancelled'].includes(j.status)?j.status:!['requested','active','late'].includes(j.status)?'unavailable':journeyDecision(j,recipientId);
+   return {...m,journeyInvite:{ownerId,recipientId,id,status,phase:valid?j.status:'unavailable'}};
   }
   if(!m.placeInvite)return m;
   const {ownerId,placeId,recipientId,id}=m.placeInvite;
@@ -1673,7 +1674,7 @@ function overdueCheck(){
   j.status='late';j.lateAt=t;changed=true;
   const owner=db.users[j.userId];
   const recipients=(j.recipients||[]).filter(id=>id!==j.userId && db.users[id] &&
-   !db.users[id].bannedAt && sharedCircle(j.userId,id) && journeyDecision(j,id)!=='declined');
+   !db.users[id].bannedAt && sharedCircle(j.userId,id) && owner && !privateContactBlocked(owner,db.users[id]) && (j.requestedAt?journeyDecision(j,id)==='accepted':journeyDecision(j,id)!=='declined'));
   // Never replace an existing manually armed SOS or Pick Pocket alarm.
   const existing=currentAlert(j.userId);
   if(owner&&!owner.bannedAt&&recipients.length&&!existing){
@@ -1715,7 +1716,7 @@ function overdueCheck(){
   }
   if((j.autoSosPushAttempts||0)>=3){j.autoSosPushStatus='not-accepted';changed=true;continue;}
   const targets=alert.recipients.filter(id=>db.users[id]&&!db.users[id].bannedAt&&
-   sharedCircle(j.userId,id)&&journeyDecision(j,id)!=='declined');
+   sharedCircle(j.userId,id)&&db.users[j.userId]&&!privateContactBlocked(db.users[j.userId],db.users[id])&&(j.requestedAt?journeyDecision(j,id)==='accepted':journeyDecision(j,id)!=='declined'));
   if(!targets.length){j.autoSosPushStatus='no-authorized-recipient';changed=true;continue;}
   j.autoSosPushAttempts=(j.autoSosPushAttempts||0)+1;
   j.autoSosNextRetryAt=t+60000;
@@ -1857,7 +1858,7 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
  if(!recipients||!destination)return res.status(400).json({error:'Indica la destinazione e i destinatari della cerchia.'});
  if(recipients.some(id=>!db.users[id]||db.users[id].bannedAt||privateContactBlocked(req.user,db.users[id])||!chatAccess(req.user.id,'direct',id)))return res.status(403).json({error:'Uno dei destinatari non è più disponibile in chat. Aggiorna la selezione.'});
  if(!req.user.sharing)return res.status(409).json({error:'Attiva la condivisione della posizione prima di iniziare Accompagnami.'});
- if(['active','late'].includes(db.journeys[req.user.id]?.status))return res.status(409).json({error:'Termina prima il percorso esistente.'});
+ if(['requested','active','late'].includes(db.journeys[req.user.id]?.status))return res.status(409).json({error:'Termina prima il percorso esistente.'});
  const requestedDeadline=req.body?.dueAt!==undefined&&req.body?.dueAt!==null;
  const dueAt=requestedDeadline?Number(req.body.dueAt):null;
  const minDeadline=now()+5*60000,maxDeadline=253402300799999;
@@ -1868,8 +1869,8 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
  if(currentAlert(req.user.id))
   return res.status(409).json({error:'Termina prima un SOS o Pick Pocket attivo.'});
  const point=req.body.destinationPoint?validCoords(req.body.destinationPoint):null;
- if(req.body.destinationPoint && !point)return res.status(400).json({error:'Coordinate della destinazione non valide.'});
- const j={id:token(10),userId:req.user.id,destination,recipients,responseBy:{},startedAt:now(),status:'active',destinationPoint:point?{lat:point.lat,lon:point.lon}:null,dueAt,autoArrival:!!point,observedOutsideDestination:false,nearCount:0};
+ if(!point)return res.status(400).json({error:'Conferma una destinazione GPS valida.'});
+ const j={id:token(10),userId:req.user.id,destination,recipients,responseBy:{},requestedAt:now(),startedAt:null,status:'requested',destinationPoint:point?{lat:point.lat,lon:point.lon}:null,dueAt,autoArrival:!!point,observedOutsideDestination:false,nearCount:0};
  db.journeys[req.user.id]=j;
  const messages=[];
  j.chatInviteRecipients=[];
@@ -1890,7 +1891,7 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
 // Only the invited authenticated user may accept or refuse a particular trip.
 app.post('/api/journey/respond',requireAuth,limit,(req,res)=>{
  const ownerId=String(req.body?.userId||''),j=db.journeys[ownerId];
- if(!j||String(req.body?.journeyId||'')!==j.id||!['active','late'].includes(j.status))
+ if(!j||String(req.body?.journeyId||'')!==j.id||!['requested','active','late'].includes(j.status))
   return res.status(404).json({error:'La richiesta non è più disponibile.'});
  if(!(j.recipients||[]).includes(req.user.id)||!sharedCircle(ownerId,req.user.id)||!db.users[ownerId]||db.users[ownerId].bannedAt||privateContactBlocked(req.user,db.users[ownerId]))
   return res.status(403).json({error:'Non sei autorizzato a rispondere.'});
@@ -1913,8 +1914,28 @@ app.post('/api/journey/respond',requireAuth,limit,(req,res)=>{
   `${req.user.name} ${req.body.accept?'ha accettato la tua richiesta Accompagnami. Puoi iniziare il percorso.':'ha rifiutato la richiesta Accompagnami.'}`,'journey');
  res.json({ok:true,accepted:req.body.accept,journey:publicJourney(j,req.user.id)});
 });
+// Consent and explicit departure are separate server-side transitions.
+app.post('/api/journey/activate',requireAuth,limit,(req,res)=>{
+ const j=db.journeys[req.user.id];
+ if(!j||String(req.body?.journeyId||'')!==j.id)return res.status(404).json({error:'Richiesta non disponibile.'});
+ if(j.status==='active')return res.json({ok:true,journey:publicJourney(j,req.user.id)});
+ if(j.status!=='requested')return res.status(409).json({error:'La richiesta non è più attiva.'});
+ if(!familyActive(req.user))return res.status(402).json({error:'Abbonamento necessario.'});
+ if(!req.user.sharing)return res.status(409).json({error:'Attiva la posizione LIVE prima di partire.'});
+ if(!journeyAccepted2115(j).length)return res.status(409).json({error:'Attendi che almeno un destinatario accetti.'});
+ if(currentAlert(req.user.id))return res.status(409).json({error:'Termina prima l’allarme attivo.'});
+ if(j.dueAt!==null&&(!Number.isSafeInteger(j.dueAt)||j.dueAt<now()+5*60000))return res.status(409).json({error:'L’orario previsto è troppo vicino o scaduto. Annulla e invia una nuova richiesta con un orario valido.'});
+ if(j.dueAt!==null&&(storageKind!=='postgres'||(!fcmReady&&!configuredPush)||process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON!=='true'))return res.status(503).json({error:'Controllo SOS alla scadenza non disponibile.'});
+ j.status='active';j.startedAt=now();j.observedOutsideDestination=false;j.nearCount=0;j.lastNearAt=null;
+ save();refreshRelated(req.user.id);
+ void sendEventPush(journeyAccepted2115(j),'Accompagnami avviato • Zyro 360',cleanText(req.user.name,36)+' ha iniziato il viaggio.','journey').catch(()=>{});
+ res.json({ok:true,journey:publicJourney(j,req.user.id)});
+});
 app.post('/api/journey/end',requireAuth,(req,res)=>{
- const j=db.journeys[req.user.id];if(!j||!['active','late'].includes(j.status))return res.status(404).json({error:'Nessun percorso attivo.'});
+ const j=db.journeys[req.user.id];if(!j||!['requested','active','late'].includes(j.status))return res.status(404).json({error:'Nessuna richiesta o percorso attivo.'});
+ if(req.body.arrived===true&&j.status==='requested')return res.status(409).json({error:'Avvia prima il percorso.'});
+ if(req.body.journeyId&&String(req.body.journeyId)!==j.id)return res.status(409).json({error:'Richiesta cambiata. Aggiorna la schermata.'});
+ const wasRequested=j.status==='requested';
  const arrived=req.body.arrived===true;j.status=arrived?'arrived':'cancelled';j.endedAt=now();if(arrived)j.arrivedAt=j.endedAt;
  j.autoSosPushStatus=j.autoSosPushStatus==='pending'?'stopped':j.autoSosPushStatus;
  // Stop only an SOS created by this particular journey; never stop a manual SOS.
@@ -1923,7 +1944,7 @@ app.post('/api/journey/end',requireAuth,(req,res)=>{
   automatedAlert.active=false;automatedAlert.endedAt=now();
   for(const id of alertAudience(automatedAlert))for(const ws of connections(id))sendSocket(ws,{type:'sos-ended',userId:req.user.id});
  }
- save();refreshRelated(req.user.id);void sendEventPush(j.recipients.filter(id=>journeyDecision(j,id)==='accepted'),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`,'journey');res.json({ok:true});
+ save();refreshRelated(req.user.id);void sendEventPush(wasRequested?(j.chatInviteRecipients||[]).filter(id=>db.users[id]&&!db.users[id].bannedAt&&sharedCircle(req.user.id,id)&&!privateContactBlocked(req.user,db.users[id])&&journeyDecision(j,id)!=='declined'):journeyAccepted2115(j),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`,'journey');res.json({ok:true});
 });
 app.post('/api/checkin/start',requireAuth,limit,(req,res)=>{
  if(!familyActive(req.user))return res.status(402).json({error:'Questa modalità richiede ZYRO Family.'});
