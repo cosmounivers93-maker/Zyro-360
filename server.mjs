@@ -998,7 +998,7 @@ app.post('/api/profile-invites', requireAuth, limit, (req,res)=>{
    return res.status(409).json({error:'Limite cerchie raggiunto.'});
  const target=Object.values(db.users).find(u=>publicProfileId(u)===profileId || legacyProfileId(u.id)===profileId);
  if(!target||target.bannedAt||target.id===req.user.id)return res.status(404).json({error:'Profilo non disponibile.'});
- if(privateContactBlocked(req.user,target)||(target.inviteBlockedIds||[]).includes(req.user.id))
+ if(privateContactBlocked(req.user,target)||(target.inviteBlockedIds||[]).includes(req.user.id)||(req.user.inviteBlockedIds||[]).includes(target.id))
    return res.status(403).json({error:'Non puoi inviare richieste a questo profilo.'});
  if(newDirect&&userCircles(req.user.id).some(c=>c.kind==='direct'&&memberIds(c.id).includes(target.id)))
    return res.status(409).json({error:'Hai già una cerchia privata con questa persona.'});
@@ -1023,7 +1023,7 @@ app.post('/api/profile-invites', requireAuth, limit, (req,res)=>{
 function resolveQr2117(code,who){
  if(!/^Q[A-F0-9]{32}$/.test(code))return null;
  const inv=db.invites[hash(code)],target=inv&&db.users[inv.createdBy];
- if(!inv||!['qr-direct','qr-group'].includes(inv.kind)||inv.expiresAt<=now()||!target||target.bannedAt||target.id===who.id||privateContactBlocked(who,target)||(target.inviteBlockedIds||[]).includes(who.id))return null;
+ if(!inv||!['qr-direct','qr-group'].includes(inv.kind)||inv.expiresAt<=now()||!target||target.bannedAt||target.id===who.id||privateContactBlocked(who,target)||(target.inviteBlockedIds||[]).includes(who.id)||(who.inviteBlockedIds||[]).includes(target.id))return null;
  const circle=inv.kind==='qr-group'?db.circles[inv.circleId]:null;
  if(inv.kind==='qr-group'&&(!circle||circle.kind!=='group'||circle.ownerId!==target.id||!memberIds(circle.id).includes(target.id)||memberIds(circle.id).includes(who.id)||memberIds(circle.id).length>=MAX_GROUP_MEMBERS))return null;
  if(inv.kind==='qr-direct'&&userCircles(who.id).some(c=>c.kind==='direct'&&memberIds(c.id).includes(target.id)))return null;
@@ -1043,13 +1043,13 @@ app.post('/api/qr-invites/generate',requireAuth,limit,(req,res)=>{
 app.post('/api/qr-invites/preview',requireAuth,limit,(req,res)=>{
  const x=resolveQr2117(String(req.body?.code||''),req.user);
  if(!x)return res.status(404).json({error:'Invito non disponibile, scaduto o revocato.'});
- res.set('Cache-Control','no-store').json({ok:true,kind:x.circle?'group':'direct',name:x.target.name,circleName:x.circle?.name||null,expiresAt:x.inv.expiresAt});
+ res.set('Cache-Control','no-store').json({ok:true,kind:x.circle?'group':'direct',name:x.target.name,avatar:x.target.avatar||null,circleName:x.circle?.name||null,expiresAt:x.inv.expiresAt});
 });
 app.post('/api/qr-invites/block',requireAuth,limit,(req,res)=>{
  const x=resolveQr2117(String(req.body?.code||''),req.user);
  if(!x)return res.status(404).json({error:'Invito non disponibile.'});
  req.user.inviteBlockedIds=[...new Set([...(req.user.inviteBlockedIds||[]),x.target.id])].slice(-200);
- for(const i of Object.values(db.profileInvites||{}))if(i.from===x.target.id&&i.to===req.user.id&&i.status==='pending'){i.status='declined';i.respondedAt=now();}
+ for(const i of Object.values(db.profileInvites||{}))if(i.status==='pending'&&((i.from===x.target.id&&i.to===req.user.id)||(i.from===req.user.id&&i.to===x.target.id))){i.status=i.from===req.user.id?'cancelled':'declined';i.respondedAt=now();}
  save();pushState(req.user.id);pushState(x.target.id);
  res.json({ok:true});
 });
@@ -1074,7 +1074,7 @@ app.post('/api/profile-invites/respond',requireAuth,limit,(req,res)=>{
    return res.status(404).json({error:'Richiesta non disponibile o scaduta.'});
  let circle=db.circles[invite.circleId];const sender=db.users[invite.from];
  if(decision==='accept'){
-   if(privateContactBlocked(req.user,sender))return res.status(403).json({error:'Richiesta non disponibile.'});
+   if(privateContactBlocked(req.user,sender)||(req.user.inviteBlockedIds||[]).includes(invite.from)||(sender?.inviteBlockedIds||[]).includes(req.user.id))return res.status(403).json({error:'Richiesta non disponibile.'});
    if(!sender||sender.bannedAt||!db.users[req.user.id])
      return res.status(410).json({error:'Il profilo non è più disponibile.'});
    if(invite.kind==='direct'&&!invite.circleId){
