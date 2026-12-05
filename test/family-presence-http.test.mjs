@@ -49,7 +49,7 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   assert.equal((await call('bob','/api/presence/arrivals/settings',{enabled:true})).status,402);
   const ownerPlace=(await post('eve','/api/presence/places/save',payload)).place;
   await post('eve','/api/presence/places/delete',{id:ownerPlace.id});
-  const place=(await post('alice','/api/presence/places/save',{label:'Casa',address:{street:'Via di prova 1',city:'Torino',postcode:'10100'},point:{lat:45,lon:7},recipients:['bob']})).place;
+  const place=(await post('alice','/api/presence/places/save',{label:'Casa',address:{street:'Via di prova 1',city:'Torino',postcode:'10100'},point:{lat:45,lon:7},recipients:['bob'],departureAlerts:true})).place;
   assert.equal(place.address.postcode,'10100');
   assert.equal(place.shareRequests.bob.status,'pending');
   const invite=place.shareRequests.bob.id;
@@ -70,13 +70,18 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   await post('alice','/api/presence/arrivals/settings',{enabled:true});
   let t=realNow();Date.now=()=>t;
   async function fix(lat,acc=10){await post('alice','/api/position',{lat,lon:7,accuracy:acc});t+=21000;}
-  await fix(45);assert.equal((await get('alice',settings)).places[0].lastArrivalAt,null);
+  await fix(45);await fix(45);assert.equal((await get('alice',settings)).places[0].lastArrivalAt,null);
+  assert.equal((await get('alice',settings)).places[0].lastDepartureAt,null);
+  assert.equal((await get('alice',settings)).places[0].insideConfirmed,true);
   await fix(45.004);await fix(45.004);
   assert.equal((await get('alice',settings)).places[0].armed,true);
+  const left=(await get('alice',settings)).places[0];assert.ok(left.lastDepartureAt);
+  await fix(45.004);assert.equal((await get('alice',settings)).places[0].lastDepartureAt,left.lastDepartureAt);
   await fix(45,100);assert.equal((await get('alice',settings)).places[0].lastArrivalAt,null);
   await fix(45);await fix(45);
   const arrived=(await get('alice',settings)).places[0];assert.ok(arrived.lastArrivalAt);assert.equal(arrived.armed,false);
   await fix(45);assert.equal((await get('alice',settings)).places[0].lastArrivalAt,arrived.lastArrivalAt);
+  await fix(45.004);await fix(45.004);assert.ok((await get('alice',settings)).places[0].lastDepartureAt>left.lastDepartureAt);
   t=realNow()+3600e3+1000;
   assert.equal((await get('alice',settings)).placesPremiumAvailable,false);
   assert.equal((await get('alice',settings)).arrivalSharingEnabled,false);
