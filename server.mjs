@@ -1054,6 +1054,7 @@ app.post('/api/profile-invites/respond',requireAuth,limit,(req,res)=>{
    req.user.inviteBlockedIds=[...new Set([...(req.user.inviteBlockedIds||[]),invite.from])].slice(-200);
  }
  save();refreshRelated(req.user.id);refreshRelated(invite.from);
+ if(sender&&!sender.bannedAt&&!privateContactBlocked(req.user,sender))void sendEventPush([invite.from],'Risposta all’invito • Zyro 360',cleanText(req.user.name,36)+(decision==='accept'?' ha accettato il tuo invito.':' ha rifiutato il tuo invito.')).catch(()=>{});
  res.json({ok:true,status:invite.status,circleId:decision==='accept'?circle?.id:null});
 });
 app.post('/api/profile-invites/cancel',requireAuth,limit,(req,res)=>{
@@ -1196,7 +1197,7 @@ function publishPlaceChat(event){
  if(!event)return;
  const {message,room,to,from}=event;
  for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
- void sendEventPush([to],'Nuovo messaggio Zyro 360',from.name+' ti ha inviato un messaggio.','chat').catch(e=>console.warn('[ZYRO place invite]',e.message));
+ void sendEventPush([to],message.placeInvite?'Invito I miei luoghi • Zyro 360':'Nuovo messaggio Zyro 360',message.placeInvite?cleanText(from.name,36)+' ti chiede di ricevere gli avvisi di un luogo. Apri la chat.':cleanText(from.name,36)+' ti ha inviato un messaggio.','chat').catch(e=>console.warn('[ZYRO place invite]',e.message));
 }
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
@@ -1480,8 +1481,11 @@ function hasLiveFcmSession(entry) {
   return typeof entry?.session==='string' && db.sessions[entry.session]?.expiresAt>now();
 }
 function fcmEntriesFor(id) {
-  return (db.users[id]?.fcmTokens||[]).filter(x=>x && typeof x.token==='string' && hasLiveFcmSession(x));
+  return (db.users[id]?.fcmTokens||[]).filter(x=>x && typeof x.token==='string' && hasLiveFcmSession(x)&&db.sessions[x.session]?.userId===id);
 }
+// Delayed ordinary alerts remain useful after a temporary network outage.
+// Safety and journey alerts retain short lifetimes to avoid stale alarms.
+function eventPushTtl(kind){return kind==='sos'?300000:kind==='pickpocket'?120000:kind==='journey'?600000:kind==='places'?900000:3600000;}
 async function sendFcm(recipients,title,body,kind='general') {
   if (!fcmReady) return {attempted:0,accepted:0};
   const targets=[...new Set(recipients)].filter(id=>db.users[id]&&!db.users[id].bannedAt);
@@ -1497,7 +1501,7 @@ async function sendFcm(recipients,title,body,kind='general') {
         token:entry.token,
         notification:{title:String(title).slice(0,100),body:String(body).slice(0,300)},
         android:{
-          priority:'high',ttl:kind==='sos'?300000:120000,
+          priority:'high',ttl:eventPushTtl(kind),
           notification:notificationProfile(entry,kind)
         },
         data:{kind,destination:'/'}
@@ -1608,7 +1612,7 @@ async function sendEventPush(recipients,title,body,kind='general') {
     const calls=[];
     for(const id of ids)for(const sub of db.users[id]?.pushSubs||[]){
       attempted++;
-      calls.push(webpush.sendNotification(sub,JSON.stringify({title,body,kind,url:'/'}),{TTL:300,urgency:kind==='sos'?'high':'normal'})
+      calls.push(webpush.sendNotification(sub,JSON.stringify({title,body,kind,url:'/'}),{TTL:Math.floor(eventPushTtl(kind)/1000),urgency:['sos','pickpocket'].includes(kind)?'high':'normal'})
         .then(()=>{accepted++;})
         .catch(err=>{
           if([404,410].includes(err.statusCode)){
@@ -1899,7 +1903,9 @@ app.post('/api/checkin/start',requireAuth,limit,(req,res)=>{
  if(!recipients.every(id=>(req.user.sosRecipients||[]).includes(id)))
    return res.status(409).json({error:'Prima autorizza tutti i destinatari scelti a ricevere SOS in Profilo → Persone invitate.'});
  if(currentAlert(req.user.id))return res.status(409).json({error:'Termina prima il SOS o Pick Pocket attivo.'});
- const c={id:token(10),userId:req.user.id,recipients,dueAt:now()+minutes*60000,status:'pending',startedAt:now()};db.checkins[req.user.id]=c;save();refreshRelated(req.user.id);res.json({ok:true,checkin:publicCheckin(c,req.user.id)});
+ const c={id:token(10),userId:req.user.id,recipients,dueAt:now()+minutes*60000,status:'pending',startedAt:now()};db.checkins[req.user.id]=c;save();refreshRelated(req.user.id);
+ void sendEventPush(recipients,'Check-in • Zyro 360',cleanText(req.user.name,36)+' ha avviato un Check-in. Apri Zyro 360 per i dettagli.','checkin').catch(()=>{});
+ res.json({ok:true,checkin:publicCheckin(c,req.user.id)});
 });
 app.post('/api/checkin/end',requireAuth,(req,res)=>{
  const c=db.checkins[req.user.id];if(!c||!['pending','late'].includes(c.status))return res.status(404).json({error:'Nessun check-in attivo.'});
@@ -1911,7 +1917,8 @@ app.post('/api/checkin/end',requireAuth,(req,res)=>{
    for(const id of alertAudience(autoAlert))for(const ws of connections(id))sendSocket(ws,{type:'sos-ended',userId:req.user.id});
  }
  save();refreshRelated(req.user.id);
- if(confirmed)void sendEventPush(c.recipients,'✅ Check-in confermato',`${req.user.name} ha confermato di stare bene.`);
+ const targets=(c.recipients||[]).filter(id=>id!==req.user.id&&db.users[id]&&!db.users[id].bannedAt&&sharedCircle(req.user.id,id)&&!privateContactBlocked(req.user,db.users[id]));
+ if(targets.length)void sendEventPush(targets,confirmed?'Check-in confermato • Zyro 360':'Check-in annullato • Zyro 360',cleanText(req.user.name,36)+(confirmed?' ha confermato di stare bene.':' ha annullato il Check-in.'),'checkin').catch(()=>{});
  res.json({ok:true});
 });
 // Each invited viewer may hide a finished card; its original event remains in the database.
