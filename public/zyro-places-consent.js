@@ -33,14 +33,16 @@ function draw(){
 }
 function edit(p){
  page.replaceChildren(button('‹ I miei luoghi',draw,'zp-back'),heading());
- const form=e('div','zp-form');let point=p?.point||null;
+ const form=e('div','zp-form');let point=p?.point||null,searchSequence=0;
  const field=(label,value,max)=>{const l=e('label','',label),i=e('input');i.value=value||'';i.maxLength=max;l.append(i);form.append(l);return i;};
  const name=field('Nome del luogo',p?.label,45),street=field('Via e numero civico',p?.address?.street,120),city=field('Città',p?.address?.city,80),cap=field('CAP',p?.address?.postcode,5);cap.inputMode='numeric';
  const status=e('p','zp-note',point?'Posizione salvata':'Seleziona la posizione');const results=e('div','zp-results');
- for(const i of [street,city,cap])i.addEventListener('input',()=>{point=null;status.textContent='Cerca di nuovo l’indirizzo.';results.replaceChildren();});
- form.append(button('Cerca indirizzo',async()=>{if(!street.value.trim()||!city.value.trim()||!/^\d{5}$/.test(cap.value.trim()))throw Error('Inserisci via, città e CAP valido.');const q=[street.value,city.value,cap.value,'Italia'].join(', ');if(!confirm('Inviare l’indirizzo al servizio di ricerca Android?'))return;
- const query=await zyroNativeRequest('route-geocode',{query:q});results.replaceChildren();
- for(const x of query.results||[])if(Number.isFinite(x.lat)&&Number.isFinite(x.lon))results.append(button(String(x.label||q),()=>{point={lat:x.lat,lon:x.lon};status.textContent='Posizione selezionata: '+String(x.label||q);results.replaceChildren();}));
+ for(const i of [street,city,cap])i.addEventListener('input',()=>{++searchSequence;point=null;status.textContent='Cerca di nuovo l’indirizzo.';results.replaceChildren();});
+ form.append(button('Cerca indirizzo',async()=>{if(!street.value.trim()||!city.value.trim()||!/^\d{5}$/.test(cap.value.trim()))throw Error('Inserisci via, città e CAP valido.');const q=[street.value,city.value,cap.value,'Italia'].join(', ');const seq=++searchSequence,who=current?.me?.id;status.textContent='Ricerca indirizzo…';results.replaceChildren();let items=[];
+ try{if(hasZyroNativeBridge()){const query=await zyroNativeRequest('route-geocode',{query:q});items=query.results||query.items||[];}}catch{}
+ if(!items.length){const query=await post('/api/journey/geocode',{street:street.value.trim(),city:city.value.trim(),postal:cap.value.trim()});items=query.items||[];}
+ if(seq!==searchSequence||current?.me?.id!==who||!status.isConnected)return;
+ for(const x of items)if(Number.isFinite(x.lat)&&Number.isFinite(x.lon))results.append(button(String(x.label||q),()=>{point={lat:x.lat,lon:x.lon};status.textContent='Posizione selezionata: '+String(x.label||q);results.replaceChildren();}));
  if(!results.children.length)status.textContent='Nessun risultato. Riprova.';}),results,status);
  const people=e('fieldset','zp-contacts');people.append(e('legend','','Scegli i destinatari'));
  for(const c of uniqueContacts()){const l=e('label'),i=e('input');i.type='checkbox';i.value=c.id;i.checked=!!p?.recipients?.includes(c.id);const st=p?.shareRequests?.[c.id]?.status;l.append(i,document.createTextNode(c.name+(st?' · '+({accepted:'Accettato',pending:'In attesa',declined:'Rifiutato'}[st]||''):'')));people.append(l);}form.append(people);
@@ -114,10 +116,10 @@ function nativeDraw(){
  const formTitle=e('h3','zp-list-title','Aggiungi luogo'),deleteArea=e('div');
  const openForm=(original,remove,label)=>{
   list.hidden=true;editor.hidden=false;formTitle.textContent=label?'Modifica '+label:'Aggiungi luogo';deleteArea.replaceChildren();
-  if(original)original.click();if(remove)deleteArea.append(button('Elimina luogo',()=>remove.click(),'zp-btn zp-delete'));
+  if(original)original.click();else form.querySelector('.zyro2034-presets')?.dispatchEvent(new Event('zyro:places-reset'));if(remove)deleteArea.append(button('Elimina luogo',()=>remove.click(),'zp-btn zp-delete'));
   editor.scrollIntoView({block:'start',behavior:'auto'});
  };
- editor.hidden=true;editor.append(formTitle,button('‹ I miei luoghi',()=>{document.getElementById('zyroPlacesMode2034Button')?.click();},'zp-back'),form,deleteArea);
+ editor.hidden=true;editor.append(formTitle,button('‹ I miei luoghi',()=>{editor.hidden=true;list.hidden=false;list.scrollIntoView({block:'start',behavior:'auto'});},'zp-back'),form,deleteArea);
  const cards=[];
  for(const row of rows){
   const label=row.querySelector('strong')?.textContent||'Luogo',k=kind(label);
