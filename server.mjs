@@ -177,7 +177,7 @@ const publicJourney = (j,viewer) => {
  const visible=owner||(response==='accepted'&&active);
  const gps=locations.get(j.userId);
  return {id:j.id,userId:j.userId,name:db.users[j.userId]?.name||'Contatto',
-  destination:j.destination,dueAt:Number.isFinite(j.dueAt)?j.dueAt:null,startedAt:j.startedAt,status:j.status,
+  destination:j.destination,dueAt:Number.isFinite(j.dueAt)?j.dueAt:null,startedAt:j.startedAt,status:j.status,chatInvite:!owner&&(j.chatInviteRecipients||[]).includes(viewer),
   autoSosTriggeredAt:j.autoSosTriggeredAt||null,
   autoSosPushAccepted:owner?(j.autoSosPushAccepted??null):undefined,
   arrivedAt:j.arrivedAt||null,autoArrival:!!j.autoArrival,response,
@@ -1201,6 +1201,14 @@ function publishPlaceChat(event){
 }
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
+  if(m.journeyInvite){
+   const {ownerId,recipientId,id}=m.journeyInvite;
+   if(viewer!==ownerId&&viewer!==recipientId)return {...m,journeyInvite:undefined};
+   const j=db.journeys[ownerId],owner=db.users[ownerId],recipient=db.users[recipientId];
+   const valid=j?.id===id&&owner&&!owner.bannedAt&&recipient&&!recipient.bannedAt&&sharedCircle(ownerId,recipientId)&&!privateContactBlocked(owner,recipient)&&(j.recipients||[]).includes(recipientId);
+   const status=!valid?'unavailable':['arrived','cancelled'].includes(j.status)?j.status:!['active','late'].includes(j.status)?'unavailable':journeyDecision(j,recipientId);
+   return {...m,journeyInvite:{ownerId,recipientId,id,status}};
+  }
   if(!m.placeInvite)return m;
   const {ownerId,placeId,recipientId,id}=m.placeInvite;
   if(viewer!==ownerId&&viewer!==recipientId)return {...m,placeInvite:undefined};
@@ -1861,8 +1869,21 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
  const point=req.body.destinationPoint?validCoords(req.body.destinationPoint):null;
  if(req.body.destinationPoint && !point)return res.status(400).json({error:'Coordinate della destinazione non valide.'});
  const j={id:token(10),userId:req.user.id,destination,recipients,responseBy:{},startedAt:now(),status:'active',destinationPoint:point?{lat:point.lat,lon:point.lon}:null,dueAt,autoArrival:!!point,observedOutsideDestination:false,nearCount:0};
- db.journeys[req.user.id]=j;save();refreshRelated(req.user.id);
- void sendEventPush(recipients,'🚶 Richiesta Accompagnami',`${req.user.name} ti chiede di seguire il suo percorso verso ${destination}. Apri Zyro 360 per accettare o rifiutare.`,'journey');
+ db.journeys[req.user.id]=j;
+ const messages=[];
+ j.chatInviteRecipients=[];
+ for(const id of recipients){
+  const peer=db.users[id],room=chatAccess(req.user.id,'direct',id);
+  if(!peer||peer.bannedAt||!room||privateContactBlocked(req.user,peer))continue;
+  const message={id:token(9),from:req.user.id,name:req.user.name,text:cleanText(req.user.name,36)+' ti chiede di accompagnarlo durante il viaggio. Destinazione: '+destination,image:null,at:now(),journeyInvite:{ownerId:req.user.id,recipientId:id,id:j.id}};
+  db.messages||={};(db.messages[room.key]||=[]).push(message);messages.push({id,message});
+  j.chatInviteRecipients.push(id);
+ }
+ save();refreshRelated(req.user.id);
+ for(const {id,message} of messages){
+  for(const uid of [req.user.id,id])for(const sock of connections(uid))sendSocket(sock,{type:'chat-new',chatType:'direct',target:uid===id?req.user.id:id,from:req.user.id,fromName:req.user.name,messageId:message.id,at:message.at});
+ }
+ void sendEventPush(j.chatInviteRecipients,'Richiesta Accompagnami • Zyro 360',cleanText(req.user.name,36)+' ti ha inviato una richiesta in chat. Apri Zyro 360 per rispondere.','journey').catch(()=>{});
  res.json({ok:true,journey:publicJourney(j,req.user.id)});
 });
 // Only the invited authenticated user may accept or refuse a particular trip.
@@ -1870,13 +1891,23 @@ app.post('/api/journey/respond',requireAuth,limit,(req,res)=>{
  const ownerId=String(req.body?.userId||''),j=db.journeys[ownerId];
  if(!j||String(req.body?.journeyId||'')!==j.id||!['active','late'].includes(j.status))
   return res.status(404).json({error:'La richiesta non è più disponibile.'});
- if(!(j.recipients||[]).includes(req.user.id)||!sharedCircle(ownerId,req.user.id))
+ if(!(j.recipients||[]).includes(req.user.id)||!sharedCircle(ownerId,req.user.id)||!db.users[ownerId]||db.users[ownerId].bannedAt||privateContactBlocked(req.user,db.users[ownerId]))
   return res.status(403).json({error:'Non sei autorizzato a rispondere.'});
  if(typeof req.body?.accept!=='boolean')
   return res.status(400).json({error:'Indica se accetti o rifiuti.'});
  j.responseBy||={};
- j.responseBy[req.user.id]=req.body.accept?'accepted':'declined';
+ const previous=journeyDecision(j,req.user.id),decision=req.body.accept?'accepted':'declined';
+ if(previous===decision)return res.json({ok:true,accepted:req.body.accept,journey:publicJourney(j,req.user.id)});
+ if(previous==='declined')return res.status(409).json({error:'Hai già rifiutato questa richiesta.'});
+ j.responseBy[req.user.id]=decision;
+ const room=chatAccess(req.user.id,'direct',ownerId);
+ let message=null;
+ if(room&&(j.chatInviteRecipients||[]).includes(req.user.id)){
+  message={id:token(9),from:req.user.id,name:req.user.name,text:cleanText(req.user.name,36)+(req.body.accept?' ha accettato Accompagnami.':previous==='accepted'?' ha smesso di seguire il percorso.':' ha rifiutato Accompagnami.'),image:null,at:now()};
+  db.messages||={};(db.messages[room.key]||=[]).push(message);
+ }
  save();refreshRelated(ownerId);
+ if(message)for(const uid of [req.user.id,ownerId])for(const sock of connections(uid))sendSocket(sock,{type:'chat-new',chatType:'direct',target:uid===ownerId?req.user.id:ownerId,from:req.user.id,fromName:req.user.name,messageId:message.id,at:message.at});
  void sendEventPush([ownerId],req.body.accept?'✅ Accompagnamento accettato':'Accompagnamento rifiutato',
   `${req.user.name} ${req.body.accept?'ha accettato la tua richiesta Accompagnami. Puoi iniziare il percorso.':'ha rifiutato la richiesta Accompagnami.'}`,'journey');
  res.json({ok:true,accepted:req.body.accept,journey:publicJourney(j,req.user.id)});
