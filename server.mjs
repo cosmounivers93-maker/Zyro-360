@@ -1248,6 +1248,7 @@ function publishPlaceChat(event){
 }
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
+  if(m.voiceData){const {voiceData,...publicMessage}=m;return publicMessage;}
   if(m.journeyInvite){
    const {ownerId,recipientId,id}=m.journeyInvite;
    if(viewer!==ownerId&&viewer!==recipientId)return {...m,journeyInvite:undefined};
@@ -2308,6 +2309,25 @@ app.get('/api/chat/:type/:target', requireAuth,(req,res)=>{
   res.set('Cache-Control','no-store');
   res.json(safePlaceChatPage(chatPage(all,view,rawBefore===undefined?undefined:Number(rawBefore)),req.user.id));
 });
+// Audio bytes are fetched separately from paginated history, never exposed by the chat directory.
+const quickChat2119=new Map([
+ ['Sono arrivato/a ✅','arrived'],['Sto tornando a casa 🏠','home'],['Tutto bene ❤️','okay'],['Puoi chiamarmi appena puoi? 📞','call'],['Ricordati di ricaricare il telefono 🔋','battery']
+]);
+function validVoice2119(value){
+ if(typeof value!=='string'||value.length>294000||!/^data:audio\/webm;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return false;
+ const bytes=Buffer.from(value.slice(value.indexOf(',')+1),'base64');
+ return bytes.length>=100&&bytes.length<=220000&&bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))&&bytes.subarray(0,8192).includes(Buffer.from('A_OPUS'));
+}
+app.get('/api/chat/:type/:target/voice/:messageId',requireAuth,(req,res)=>{
+ if(req.params.type==='direct'&&privateContactBlocked(req.user,db.users[req.params.target]))return res.status(403).end();
+ const chat=chatAccess(req.user.id,req.params.type,req.params.target);
+ if(!chat)return res.status(403).end();
+ const all=db.messages?.[chat.key]||[],view=chatView(req.user.id,chat.key);
+ const m=all.slice(view.cleared||0).find(m=>m.id===req.params.messageId);
+ if(!m||!m.voice||!validVoice2119(m.voiceData))return res.status(404).end();
+ const bytes=Buffer.from(m.voiceData.slice(m.voiceData.indexOf(',')+1),'base64');
+ res.set({'Content-Type':'audio/webm','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}).send(bytes);
+});
 app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
   if(req.params.type==='direct'&&privateContactBlocked(req.user,db.users[req.params.target]))return res.status(403).json({error:'Messaggi privati non disponibili per questo contatto.'});
   const chat=chatAccess(req.user.id,req.params.type,req.params.target);
@@ -2318,19 +2338,22 @@ app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
   const text=cleanText(req.body.text,1200), image=req.body.image;
   if(image!=null && (typeof image!=='string' || image.length>160000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))) return res.status(400).json({error:'Foto non valida o troppo grande.'});
   if(image){const binary=Buffer.from(image.split(',')[1],'base64');if(binary.length>115000 || binary.length<100 || binary[0]!==255 || binary[1]!==216 || binary[2]!==255)return res.status(400).json({error:'La foto deve essere inferiore a 115 KB.'});}
-  if(!text && !image)return res.status(400).json({error:'Scrivi un messaggio o aggiungi una foto.'});
+  const voice=req.body.voice;
+  if(voice!=null&&(!validVoice2119(voice)||text||image))return res.status(400).json({error:'Vocale Opus non valido o troppo grande (massimo 220 KB).'});
+  if(!text&&!image&&!voice)return res.status(400).json({error:'Scrivi un messaggio, aggiungi una foto o registra un vocale.'});
+  const quick=!voice&&!image&&req.body.quick===true?quickChat2119.get(text)||null:null;
   db.messages ||= {};
-  const message={id:token(9),from:req.user.id,name:req.user.name,text,image:image||null,at:t};
+  const message={id:token(9),from:req.user.id,name:req.user.name,text,image:image||null,at:t,...(voice?{voice:true,voiceData:voice}:{}),...(quick?{quick}:{})};
   db.messages[chat.key] ||= [];db.messages[chat.key].push(message);
   // Do not silently erase messages after 60 sends. Data is stored in DATA_DIR,
   // which MUST be backed by persistent storage for survival across deployments.
   save();
-  for(const id of chat.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:req.params.type,target:req.params.target,from:req.user.id,fromName:req.user.name,messageId:message.id,at:t});
+  for(const id of chat.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:req.params.type,target:req.params.type==='direct'?(id===req.user.id?req.params.target:req.user.id):req.params.target,from:req.user.id,fromName:req.user.name,messageId:message.id,at:t,...(quick?{quick}:{})});
   // Keep message contents private on the device lock screen.
   void sendEventPush(chat.members.filter(id=>id!==req.user.id),'💬 Nuovo messaggio Zyro 360',
     `${req.user.name} ti ha inviato un messaggio.`,'chat')
     .catch(err=>console.error('[ZYRO push] chat:',err.message));
-  res.json({ok:true,message});
+  const {voiceData,...publicMessage}=message;res.json({ok:true,message:publicMessage});
 });
 app.post('/api/sos/start', requireAuth, async (req,res) => {
  // Premium is enforced server-side. A UI claim or client flag never grants access.
