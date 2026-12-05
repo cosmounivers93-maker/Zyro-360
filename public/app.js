@@ -415,7 +415,7 @@ function setState(data){
   const prev = current;
   current=data;
   // Never reuse the authenticated chat directory after a profile switch.
-  if(prev?.me?.id!==data.me.id){restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
+  if(prev?.me?.id!==data.me.id){window.ZyroVoice2119?.cancel();restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
   if(data.billingReady&&window.ZyroBillingSupported&&prev?.me?.id!==data.me.id)void zyroNativeRequest('billing-sync').catch(()=>{});
   void syncDeviceInfo();
   // Revoking explicit opt-in stops ongoing live audio locally as well.
@@ -1176,6 +1176,7 @@ function renderChatRooms(){
 // ZYRO 360 V15.3: full-screen chat and paginated history without deleting older messages.
 let chatHistory={room:'',messages:[],nextBefore:null};
 function closeChat(){
+  window.ZyroVoice2119?.cancel();
   chatRoom=null;
   chatHistory={room:'',messages:[],nextBefore:null};
   $('chatConversation').classList.add('hidden');
@@ -1213,7 +1214,7 @@ function journeyChatCard2113(m){
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
   const oldHeight=node.scrollHeight,oldTop=node.scrollTop;
-  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}</article>`).join('');
+  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}</article>`).join('');
   node.innerHTML=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
   $('chatOlder')?.addEventListener('click',()=>loadChat(true).catch(e=>toast(e.message,true)));
   if(stickToBottom) node.scrollTop=node.scrollHeight;
@@ -1236,7 +1237,20 @@ async function loadChat(older=false){
   renderChatHistory({stickToBottom:wasNearBottom&&!older,preserveTop:older});
   if(!older)window.dispatchEvent(new Event('zyro:chat-read'));
 }
-async function sendChat(text,image){if(!chatRoom)return;await post(`/api/chat/${encodeURIComponent(chatRoom.type)}/${encodeURIComponent(chatRoom.id)}`,{text,image});chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';await loadChat();}
+async function sendChat(text,image,quick=false){
+ if(!chatRoom)return;const room=chatRoom,who=current?.me?.id;
+ const result=await post(`/api/chat/${encodeURIComponent(room.type)}/${encodeURIComponent(room.id)}`,{text,image,quick});
+ if(who!==current?.me?.id)return;
+ if(result.message?.quick)window.ZyroVoice2119?.animate({...result.message,messageId:result.message.id});
+ if(chatRoom!==room)return;
+ if(!quick){chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';}
+ await loadChat();
+}
+function voiceBubble2119(m){
+ if(!chatRoom||typeof m.id!=='string')return '';
+ const src='/api/chat/'+encodeURIComponent(chatRoom.type)+'/'+encodeURIComponent(chatRoom.id)+'/voice/'+encodeURIComponent(m.id);
+ return '<div class="zv2119-bubble"><span>🎙 Messaggio vocale</span><audio controls preload="none" src="'+escapeHtml(src)+'" aria-label="Ascolta messaggio vocale"></audio></div>';
+}
 
 function renderSettings(){if(!current)return;const profileName=$('profileName');profileName.textContent=current.me.name;const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-chip',current.me.isAdmin===true);$('profileAccessLabel').dataset.role=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(current.me.isAdmin===true){$('profileAccessLabel').insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
 function renderPushTestContacts(){
@@ -3768,7 +3782,7 @@ async function init(){
   $('chatClose').addEventListener('click',closeChat);
   $('chatForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const text=$('chatText').value.trim();if(!text&&!chatPhotoData)return;await sendChat(text,chatPhotoData);});});
   $('chatPhoto').addEventListener('change',e=>{const file=e.target.files?.[0];if(file)action(async()=>{chatPhotoData=await imageData(file,520,105000);$('chatPendingPhoto').textContent='📷 '+file.name+' pronta da inviare';});});
-  document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>action(()=>sendChat(b.dataset.quick,null))));
+  document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>action(()=>sendChat(b.dataset.quick,null,true))));
   $('reportSubmit').addEventListener('click',()=>action(submitReport));
   $('adminLoad').addEventListener('click',()=>{if(adminTab==='support')void ZyroSupport2100.loadStaff(true);else void action(adminLoad);});
   $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin||adminTab==='recovery')return;adminArchivedView=!adminArchivedView;renderAdminLists();if(adminTab==='support'){ZyroSupport2100.renderStaff(true);void ZyroSupport2100.loadStaff(true);}else void action(adminLoad);});
@@ -4380,4 +4394,70 @@ window.addEventListener('zyro:group-created2117',e=>{sync();const id=e.detail?.c
 window.addEventListener('zyro:device2116-qr',e=>{const d=e.detail||{};if(!nonce||d.nonce!==nonce||scanOwner!==who()||Date.now()>nonceExpiry)return;nonce='';if(d.error){status.textContent=d.error;return;}void run(()=>showPreview(parse(d.value||'')));});
 window.addEventListener('zyro:qr-link2117',e=>{const c=parse(e.detail?.code||'');if(c){pending=c;sync();}});
 setInterval(sync,800);sync();
+})();
+
+
+// 2119: explicit voice recording with local preview, and live quick-message reactions.
+;(()=>{
+'use strict';
+const form=document.getElementById('chatForm'),conv=document.getElementById('chatConversation');
+if(!form||!conv||window.ZyroVoice2119)return;
+const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t)n.textContent=t;if(cls)n.className=cls;return n;};
+const makeButton=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
+const mic=makeButton('🎙',()=>void begin());mic.id='zyroVoiceMic2119';mic.setAttribute('aria-label','Registra messaggio vocale');mic.title='Registra messaggio vocale';
+form.insertBefore(mic,document.getElementById('chatSend'));
+const panel=el('section',null,'zv2119-record'),status=el('p',''),preview=el('audio');status.setAttribute('role','status');preview.controls=true;preview.hidden=true;
+const stop=makeButton('Termina registrazione',()=>finish()),send=makeButton('Invia vocale',()=>void upload()),discard=makeButton('Annulla',cancel);
+panel.append(status,preview,stop,send,discard);panel.hidden=true;form.before(panel);
+const css=el('style');css.textContent=
+'html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm{display:grid!important;grid-template-columns:minmax(0,1fr) 40px 40px auto!important;gap:5px!important;align-items:center!important;}'+
+'html[data-theme] body #chatConversation #zyroVoiceMic2119{min-width:0!important;width:40px!important;height:44px!important;padding:0!important;border-radius:13px!important;background:#f0edff!important;color:#5143a3!important;-webkit-text-fill-color:#5143a3!important;font-size:19px!important;}'+
+'#chatConversation .zv2119-record{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:linear-gradient(130deg,#f6fbff,#eeeaff);border:1px solid #d2d7ed;border-radius:15px;padding:8px;flex-shrink:0;color:#354575;}#chatConversation .zv2119-record p,#chatConversation .zv2119-record audio{width:100%;margin:0;}#chatConversation .zv2119-record button{flex:1;min-width:0;min-height:40px;font-size:12px;white-space:normal;}'+
+'html[data-theme] body #appScreen #chatConversation .zv2119-record [hidden],html[data-theme] body #appScreen #chatConversation .zv2119-record[hidden]{display:none!important;}'+
+'#chatMessages .zv2119-bubble{display:grid;gap:5px;max-width:100%;min-width:0;}#chatMessages .zv2119-bubble audio{width:min(235px,100%);height:42px;max-width:100%;}'+
+'.zv2119-reaction{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2147482000;}.zv2119-reaction span{font-size:76px;line-height:1;filter:drop-shadow(0 5px 16px #45529533);animation:zv2119Pop 1.5s ease both;}@keyframes zv2119Pop{0%{opacity:0;transform:scale(.45) translateY(18px)}20%{opacity:1;transform:scale(1.12)}40%{transform:scale(.96) rotate(-8deg)}65%{transform:scale(1.05) rotate(5deg)}85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.85) translateY(-30px)}}@media(prefers-reduced-motion:reduce){.zv2119-reaction span{animation:none}}';
+document.head.append(css);
+let session=null,serial=0,visual=null;
+function release(s){clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(s.url)URL.revokeObjectURL(s.url);}
+function cancel(){const s=session;session=null;serial++;if(s){s.cancelled=true;if(s.rec?.state==='recording')try{s.rec.stop();}catch{}release(s);}preview.pause();preview.removeAttribute('src');preview.hidden=true;panel.hidden=true;mic.disabled=false;send.disabled=false;}
+function valid(s){return session===s&&!s.cancelled&&current?.me?.id===s.owner&&chatRoom===s.room&&!document.hidden;}
+async function begin(){
+ if(session||!chatRoom||!current?.me)return;
+ const mime='audio/webm;codecs=opus';
+ if(!window.MediaRecorder||!MediaRecorder.isTypeSupported(mime)||!navigator.mediaDevices?.getUserMedia){toast('Registrazione Opus non disponibile. Aggiorna Android System WebView.',true);return;}
+ if(document.getElementById('zyroCallDialog1117')?.open||window.ZyroCalls1117?.isActive?.()){toast('Termina prima la chiamata.',true);return;}
+ const s={owner:current.me.id,room:chatRoom,chunks:[],bytes:0,cancelled:false};session=s;mic.disabled=true;panel.hidden=false;status.textContent='Richiesta microfono…';stop.hidden=true;send.hidden=true;preview.hidden=true;
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(!valid(s)){stream.getTracks().forEach(t=>t.stop());if(session===s)cancel();return;}s.stream=stream;
+  s.rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});
+  s.rec.ondataavailable=e=>{if(!valid(s)||!e.data.size)return;s.bytes+=e.data.size;if(s.bytes>220000){cancel();toast('Vocale troppo grande. Riprova con una registrazione più breve.',true);return;}s.chunks.push(e.data);};
+  s.rec.onerror=()=>{if(session===s){cancel();toast('Registrazione interrotta.',true);}};
+  s.rec.onstop=()=>{clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(!valid(s))return;const blob=new Blob(s.chunks,{type:'audio/webm'});if(blob.size<100||blob.size>220000){cancel();toast('Vocale non valido. Riprova.',true);return;}s.blob=blob;s.url=URL.createObjectURL(blob);preview.src=s.url;preview.hidden=false;stop.hidden=true;send.hidden=false;status.textContent='Vocale pronto · ascolta prima di inviare';};
+  s.rec.start(250);s.started=Date.now();stop.hidden=false;status.textContent='Registrazione Opus · 0 / 25 s';s.clock=setInterval(()=>{if(valid(s))status.textContent='Registrazione Opus · '+Math.min(25,Math.floor((Date.now()-s.started)/1000))+' / 25 s';},250);s.timer=setTimeout(finish,25000);
+ }catch(e){if(session===s){cancel();toast('Microfono non disponibile. Controlla i permessi Android.',true);}}
+}
+function finish(){const s=session;if(s?.rec?.state==='recording'){clearTimeout(s.timer);clearInterval(s.clock);stop.disabled=true;try{s.rec.stop();}finally{stop.disabled=false;}}}
+async function upload(){
+ const s=session;if(!s?.blob||!valid(s)||s.sending)return;s.sending=true;send.disabled=true;status.textContent='Invio vocale…';
+ try{
+  const voice=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(s.blob);});
+  if(!valid(s))return;
+  await post('/api/chat/'+encodeURIComponent(s.room.type)+'/'+encodeURIComponent(s.room.id),{voice});
+  if(session===s){cancel();await loadChat();}
+ }catch(e){if(session===s){status.textContent=e?.message||'Invio non riuscito. Riprova.';s.sending=false;send.disabled=false;}}
+}
+const icons={arrived:'✅',home:'🏠',okay:'❤️',call:'📞',battery:'🔋'},seen=new Set();let seenOwner='';
+function animate(m){
+ const who=current?.me?.id;if(!who||document.hidden||!icons[m?.quick]||typeof m.messageId!=='string'||Date.now()-Number(m.at)>15000)return;
+ if(seenOwner!==who){seenOwner=who;seen.clear();}
+ if(seen.has(m.messageId))return;seen.add(m.messageId);if(seen.size>200)seen.delete(seen.values().next().value);
+ visual?.remove();const reaction=el('div',null,'zv2119-reaction');reaction.setAttribute('aria-hidden','true');reaction.append(el('span',icons[m.quick]));document.body.append(reaction);visual=reaction;setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},1500);
+}
+window.addEventListener('zyro:chat-new',e=>animate(e.detail));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
+window.addEventListener('pagehide',cancel);
+window.addEventListener('zyro:presence-state',()=>{if(session&&!valid(session))cancel();});
+new MutationObserver(()=>{if(conv.classList.contains('hidden')&&session)cancel();}).observe(conv,{attributes:true,attributeFilter:['class']});
+window.ZyroVoice2119={cancel,animate,isRecording:()=>!!session};
 })();
