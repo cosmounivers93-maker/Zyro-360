@@ -2745,9 +2745,21 @@ async function answerJourney(button){
  await refresh();
  toast(yes?'Richiesta accettata. Puoi seguire la posizione e vedere la mappa.':'Accompagnamento non condiviso. Nessuna posizione del percorso visibile.');
 }
+let journeySearchSequence2110=0;
+function confirmJourneyAddress2110(item){
+ if(!mapValidPoint(item))return;
+ journeyAddressChoice=item;journeyTarget={lat:Number(item.lat),lon:Number(item.lon)};
+ $('journeyTargetInfo').textContent='Destinazione confermata: '+String(item.label||'Indirizzo selezionato');
+ $('journeyDestination').value=String(item.label||[$('journeyStreet').value.trim(),$('journeyCity').value.trim()].join(', ')).slice(0,70);
+ $('journeyViewMap').disabled=false;
+}
 async function searchJourneyAddress(){
  const street=$('journeyStreet').value.trim(),city=$('journeyCity').value.trim(),postal=$('journeyPostal').value.trim();
  if(street.length<4||city.length<2)throw Error('Inserisci via, numero civico e città prima della ricerca.');
+ const seq=++journeySearchSequence2110,owner=current?.me?.id,button=$('journeyFindAddress'),root=$('journeyAddressResults');
+ button.disabled=true;button.textContent='Ricerca in corso…';root.hidden=false;root.textContent='Ricerca indirizzo…';
+ journeyAddressChoice=null;journeyTarget=null;$('journeyViewMap').disabled=true;$('journeyTargetInfo').textContent='Scegli un indirizzo dai risultati.';
+ try{
  let result=null;
  // Android's on-device geocoder is available from the trusted, origin-bound
  // bridge. It avoids requiring a separate hosted geocoding subscription.
@@ -2760,19 +2772,17 @@ async function searchJourneyAddress(){
   } catch {}
  }
  if(!result)result=await post('/api/journey/geocode',{street,city,postal});
+ if(seq!==journeySearchSequence2110||current?.me?.id!==owner||street!==$('journeyStreet').value.trim()||city!==$('journeyCity').value.trim()||postal!==$('journeyPostal').value.trim())return;
  journeyAddressResults=(Array.isArray(result.items)?result.items:[]).filter(p=>mapValidPoint(p)).slice(0,5);
- // The first valid address is the default choice; do not force a second tap.
- // The user can still select another result before opening the map.
- journeyAddressChoice=journeyAddressResults[0]||null;
- journeyTarget=null;
- $('journeyTargetInfo').textContent='Nessuna meta GPS impostata';
- $('journeyViewMap').disabled=!journeyAddressChoice;
- const root=$('journeyAddressResults');
- root.hidden=false;
+ // Search results are never confirmed until the user explicitly selects one.
+ $('journeyTargetInfo').textContent='Scegli la destinazione.';
  root.innerHTML=journeyAddressResults.length
-  ?'<strong>Indirizzo trovato · scegli il risultato corretto</strong>'+journeyAddressResults.map((item,index)=>`<button type="button" data-journey-address-index="${index}" aria-pressed="${index===0}">${escapeHtml(item.label)}</button>`).join('')
-  :'<p>Non è stato trovato nessun indirizzo. Verifica via, città e CAP.</p>';
+  ?'<strong>Risultati · tocca per confermare la destinazione</strong>'+journeyAddressResults.map((item,index)=>`<button type="button" data-journey-address-index="${index}" aria-pressed="false">${escapeHtml(item.label||'Indirizzo trovato')}</button>`).join('')
+  :'<p>Indirizzo non trovato. Controlla i dati o scegli manualmente sulla mappa.</p>';
+ }catch(error){if(seq===journeySearchSequence2110){root.textContent='Ricerca non riuscita. Riprova oppure scegli sulla mappa.';throw error;}}
+ finally{if(seq===journeySearchSequence2110){button.disabled=false;button.textContent='Cerca indirizzo';}}
 }
+
 function positionJourneyPreviewDialog(){
  const panel=$('journeyMapOverlay');
  if(!panel||panel.classList.contains('hidden'))return;
@@ -2789,7 +2799,8 @@ function openJourneyMapPreview(point,locked=true){
  journeyMapCandidate={lat:Number(point.lat),lon:Number(point.lon)};
  journeyPreviewPositionLocked=locked;
  journeyPreviewMapFocused=false;
- $('journeyMapHint').textContent=locked?'Il puntino viola resta fisso sull’indirizzo trovato: premi Imposta per confermare.':'Selezione manuale: sposta la mappa e premi Imposta per scegliere il centro.';
+ $('journeyMapTitle').textContent='Scegli la destinazione';
+ $('journeyMapHint').textContent=locked?'Controlla il punto indicato e premi Conferma.':'Sposta la mappa: il puntatore indica il centro. Premi Conferma quando è corretto.';
  showView('home');
  const overlay=$('journeyMapOverlay');overlay.classList.remove('hidden');overlay.setAttribute('aria-hidden','false');
  // Render the violet destination using a dedicated SVG layer above the tiles,
@@ -2798,7 +2809,7 @@ function openJourneyMapPreview(point,locked=true){
  requestAnimationFrame(()=>{
   // The Home view becomes measurable on the next frame.
   renderMap();
-  stableMap?.drawPreviewDestination(
+  stableMap?.drawPreviewDestination?.(
    stableMap.viewportWidth,stableMap.viewportHeight,
    stableMap&&toWorld(stableMap.center.lat,stableMap.center.lon,stableMap.zoom)
   );
@@ -2815,12 +2826,9 @@ function closeJourneyMapPreview(savePoint){
  if(savePoint){
   if(!mapValidPoint(point))throw Error('La mappa non ha un punto valido. Riprova.');
   journeyTarget={lat:Number(point.lat),lon:Number(point.lon)};
-  $('journeyTargetInfo').textContent='Meta confermata: '+journeyTarget.lat.toFixed(5)+', '+journeyTarget.lon.toFixed(5);
-  if(!$('journeyDestination').value.trim()){
-   $('journeyDestination').value=journeyAddressChoice
-    ?[$('journeyStreet').value.trim(),$('journeyCity').value.trim()].filter(Boolean).join(', ').slice(0,70)
-    :'Destinazione sulla mappa';
-  }
+  $('journeyTargetInfo').textContent='✓ Destinazione confermata'+(journeyPreviewPositionLocked&&journeyAddressChoice?.label?' · '+journeyAddressChoice.label:' sulla mappa');
+  if(journeyPreviewPositionLocked&&journeyAddressChoice){$('journeyDestination').value=String(journeyAddressChoice.label||[$('journeyStreet').value.trim(),$('journeyCity').value.trim()].join(', ')).slice(0,70);}
+  else{$('journeyDestination').value='Destinazione sulla mappa';journeyAddressChoice=null;}
   toast('Punto sulla mappa confermato. Ora scegli un contatto e invia la richiesta.');
  }
  journeyMapCandidate=null;
@@ -2838,7 +2846,7 @@ async function v15JourneyStart(){
  const dueAt=etaInput.value?new Date(etaInput.value).getTime():null;
  if(dueAt!==null&&(!Number.isSafeInteger(dueAt)||dueAt<Date.now()+5*60000||dueAt>253402300799999))
   throw Error('Scegli una data e un orario di arrivo validi, almeno 5 minuti da adesso.');
- if(!journeyTarget)throw Error('Prima cerca un indirizzo, poi premi Guarda sulla mappa e Imposta.');
+ if(!journeyTarget)throw Error('Prima seleziona un indirizzo o conferma un punto sulla mappa.');
  const result=await post('/api/journey/start',{destination,recipients,destinationPoint:journeyTarget,...(dueAt===null?{}:{dueAt})});
  await refresh();
  if(result.ok&&current?.me?.journey&&['active','late'].includes(current.me.journey.status)){
@@ -3608,7 +3616,8 @@ async function init(){
   // Editing the address invalidates any previously selected map point.
   for(const id of ['journeyStreet','journeyCity','journeyPostal']){
    $(id).addEventListener('input',()=>{
-    journeyAddressChoice=null;journeyAddressResults=[];journeyTarget=null;
+    ++journeySearchSequence2110; $('journeyFindAddress').disabled=false;$('journeyFindAddress').textContent='Cerca indirizzo';
+    journeyAddressChoice=null;journeyAddressResults=[];journeyTarget=null;$('journeyDestination').value='';
     $('journeyViewMap').disabled=true;
     $('journeyAddressResults').hidden=true;
     $('journeyAddressResults').replaceChildren();
@@ -3619,8 +3628,7 @@ async function init(){
   $('journeyAddressResults').addEventListener('click',e=>{
    const item=e.target.closest('[data-journey-address-index]');if(!item)return;
    const index=Number(item.dataset.journeyAddressIndex);
-   journeyAddressChoice=journeyAddressResults[index]||null;
-   $('journeyViewMap').disabled=!journeyAddressChoice;
+   confirmJourneyAddress2110(journeyAddressResults[index]);
    $('journeyAddressResults').querySelectorAll('[data-journey-address-index]').forEach(button=>button.setAttribute('aria-pressed',String(button===item)));
   });
   $('journeyViewMap').addEventListener('click',()=>{if(journeyAddressChoice)openJourneyMapPreview(journeyAddressChoice,true);});
