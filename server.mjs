@@ -2458,6 +2458,7 @@ const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
  verifyPassword,fcmEntriesFor,familyActive,sharedCircle,privateContactBlocked,mayViewSharedGps,save,
  enabled:()=>process.env.ZYRO_RECOVERY2140_ENABLED==='true',
  pilotOwner:u=>isOwner(u),
+ notify:(id,body)=>sendFcm([id],'ZYRO 360 • Recupero dispositivo',body,'recovery-consent'),
  push:async(deviceToken,id)=>{
   if(!fcmReady)throw Error('FCM non disponibile');
   await firebaseAdmin.messaging().send({token:deviceToken,data:{kind:'recovery2140',commandId:id},android:{priority:'high',ttl:90000}});
