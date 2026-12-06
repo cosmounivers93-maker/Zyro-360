@@ -1214,7 +1214,7 @@ function journeyChatCard2113(m){
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
   const oldHeight=node.scrollHeight,oldTop=node.scrollTop;
-  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}</article>`).join('');
+  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}</article>`).join('');
   const markup=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
   if(node._zyro2121Markup===markup&&node._zyro2121Room===chatHistory.room&&node.children.length)return;
   node._zyro2121Markup=markup;node._zyro2121Room=chatHistory.room;
@@ -2744,9 +2744,10 @@ function renderV15(){if(!current)return;
  if(begin){begin.hidden=!waitingJ||!j.responseCounts?.accepted;begin.disabled=!waitingJ||!j.responseCounts?.accepted||journeyActionBusy2115;}
  $('journeyArrived').hidden=!!waitingJ;
  if(onJ){$('journeyStatus').textContent=waitingJ?(j.responseCounts?.accepted?'Richiesta accettata · puoi partire':j.responseCounts?.pending?'Richiesta inviata · in attesa di risposta':'Nessun destinatario ha accettato · annulla e riprova'):j.status==='late'?(j.autoSosTriggeredAt?'Orario scaduto · SOS creato':'Orario scaduto · SOS non attivato'):'Accompagnami attivo';$('journeyDetail').textContent=`Meta: ${j.destination}${j.dueAt?' · Arrivo previsto: '+new Date(j.dueAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):''}${j.autoSosTriggeredAt?' · SOS creato per mancato arrivo'+(j.autoSosPushAccepted>0?' · Notifica accettata dal servizio, recapito non confermato':' · Notifica non confermata'):''}`;}
- const c=me.checkin,onC=c&&['pending','late'].includes(c.status);
+ const c=me.checkin,onC=c&&['requested','pending','late'].includes(c.status);
  $('checkinInactive').classList.toggle('hidden',!!onC);$('checkinActive').classList.toggle('hidden',!onC);
- if(onC){$('checkinStatus').textContent=c.status==='late'?(c.autoSosTriggeredAt?'Check-in scaduto · SOS automatico attivato':'Check-in scaduto · SOS non attivato'):'Check-in programmato';$('checkinDetail').textContent=`Conferma prevista entro ${v15Time(c.dueAt)}.`;}
+ $('checkinConfirm').hidden=c?.status==='requested';
+ if(onC){$('checkinStatus').textContent=c.status==='requested'?'Richiesta inviata · in attesa di risposta':c.status==='late'?(c.autoSosTriggeredAt?'Check-in scaduto · SOS automatico attivato':'Check-in scaduto · SOS non attivato'):'Check-in attivo';$('checkinDetail').textContent=c.status==='requested'?'Il controllo di '+c.minutes+' min inizierà dopo la prima accettazione.':`Conferma prevista entro ${v15Time(c.dueAt)}.`;}
  const others=(current.journeys||[]).filter(x=>x.userId!==me.id);
  updateMarkupIfChanged($('journeyContactsStatus'),others.map(x=>{
   const pending=x.response==='pending' && ['requested','active','late'].includes(x.status);
@@ -2765,9 +2766,9 @@ function renderV15(){if(!current)return;
  const checks=(current.checkins||[]).filter(x=>x.userId!==me.id);
  updateMarkupIfChanged($('checkinContactsStatus'),checks.map(x=>{
   const finished=['confirmed','cancelled'].includes(x.status);
-  const status=x.status==='late'?(x.autoSosTriggeredAt?'Check-in scaduto · SOS automatico':'Check-in scaduto'):x.status==='confirmed'?'Confermato':x.status==='cancelled'?'Annullato':'Atteso '+v15Time(x.dueAt);
+  const status=x.status==='requested'?'In attesa di accettazione':x.status==='late'?(x.autoSosTriggeredAt?'Check-in scaduto · SOS automatico':'Check-in scaduto'):x.status==='confirmed'?'Confermato':x.status==='cancelled'?'Annullato':'Atteso '+v15Time(x.dueAt);
   return '<article class="zyro-v15-contact-status zyro-mode-feed-heading"><span>⌛ '+escapeHtml(x.name)+': '+escapeHtml(status)+'</span>'+
-    (finished?'<button type="button" class="zyro-mode-dismiss" data-dismiss-mode="checkin" data-dismiss-id="'+escapeHtml(x.id)+'" aria-label="Rimuovi check-in concluso di '+escapeHtml(x.name)+'">×</button>':'')+'</article>';
+    (canAnswerCheckin2125(x)?checkinActions2125(x.userId,x.id):'')+(finished?'<button type="button" class="zyro-mode-dismiss" data-dismiss-mode="checkin" data-dismiss-id="'+escapeHtml(x.id)+'" aria-label="Rimuovi check-in concluso di '+escapeHtml(x.name)+'">×</button>':'')+'</article>';
  }).join(''));
 }
 function zyroJourneyMeters(a,b){
@@ -2905,7 +2906,7 @@ async function v15JourneyStart(){
  toast(result.ok?'Richiesta inviata in chat. Attendi l’accettazione, poi premi Avvia accompagnami.':'Richiesta non inviata.');}finally{journeyActionBusy2115=false;$('journeyStart').disabled=false;renderV15();}
 }
 async function v15JourneyEnd(arrived){if(!confirm(arrived?'Confermi di essere arrivato a destinazione?':'Vuoi annullare il percorso? I contatti che lo seguono saranno avvisati.'))return;const id=current?.me?.journey?.id;await post('/api/journey/end',{arrived,journeyId:id});++journeySearchSequence2110;journeyCandidate2115=null;syncJourneyChoice2115();journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];$('journeyAddressResults').hidden=true;$('journeyAddressResults').replaceChildren();$('journeyViewMap').disabled=true;['journeyStreet','journeyCity','journeyPostal'].forEach(id=>$(id).value='');$('journeyDueAt').value='';updateZyroDueTrigger();$('journeyTargetInfo').textContent='Nessuna meta GPS impostata';$('journeyDestination').value='';journeySelected.clear();$('journeyRecipients').querySelectorAll('input').forEach(input=>input.checked=false);await refresh();toast(arrived?'Arrivo confermato nel server.':'Percorso terminato. Per ripartire crea una nuova richiesta.');}
-async function v15CheckinStart(){requireFamilyPlan();if(!checkinSelected.size)throw Error('Scegli almeno un destinatario.');await post('/api/checkin/start',{minutes:Number($('checkinMinutes').value),recipients:[...checkinSelected]});await refresh();toast('Check-in impostato sul server. Verifica che le notifiche siano abilitate.');}
+async function v15CheckinStart(){requireFamilyPlan();if(!checkinSelected.size)throw Error('Scegli almeno un destinatario.');await post('/api/checkin/start',{minutes:Number($('checkinMinutes').value),recipients:[...checkinSelected]});await refresh();toast('Richiesta Check-in inviata in chat. Il controllo inizierà alla prima accettazione.');}
 async function v15CheckinEnd(confirmed){await post('/api/checkin/end',{confirmed});await refresh();toast(confirmed?'Check-in confermato.':'Check-in annullato.');}
 
 // ZYRO V16: one right-side settings drawer for every account. Existing controls
@@ -4548,4 +4549,67 @@ html[data-theme] body #appScreen #chatsView .chat-room:has(.zyro-chat-badge) .ch
 html[data-theme] body #appScreen #circlesView .page-heading{text-align:center!important;align-items:center!important}
 html[data-theme] body #appScreen #circlesView .page-heading :is(h1,p,.eyebrow){text-align:center!important;margin-inline:auto!important;width:100%!important}
 `;document.head.append(style);
+})();
+
+/* 2125: the same authenticated check-in request in chat, modes and map. */
+function canAnswerCheckin2125(x){return x?.response==='pending'&&(['requested','pending'].includes(x.status))&&(x.status==='requested'?Number(x.requestExpiresAt)>Date.now():Number(x.dueAt)>Date.now());}
+function checkinActions2125(owner,id){return '<div class="zc2125-actions"><button type="button" class="zc2125-yes" data-zc2125-choice="yes" data-zc2125-owner="'+escapeHtml(owner)+'" data-zc2125-id="'+escapeHtml(id)+'">Accetta</button><button type="button" class="zc2125-no" data-zc2125-choice="no" data-zc2125-owner="'+escapeHtml(owner)+'" data-zc2125-id="'+escapeHtml(id)+'">Rifiuta</button></div>';}
+function checkinChatCard2125(m){
+ const i=m.checkinInvite;if(!i)return '';
+ const mine=i.ownerId===current?.me?.id,live=(current?.checkins||[]).find(x=>x.id===i.id&&x.userId===i.ownerId);
+ const phase=live?.status||i.phase,response=mine?i.status:(live?.response||i.status),dueAt=live?.dueAt||i.dueAt,expires=live?.requestExpiresAt||i.requestExpiresAt,minutes=live?.minutes||i.minutes;
+ const item={status:phase,response,dueAt,requestExpiresAt:expires};
+ const available=canAnswerCheckin2125(item);
+ const label=phase==='confirmed'?'Check-in confermato':phase==='cancelled'?'Check-in concluso o annullato':phase==='unavailable'?'Richiesta non disponibile':response==='declined'?'Richiesta rifiutata':phase==='late'?'Check-in scaduto':response==='accepted'?'Check-in accettato':available?(mine?'In attesa di risposta':'Risposta richiesta'):'Richiesta non più disponibile';
+ const when=phase==='requested'&&minutes?minutes+' min dalla prima accettazione':dueAt?'Entro '+v15Time(dueAt):'';
+ return '<section class="zc2125-card"><div class="zc2125-title"><span class="zc2125-icon" aria-hidden="true">✓</span><strong>Richiesta Check-in</strong></div><span class="zc2125-status">'+escapeHtml(label)+'</span>'+(when?'<p>'+escapeHtml(when)+'</p>':'')+(!mine&&available?'<p>Se il mittente non conferma di stare bene entro la scadenza, potresti ricevere un SOS.</p>'+checkinActions2125(i.ownerId,i.id):'')+'</section>';
+}
+;(()=>{
+const style=document.createElement('style');style.textContent=`
+html[data-theme] body .zc2125-card{display:grid!important;gap:7px!important;min-width:0;background:linear-gradient(145deg,#fff,#e4f6f1)!important;border:1px solid #bddfd5!important;border-radius:15px!important;padding:10px!important;color:#215b57!important}
+html[data-theme] body .zc2125-card :is(strong,p,span){color:#215b57!important;-webkit-text-fill-color:#215b57!important;text-align:left!important;margin:0!important}
+html[data-theme] body .zc2125-title{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800}
+html[data-theme] body .zc2125-card .zc2125-icon{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:8px;background:#d0f0e5!important;color:#17795e!important}
+html[data-theme] body .zc2125-card .zc2125-status{font-size:11px;font-weight:800;line-height:1.3}
+html[data-theme] body .zc2125-card p{font-size:12px!important;line-height:1.35!important}
+html[data-theme] body .zc2125-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px!important;width:100%!important}
+html[data-theme] body #appScreen .zc2125-actions button{min-height:34px!important;min-width:0!important;width:100%!important;max-width:none!important;border-radius:10px!important;padding:6px 5px!important;font-size:11px!important;line-height:1.2!important}
+html[data-theme] body #appScreen .zc2125-actions .zc2125-yes{background:linear-gradient(145deg,#188d79,#11746b)!important;color:white!important;-webkit-text-fill-color:white!important;border:0!important}
+html[data-theme] body #appScreen .zc2125-actions .zc2125-no{background:#fff0f2!important;color:#a63450!important;-webkit-text-fill-color:#a63450!important;border:1px solid #ebc8d1!important}
+#liveMap #zyroSpeed2037 .zc2125-map{grid-column:1/-1;pointer-events:auto;min-width:0;padding:7px!important;max-height:min(34dvh,180px);overflow-y:auto;overscroll-behavior:contain}
+#liveMap #zyroSpeed2037 .zc2125-map[hidden]{display:none!important}
+#liveMap #zyroSpeed2037 .zc2125-map-head{display:flex;align-items:center;justify-content:space-between;gap:4px}
+html[data-theme] body #appScreen #liveMap #zyroSpeed2037 .zc2125-toggle{min-height:26px!important;border-radius:8px!important;width:auto!important;flex:none!important;color:#215b57!important;-webkit-text-fill-color:#215b57!important}
+#liveMap #zyroSpeed2037 .zc2125-map-body[hidden]{display:none!important}
+`;document.head.append(style);
+const busy=new Set();let collapsed=true,owner='',signature='',mapCard=null,details=null,mapSig='';
+async function answer(button){
+ const who=current?.me?.id,id=button.dataset.zc2125Id,peer=button.dataset.zc2125Owner,key=who+':'+id;if(!who||busy.has(key))return;
+ busy.add(key);button.disabled=true;
+ try{await post('/api/checkin/respond',{userId:peer,checkinId:id,accept:button.dataset.zc2125Choice==='yes'});if(current?.me?.id!==who)return;await refresh();if(activeView==='chats'&&chatRoom)await loadChat();toast(button.dataset.zc2125Choice==='yes'?'Check-in accettato.':'Check-in rifiutato.');}
+ catch(e){if(current?.me?.id===who)toast(e.message||'Operazione non riuscita.',true);}
+ finally{busy.delete(key);button.disabled=false;tick();}
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-zc2125-choice]');if(!b)return;e.preventDefault();void answer(b);});
+function tick(){
+ const who=current?.me?.id||'',root=document.querySelector('#liveMap #zyroSpeed2037');if(owner!==who){owner=who;collapsed=true;signature='';mapSig='';}
+ if(!root)return;
+ const items=who?(current?.checkins||[]).filter(x=>x.userId!==who&&(canAnswerCheckin2125(x)||x.response==='accepted'&&x.status==='pending'&&x.dueAt>Date.now())):[];
+ const sig=items.map(x=>x.id+':'+x.response+':'+x.status).join('|');if(sig!==signature){signature=sig;collapsed=!items.some(x=>canAnswerCheckin2125(x));mapSig='';}
+ if(!mapCard||mapCard.parentElement!==root){
+  mapCard=document.createElement('section');mapCard.className='zc2125-card zc2125-map';mapCard.hidden=true;
+  const header=document.createElement('div');header.className='zc2125-map-head';const label=document.createElement('strong');label.textContent='Check-in';
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='zc2125-toggle';toggle.addEventListener('click',()=>{collapsed=!collapsed;mapSig='';tick();});header.append(label,toggle);
+  details=document.createElement('div');details.className='zc2125-map-body';mapCard.append(header,details);root.append(mapCard);mapSig='';
+ }
+ mapCard.hidden=!items.length||activeView!=='home';if(mapCard.hidden)return;
+ const pending=items.filter(canAnswerCheckin2125).length;
+ const label=pending?'Check-in · '+pending+' richieste':'Check-in attivo';
+ mapCard.querySelector('.zc2125-map-head strong').textContent=label;
+ const toggle=mapCard.querySelector('.zc2125-toggle');toggle.textContent=collapsed?'Apri ›':'Chiudi';toggle.setAttribute('aria-expanded',String(!collapsed));details.hidden=collapsed;
+ if(collapsed)return;
+ const now=Date.now(),content=items.map(x=>{const waiting=canAnswerCheckin2125(x),seconds=Math.max(0,Math.ceil((Number(x.dueAt)-now)/1000)),remain=Number.isFinite(seconds)?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'—';return '<div class="zc2125-item"><strong>'+escapeHtml(x.name)+'</strong><p>'+escapeHtml(x.status==='requested'?(x.minutes+' min dalla prima accettazione'):('Tempo rimanente: '+remain))+'</p>'+(waiting?checkinActions2125(x.userId,x.id):'')+'</div>';}).join('');
+ if(content!==mapSig){const focused=details.querySelector(':focus');if(!focused&&!busy.size){details.innerHTML=content;mapSig=content;}}
+}
+window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats'&&chatRoom&&chatHistory.messages.some(m=>m.checkinInvite))renderChatHistory();});window.addEventListener('zyro:android-resume',tick);setInterval(tick,1000);tick();
 })();
