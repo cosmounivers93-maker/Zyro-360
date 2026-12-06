@@ -28,7 +28,13 @@ test('recovery is opt-in, device-bound, one-shot, revocable and scoped to existi
  assert.equal((await get('state',friend,'friend')).body.targets.length,0);
  assert.equal((await post('request',friend,'friend',{ownerId:'a',action:'ring',password:'correct'})).code,403);
  assert.equal((await get('state',owner,'phone-session')).body.active,false);
- assert.equal((await post('revoke',owner,'phone-session',{ownerId:'a',helperId:'b'})).body.ok,true);
+ assert.equal((await get('state',owner,'phone-session')).body.registered,false);
+ assert.equal((await post('config',owner,'phone-session',config)).body.ok,true);
+ assert.equal((await get('state',owner,'phone-session')).body.registered,true);
+ assert.equal((await get('state',friend,'friend')).body.targets[0].ring,true);
+ assert.equal((await get('state',friend,'friend')).body.targets[0].lock,false);
+ assert.equal((await post('config',owner,'phone-session',{enabled:false})).body.ok,true);
+ assert.equal((await get('state',friend,'friend')).body.targets.length,0);
  friendPaid=false;time+=11000;notices.length=0;
  const pending=await post('invite',owner,'phone-session',{ownerId:'a',helperId:'b',location:true,ring:true,lock:false,password:'correct'});
  assert.equal(pending.body.ok,true);
