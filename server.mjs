@@ -195,7 +195,10 @@ const publicJourney = (j,viewer) => {
    pending:(j.recipients||[]).filter(id=>journeyDecision(j,id)==='pending').length,
    declined:(j.recipients||[]).filter(id=>journeyDecision(j,id)==='declined').length}:undefined};
 };
-const publicCheckin = (c,viewer) => c && (c.userId===viewer || ((c.recipients||[]).includes(viewer)&&sharedCircle(c.userId,viewer))) ? {id:c.id,userId:c.userId,name:db.users[c.userId]?.name||'Contatto',dueAt:c.dueAt,status:c.status,completedAt:c.completedAt||null,autoSosTriggeredAt:c.autoSosTriggeredAt||null} : null;
+// 2125: recipient consent precedes activation; old already-running check-ins keep their authorized recipients.
+const checkinDecision2125=(c,id)=>c.responseBy?(c.responseBy[id]||'pending'):'accepted';
+const checkinPeer2125=(c,id)=>!!db.users[c.userId]&&!db.users[c.userId].bannedAt&&!!db.users[id]&&!db.users[id].bannedAt&&sharedCircle(c.userId,id)&&!privateContactBlocked(db.users[c.userId],db.users[id])&&(db.users[c.userId].sosRecipients||[]).includes(id);
+const publicCheckin = (c,viewer) => c && (c.userId===viewer || ((c.recipients||[]).includes(viewer)&&checkinPeer2125(c,viewer))) ? {id:c.id,userId:c.userId,name:db.users[c.userId]?.name||'Contatto',dueAt:c.dueAt,status:c.status,minutes:c.minutes||null,requestExpiresAt:c.requestExpiresAt||null,response:c.userId===viewer?undefined:checkinDecision2125(c,viewer),responseCounts:c.userId===viewer?{accepted:(c.recipients||[]).filter(id=>checkinDecision2125(c,id)==='accepted').length,pending:(c.recipients||[]).filter(id=>checkinDecision2125(c,id)==='pending').length}:undefined,completedAt:c.completedAt||null,autoSosTriggeredAt:c.autoSosTriggeredAt||null} : null;
 
 const cleanText = (s, max = 60) => String(s || '').trim().replace(/[\u0000-\u001F\u007F<>]/g, '').slice(0, max);
 const publicUser = u => ({ id: u.id, profileId:publicProfileId(u), name: u.name, avatar: u.avatar || null });
@@ -359,7 +362,7 @@ function stateFor(id) {
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteLockContacts:familyActive(me)?(me.pickRemoteLockContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
-  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='requested'||j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
+  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='requested'||j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='requested'||c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 function pushState(id) { const payload = { type: 'state', data: stateFor(id) }; for (const ws of connections(id)) sendSocket(ws, payload); }
@@ -1259,6 +1262,12 @@ function publishPlaceChat(event){
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
   if(m.voiceData){const {voiceData,...publicMessage}=m;return publicMessage;}
+  if(m.checkinInvite){
+   const {ownerId,recipientId,id}=m.checkinInvite,c=db.checkins[ownerId];
+   if(viewer!==ownerId&&viewer!==recipientId)return {...m,checkinInvite:undefined};
+   const valid=c?.id===id&&(c.recipients||[]).includes(recipientId)&&checkinPeer2125(c,recipientId);
+   return {...m,checkinInvite:{ownerId,recipientId,id,status:valid?checkinDecision2125(c,recipientId):'unavailable',phase:valid?c.status:'unavailable',minutes:valid?c.minutes:null,dueAt:valid?c.dueAt:null,requestExpiresAt:valid?c.requestExpiresAt:null}};
+  }
   if(m.journeyInvite){
    const {ownerId,recipientId,id}=m.journeyInvite;
    if(viewer!==ownerId&&viewer!==recipientId)return {...m,journeyInvite:undefined};
@@ -1754,11 +1763,12 @@ function overdueCheck(){
   }
   refreshRelated(j.userId);
  }
+ for(const c of Object.values(db.checkins))if(c.status==='requested'&&c.requestExpiresAt<=t){c.status='cancelled';c.completedAt=t;changed=true;refreshRelated(c.userId);}
  for(const c of Object.values(db.checkins))if(c.status==='pending'&&c.dueAt<=t){
   c.status='late';c.lateAt=t;changed=true;
   const owner=db.users[c.userId];
   const recipients=(c.recipients||[]).filter(id=>id!==c.userId&&db.users[id]&&!db.users[id].bannedAt&&
-    sharedCircle(c.userId,id)&&(owner?.sosRecipients||[]).includes(id));
+    checkinPeer2125(c,id)&&checkinDecision2125(c,id)==='accepted');
   const existing=currentAlert(c.userId);
   if(owner&&!owner.bannedAt&&recipients.length&&!existing){
     const alert={id:token(12),userId:c.userId,recipients,startedAt:t,active:true,
@@ -1797,7 +1807,7 @@ function overdueCheck(){
   if((c.autoSosPushAttempts||0)>=3){c.autoSosPushStatus='not-accepted';changed=true;continue;}
   const owner=db.users[c.userId];
   const targets=alert.recipients.filter(id=>db.users[id]&&!db.users[id].bannedAt&&
-     sharedCircle(c.userId,id)&&(owner?.sosRecipients||[]).includes(id));
+     checkinPeer2125(c,id)&&checkinDecision2125(c,id)==='accepted');
   if(!targets.length){c.autoSosPushStatus='no-authorized-recipient';changed=true;continue;}
   c.autoSosPushAttempts=(c.autoSosPushAttempts||0)+1;
   c.autoSosNextRetryAt=t+60000;checkinSosPushInFlight.add(c.id);changed=true;
@@ -2013,19 +2023,45 @@ app.post('/api/checkin/start',requireAuth,limit,(req,res)=>{
  if(!familyActive(req.user))return res.status(402).json({error:'Questa modalità richiede ZYRO Family.'});
  const recipients=journeyAudience(req.user.id,req.body.recipients),minutes=Number(req.body.minutes);
  if(!recipients||!Number.isInteger(minutes)||minutes<5||minutes>1440)return res.status(400).json({error:'Scegli i contatti e un controllo tra 5 e 1440 minuti.'});
- if(['pending','late'].includes(db.checkins[req.user.id]?.status))return res.status(409).json({error:'Hai già un check-in attivo.'});
+ if(['requested','pending','late'].includes(db.checkins[req.user.id]?.status))return res.status(409).json({error:'Hai già un check-in attivo.'});
  if(storageKind!=='postgres'||(!fcmReady&&!configuredPush)||process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON!=='true')
    return res.status(503).json({error:'SOS automatico Check-in non disponibile: servono database persistente, notifiche configurate e servizio server sempre attivo.'});
  if(!recipients.every(id=>(req.user.sosRecipients||[]).includes(id)))
    return res.status(409).json({error:'Prima autorizza tutti i destinatari scelti a ricevere SOS in Profilo → Persone invitate.'});
  if(currentAlert(req.user.id))return res.status(409).json({error:'Termina prima il SOS o Pick Pocket attivo.'});
- const c={id:token(10),userId:req.user.id,recipients,dueAt:now()+minutes*60000,status:'pending',startedAt:now()};db.checkins[req.user.id]=c;save();refreshRelated(req.user.id);
- void sendEventPush(recipients,'Check-in • Zyro 360',cleanText(req.user.name,36)+' ha avviato un Check-in. Apri Zyro 360 per i dettagli.','checkin').catch(()=>{});
+ if(recipients.some(id=>!db.users[id]||db.users[id].bannedAt||privateContactBlocked(req.user,db.users[id])||!chatAccess(req.user.id,'direct',id)))return res.status(403).json({error:'Un destinatario non è più disponibile in chat.'});
+ const c={id:token(10),userId:req.user.id,recipients,minutes,dueAt:null,status:'requested',requestedAt:now(),requestExpiresAt:now()+24*3600000,responseBy:{},startedAt:null};db.checkins[req.user.id]=c;
+ const messages=[];
+ for(const id of recipients){const room=chatAccess(req.user.id,'direct',id);const message={id:token(9),from:req.user.id,name:req.user.name,text:cleanText(req.user.name,36)+' ti chiede di ricevere il suo Check-in.',image:null,at:now(),checkinInvite:{ownerId:req.user.id,recipientId:id,id:c.id}};db.messages||={};(db.messages[room.key]||=[]).push(message);messages.push({id,message});}
+ save();refreshRelated(req.user.id);
+ for(const {id,message} of messages)for(const uid of [req.user.id,id])for(const sock of connections(uid))sendSocket(sock,{type:'chat-new',chatType:'direct',target:uid===id?req.user.id:id,from:req.user.id,fromName:req.user.name,messageId:message.id,at:message.at});
+ void sendEventPush(recipients,'Richiesta Check-in • Zyro 360',cleanText(req.user.name,36)+' ti chiede di accettare un Check-in. Apri Zyro 360 per rispondere.','checkin').catch(()=>{});
  res.json({ok:true,checkin:publicCheckin(c,req.user.id)});
 });
+app.post('/api/checkin/respond',requireAuth,limit,(req,res)=>{
+ const ownerId=String(req.body?.userId||''),c=db.checkins[ownerId],id=req.user.id,owner=db.users[ownerId];
+ if(!c||!c.responseBy||c.id!==String(req.body?.checkinId||'')||!['requested','pending'].includes(c.status)||(c.status==='requested'&&c.requestExpiresAt<=now())||(c.status==='pending'&&c.dueAt<=now()))return res.status(404).json({error:'La richiesta non è più disponibile.'});
+ if(id===ownerId||!c.recipients.includes(id)||!checkinPeer2125(c,id)||!chatAccess(id,'direct',ownerId))return res.status(403).json({error:'Non sei autorizzato a rispondere.'});
+ if(typeof req.body.accept!=='boolean')return res.status(400).json({error:'Indica se accetti o rifiuti.'});
+ const decision=req.body.accept?'accepted':'declined',old=checkinDecision2125(c,id);
+ if(old===decision)return res.json({ok:true,checkin:publicCheckin(c,id)});
+ if(old!=='pending')return res.status(409).json({error:'Hai già risposto.'});
+ if(decision==='accepted'&&c.status==='requested'){
+  if(!familyActive(owner)||currentAlert(ownerId)||storageKind!=='postgres'||(!fcmReady&&!configuredPush)||process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON!=='true')return res.status(409).json({error:'Check-in non attivabile ora. Chiedi al mittente di verificare le impostazioni.'});
+  c.status='pending';c.startedAt=now();c.dueAt=c.startedAt+c.minutes*60000;
+ }
+ c.responseBy[id]=decision;
+ if(c.status==='requested'&&c.recipients.every(x=>checkinDecision2125(c,x)==='declined')){c.status='cancelled';c.completedAt=now();}
+ const room=chatAccess(id,'direct',ownerId),message={id:token(9),from:id,name:req.user.name,text:cleanText(req.user.name,36)+(decision==='accepted'?' ha accettato il Check-in.':' ha rifiutato il Check-in.'),image:null,at:now()};
+ db.messages||={};(db.messages[room.key]||=[]).push(message);
+ save();refreshRelated(ownerId);
+ for(const uid of [ownerId,id])for(const sock of connections(uid))sendSocket(sock,{type:'chat-new',chatType:'direct',target:uid===ownerId?id:ownerId,from:id,fromName:req.user.name,messageId:message.id,at:message.at});
+ void sendEventPush([ownerId],decision==='accepted'?'Check-in accettato':'Check-in rifiutato',message.text,'checkin').catch(()=>{});
+ res.json({ok:true,checkin:publicCheckin(c,id)});
+});
 app.post('/api/checkin/end',requireAuth,(req,res)=>{
- const c=db.checkins[req.user.id];if(!c||!['pending','late'].includes(c.status))return res.status(404).json({error:'Nessun check-in attivo.'});
- const confirmed=req.body.confirmed===true;c.status=confirmed?'confirmed':'cancelled';c.completedAt=now();
+ const c=db.checkins[req.user.id];if(!c||!['requested','pending','late'].includes(c.status))return res.status(404).json({error:'Nessun check-in attivo.'});
+ const confirmed=req.body.confirmed===true;if(confirmed&&c.status==='requested')return res.status(409).json({error:'Check-in non ancora attivo.'});c.status=confirmed?'confirmed':'cancelled';c.completedAt=now();
  c.autoSosPushStatus=c.autoSosPushStatus==='pending'?'stopped':c.autoSosPushStatus;
  const autoAlert=c.autoSosAlertId&&db.alerts[c.autoSosAlertId];
  if(autoAlert?.active&&autoAlert.source==='checkin-deadline'&&autoAlert.checkinId===c.id){
