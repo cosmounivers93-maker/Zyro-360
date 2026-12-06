@@ -4610,3 +4610,56 @@ function tick(){
 }
 window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats'&&chatRoom&&chatHistory.messages.some(m=>m.checkinInvite))renderChatHistory();});window.addEventListener('zyro:android-resume',tick);setInterval(tick,1000);tick();
 })();
+
+
+/* 2147: official service announcements; no emergency overlay or billing dependency. */
+;(()=>{
+ 'use strict';
+ if(window.ZyroAnnouncements2147)return;window.ZyroAnnouncements2147=true;
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+ const by=id=>document.getElementById(id);
+ const me=()=>{try{return current?.me||null;}catch{return null;}};
+ const owner=()=>me()?.isOwner===true;
+ let who='',data=[],last=0,busy=false,epoch=0,signature='';
+ const tile=el('button','','zr2147-owner-menu');tile.type='button';tile.hidden=true;tile.dataset.settingsTarget='announcements2147';
+ const label=el('span','Invia un avviso a tutti');label.append(el('small','Comunicazioni ufficiali di Zyro 360'));
+ tile.append(el('span','♢','zyro-settings-glyph'),label,el('b','›'));
+ const pane=el('section','','zyro-settings-pane');pane.dataset.pane='announcements2147';pane.hidden=true;
+ const box=el('div','','panel zr2147-compose');box.append(el('h3','Avviso generale'),el('p','Pubblica un messaggio nella Home di tutti gli account. I destinatari potranno confermare con Ho letto.'));
+ function field(label,tag,max,type){const wrap=el('label','','field'),n=el(tag);if(type)n.type=type;if(max)n.maxLength=max;wrap.append(el('span',label),n);box.append(wrap);return n;}
+ const title=field('Titolo','input',90,'text'),body=field('Messaggio','textarea',1200),days=field('Durata avviso','select'),pw=field('Password del Creator','input',256,'password');
+ pw.autocomplete='current-password';body.rows=5;for(const d of [1,3,7,30]){const opt=el('option',d+(d===1?' giorno':' giorni'));opt.value=String(d);days.append(opt);}days.value='7';
+ const submit=el('button','Invia un avviso a tutti','btn btn-primary btn-wide');submit.type='button';const feedback=el('p');feedback.setAttribute('role','status');box.append(submit,feedback);pane.append(box);
+ tile.onclick=()=>{if(owner())showProfileSettingsPane('announcements2147');};
+ submit.onclick=async()=>{
+  if(!owner()||submit.disabled)return;
+  if(!title.value.trim()||!body.value.trim()||!pw.value){toast('Compila titolo, messaggio e password.',true);return;}
+  if(!confirm('Pubblicare questo avviso per tutti gli utenti di Zyro 360?'))return;
+  const account=me()?.id, payload={title:title.value.trim(),body:body.value.trim(),days:Number(days.value),password:pw.value};pw.value='';submit.disabled=true;
+  try{const r=await post('/api/announcements2147/publish',payload);if(me()?.id!==account)return;feedback.textContent='Avviso pubblicato per '+r.accounts+' account. Notifiche accettate dal servizio: '+r.accepted+' su '+r.attempted+'. Consegna non confermata.';title.value=body.value='';last=0;void poll();}
+  catch(e){if(me()?.id===account){feedback.textContent=e.message;toast(e.message,true);}}finally{submit.disabled=false;}
+ };
+ const notice=el('section','','zr2147-home-notice');notice.hidden=true;notice.setAttribute('aria-label','Avviso ufficiale Zyro 360');
+ function render(){
+  const m=me(),id=m?.id||'';
+  if(who!==id){who=id;epoch++;data=[];last=0;signature='';title.value=body.value=pw.value=feedback.textContent='';notice.replaceChildren();}
+  if(!tile.isConnected&&by('zyroSettingsMenu'))by('zyroSettingsMenu').append(tile);
+  if(!pane.isConnected&&by('zyroSettingsPanels'))by('zyroSettingsPanels').append(pane);
+  if(!notice.isConnected&&by('appScreen'))by('appScreen').append(notice);
+  tile.hidden=!owner();tile.style.display=owner()?'':'none';
+  if(!owner()){pw.value='';pane.hidden=true;if(typeof activeSettingsPane!=='undefined'&&activeSettingsPane==='announcements2147')showProfileSettingsMenu();}
+  if(typeof activeSettingsPane!=='undefined'&&activeSettingsPane!=='announcements2147')pw.value='';
+  const next=data.find(n=>n.expires>Date.now()),show=!!id&&!!next&&!document.hidden&&activeView==='home'&&!m?.sos&&!current?.alerts?.length&&!by('profileSettingsDrawer')?.classList.contains('is-open');
+  notice.hidden=!show;notice.style.display=show?'':'none';
+  const sig=JSON.stringify([id,next]);
+  if(!show||sig===signature)return;signature=sig;
+  notice.replaceChildren(el('strong','AVVISO UFFICIALE · ZYRO 360','zr2147-eyebrow'),el('h3',next.title),el('p',next.body));
+  const read=el('button','Ho letto','btn btn-primary btn-wide');read.type='button';
+  read.onclick=async()=>{if(read.disabled||me()?.id!==id)return;read.disabled=true;try{await post('/api/announcements2147/read',{id:next.id});if(me()?.id!==id)return;data=data.filter(n=>n.id!==next.id);signature='';render();}catch(e){toast(e.message,true);}finally{read.disabled=false;}};
+  notice.append(read);
+ }
+ async function poll(){render();if(!me()?.id||document.hidden||busy||Date.now()-last<20000)return;const account=me().id,e=epoch;last=Date.now();busy=true;try{const r=await api('/api/announcements2147');if(me()?.id===account&&e===epoch){data=Array.isArray(r.notices)?r.notices:[];render();}}catch{}finally{busy=false;}}
+ const style=el('style');style.textContent='.zr2147-home-notice:not([hidden]){position:fixed;z-index:140;top:calc(100px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:480px;margin:auto;background:#f7f9ff;color:#293d68;border:1px solid #aebfe8;border-radius:20px;padding:14px;box-shadow:0 6px 25px #344c7533;box-sizing:border-box;max-height:42dvh;overflow:auto;pointer-events:auto}.zr2147-home-notice h3{margin:8px 0;color:#293d68}.zr2147-home-notice p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;color:#33496f}.zr2147-eyebrow{font-size:11px;letter-spacing:.08em;color:#5266a9}.zr2147-compose{display:grid;gap:12px}.zr2147-compose textarea{width:100%;box-sizing:border-box;resize:vertical}.zr2147-owner-menu[hidden],.zr2147-home-notice[hidden]{display:none!important}';
+ document.head.append(style);
+ setInterval(()=>{render();void poll();},1500);document.addEventListener('visibilitychange',()=>{last=0;void poll();});window.addEventListener('zyro:android-resume',()=>{last=0;void poll();});void poll();
+})();
