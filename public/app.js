@@ -89,6 +89,15 @@ function requestHomeMapLocationOnce(){
 }
 let sentAt = 0;
 let localStream = null;
+let zyroSosCaptureContext=null;
+let zyroSosCaptureLevel=null;
+function primeSosCapture(){
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  if(!zyroSosCaptureContext||zyroSosCaptureContext.state==='closed')zyroSosCaptureContext=new AC({latencyHint:'interactive'});
+  const ctx=zyroSosCaptureContext;void ctx.resume().catch(()=>{});return ctx;
+ }catch{return null;}
+}
+function releaseSosCapture(){const ctx=zyroSosCaptureContext;zyroSosCaptureContext=null;zyroSosCaptureLevel=null;if(ctx)void ctx.close().catch(()=>{});}
 let micBusy = false;
 let sosAudioError = '';
 let activeView = 'home';
@@ -419,7 +428,9 @@ function setState(data){
   if(data.billingReady&&window.ZyroBillingSupported&&prev?.me?.id!==data.me.id)void zyroNativeRequest('billing-sync').catch(()=>{});
   void syncDeviceInfo();
   // Revoking explicit opt-in stops ongoing live audio locally as well.
-  if((data.me.sosAudioConsent!==true || data.me.features?.sosAudio!==true) && localStream)stopAudio();
+  if((data.me.sosAudioConsent!==true || data.me.features?.sosAudio!==true) && (localStream||zyroSosCaptureContext))stopAudio();
+  if(prev?.me?.id&&prev.me.id!==data.me.id){stopListening();stopAudio();}
+  if(prev?.me?.sos&&!data.me.sos&&(localStream||zyroSosCaptureContext))stopAudio();
   // A contact who leaves a circle or loses SOS microphone permission cannot
   // keep an existing P2P audio connection alive after the server update.
   if(listeningTo && !data.alerts?.some(a=>a.userId===listeningTo &&
@@ -831,7 +842,20 @@ function renderHome(){
     micState.textContent=!consent?'Audio ambientale disattivato nelle impostazioni.'
       :localStream?'🎙 Microfono acceso · un destinatario autorizzato deve premere «Ascolta» per ricevere l’audio.'
       :sosAudioError?'⚠ Audio non disponibile: '+sosAudioError
-      :'Audio autorizzato · avvio microfono in corso…';
+      :'Audio autorizzato · microfono da attivare sul dispositivo.';
+    if(consent&&localStream&&zyroSosCaptureLevel!==null)micState.textContent='🎙 Microfono acceso · '+(zyroSosCaptureLevel?'segnale sonoro rilevato':'in attesa di suono');
+    let enable=$('zyroSOSMicResume');
+    if(!enable){enable=document.createElement('button');enable.id='zyroSOSMicResume';enable.type='button';enable.className='light-button outline';enable.textContent='Attiva / riprendi microfono SOS';micState.after(enable);
+      enable.onclick=()=>void action(async()=>{
+        if(!current?.me?.sos||current.me.alertKind!=='sos'||!hasFamilyPlan()||current.me.sosAudioConsent!==true)return;
+        primeSosCapture();
+        if(!localStream){try{await startAudio();}catch(e){sosAudioError=sosMicErrorMessage(e);releaseSosCapture();renderHome();return;}}
+        if(zyroSosCaptureContext)void zyroSosCaptureContext.resume().catch(()=>{});
+        renderHome();
+      });
+    }
+    const showMic=!!me.sos&&me.alertKind==='sos'&&consent&&hasFamilyPlan();
+    enable.hidden=!showMic;enable.style.display=showMic?'':'none';
   }
   const contactsRoot=$('contactsList');
   const contactHtml=contacts.length?contacts.map((u,i)=>{
@@ -1544,6 +1568,7 @@ async function startSOS({quick=false}={}){
  const optedIn=hasFamilyPlan()&&current.me.sosAudioConsent===true;
  sosAudioError='';
  // Quick SOS never automatically captures the microphone from a background shortcut.
+ if(optedIn&&!quick)primeSosCapture();
  const preparedAudio=optedIn&&!quick?acquireSOSEmergencyAudio():null;
  let serverStarted=false;
  try{
@@ -1559,6 +1584,7 @@ async function startSOS({quick=false}={}){
      try{await startAudio(preparedAudio);}
      catch(error){
        sosAudioError=sosMicErrorMessage(error);
+       if(!localStream)releaseSosCapture();
        renderHome();
        toast('SOS attivo, ma microfono non disponibile: '+sosAudioError,true);
      }
@@ -1577,9 +1603,9 @@ async function startSOS({quick=false}={}){
    }
  }catch(error){
    // No microphone should remain active if an SOS was not recorded.
-   if(!serverStarted && preparedAudio)void preparedAudio.then(result=>{
+   if(!serverStarted && preparedAudio){if(!localStream)releaseSosCapture();void preparedAudio.then(result=>{
      if(result.stream)result.stream.getTracks().forEach(track=>track.stop());
-   });
+   });}
    throw error;
  }
 }
@@ -1650,8 +1676,8 @@ async function startAudio(preparedAudio){
    if(acquired.error)throw acquired.error;
    const stream=acquired.stream;
    if(!stream)throw Error('Nessun flusso audio disponibile.');
-   if(!current?.me?.sos || current.me.sosAudioConsent!==true){
-     stream.getTracks().forEach(track=>track.stop());return;
+   if(!current?.me?.sos || !hasFamilyPlan() || current.me.sosAudioConsent!==true){
+     stream.getTracks().forEach(track=>track.stop());if(!localStream)releaseSosCapture();return;
    }
    localStream=stream;
    sosAudioError='';
@@ -1665,7 +1691,7 @@ async function startAudio(preparedAudio){
    renderHome();
  }finally{micBusy=false;}
 }
-function stopAudio(){stopAudioRelaySender();if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}for(const p of peers.values())p.close();peers.clear();pendingIce.clear();wsSend({type:'audio-ready',ready:false});renderHome();}
+function stopAudio(){stopAudioRelaySender();releaseSosCapture();if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}for(const p of peers.values())p.close();peers.clear();pendingIce.clear();wsSend({type:'audio-ready',ready:false});renderHome();}
 function makePeer(remoteId,send){
   let peer=peers.get(remoteId);if(peer)return peer;
   peer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
@@ -1905,7 +1931,8 @@ function handleAudioRelayPacket(m){
     const now=r.ctx.currentTime;
     if(r.nextTime<now+.12||r.nextTime>now+1)r.nextTime=now+.17;
     source.start(r.nextTime);r.nextTime+=buffer.duration;
-    if(!r.started){r.started=true;clearRelayPacketWatch();const player=$('remoteAudio');if(r.ctx.state==='running'&&(r.direct||!player.paused))setAudioListenState('🎧 Campioni audio ricevuti tramite server (non E2EE)');else setAudioListenState('🎧 Campioni ricevuti · tocca Riproduci audio (non E2EE)');}
+    if(!r.started){r.started=true;clearRelayPacketWatch();}
+    if(!r.lastMeter||Date.now()-r.lastMeter>1200){r.lastMeter=Date.now();let energy=0;for(let i=0;i<out.length;i++)energy+=out[i]*out[i];const audible=Math.sqrt(energy/out.length)>.002;const player=$('remoteAudio');if(r.ctx.state==='running'&&(r.direct||!player.paused))setAudioListenState(audible?'🎧 Segnale sonoro ricevuto (non E2EE)':'🎧 Campioni ricevuti · segnale molto basso o silenzioso (non E2EE)');else setAudioListenState('🎧 Campioni ricevuti · tocca Riproduci audio (non E2EE)');}
   }catch(error){
     console.warn('Audio relay playback issue:',error?.name||'unknown');
   }
@@ -1916,20 +1943,22 @@ async function startAudioRelaySender(){
   if(!AC)return;
   let ctx;
   try{
-    ctx=new AC({latencyHint:'interactive'});
+    ctx=zyroSosCaptureContext||primeSosCapture();
+    if(!ctx)throw Error('Contesto audio indisponibile');
     const source=ctx.createMediaStreamSource(localStream);
     // ScriptProcessor only runs when a recipient explicitly requests fallback.
     // Supported in Android WebView; no recording is retained.
     const processor=ctx.createScriptProcessor(4096,1,1);
     const silent=ctx.createGain();silent.gain.value=0;
     source.connect(processor);processor.connect(silent);silent.connect(ctx.destination);
-    const sender={ctx,source,processor,silent};zyroRelaySender=sender;
+    const sender={ctx,source,processor,silent,lastMeter:0};zyroRelaySender=sender;
     processor.onaudioprocess=e=>{
       if(zyroRelaySender!==sender||!localStream||!current?.me?.sos||
          current.me.sosAudioConsent!==true||socket?.readyState!==WebSocket.OPEN)return;
       // Skip data if the socket is congested: latency matters more than backlog.
       if(socket.bufferedAmount>96*1024)return;
       const input=e.inputBuffer.getChannelData(0),rate=e.inputBuffer.sampleRate;
+      const now=Date.now();if(now-sender.lastMeter>1000){sender.lastMeter=now;let energy=0;for(let i=0;i<input.length;i++)energy+=input[i]*input[i];zyroSosCaptureLevel=Math.sqrt(energy/input.length)>.002;const label=$('sosAudioState');if(label)label.textContent='🎙 Microfono acceso · '+(zyroSosCaptureLevel?'segnale sonoro rilevato':'in attesa di suono');}
       const sampleCount=Math.floor(input.length*16000/rate);
       if(sampleCount<50||sampleCount>4096)return;
       const bytes=new Uint8Array(sampleCount*2);
@@ -1941,12 +1970,11 @@ async function startAudioRelaySender(){
       let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
       wsSend({type:'audio-relay-data',pcm:btoa(binary),seq:zyroRelaySequence++});
     };
-    await ctx.resume();
-    if(zyroRelaySender!==sender)void ctx.close().catch(()=>{});
+    void ctx.resume().catch(()=>{});
+    if(ctx.state!=='running'){const label=$('sosAudioState');if(label)label.textContent='⚠ Tocca Attiva / riprendi microfono SOS per abilitare l’uscita audio.';}
   }catch(error){
     console.warn('SOS audio relay not supported:',error?.name||'unknown');
-    if(ctx)void ctx.close().catch(()=>{});
-    zyroRelaySender=null;
+    stopAudioRelaySender();
   }
 }
 function stopAudioRelaySender(){
@@ -1954,7 +1982,8 @@ function stopAudioRelaySender(){
   if(!r)return;
   r.processor.onaudioprocess=null;
   try{r.source.disconnect();r.processor.disconnect();r.silent.disconnect();}catch{}
-  void r.ctx.close().catch(()=>{});
+  zyroSosCaptureLevel=null;
+  if(r.ctx!==zyroSosCaptureContext)void r.ctx.close().catch(()=>{});
 }
 async function enablePush(){
   if(!current?.pushEnabled)throw Error('Le notifiche Web Push non sono ancora configurate sul server.');
