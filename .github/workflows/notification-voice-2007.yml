@@ -1,7 +1,7 @@
 name: Sound channels and private calls 2007
 on:
   push:
-    branches: ['feature/notification-channels-2007']
+    branches: ['feature/notification-channels-2007','fix/notification-audio-2151']
   pull_request:
     paths: ['notification-channels.mjs','http-voice-calls.mjs','server.mjs','test/notification-voice-2007.test.mjs']
 jobs:
