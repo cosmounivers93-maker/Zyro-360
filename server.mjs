@@ -2726,6 +2726,7 @@ wss.on('connection', ws => {
       a.hasAudio = familyActive(db.users[self]) && a.kind !== 'pickpocket' && db.users[self]?.sosAudioConsent===true
         && [...connections(self)].some(x => x.microphoneReady);
       if(!a.hasAudio){sosAudioRelaySubscribers.delete(self);relay(self,{type:'audio-relay-stop'},true);}
+      else if(sosAudioRelaySubscribers.get(self)?.size)audioRelayOwnerUpdate(self);
       save(); refreshRelated(self);
     }
 
@@ -2780,7 +2781,9 @@ wss.on('connection', ws => {
           !authorizedAudioRelay(self===a.userId?target:self,a.userId,a))return;
       const signal=m.signal;
       if (!signal || typeof signal!=='object' || !['offer','answer','candidate'].includes(signal.kind) || JSON.stringify(signal).length>24000) return;
-      relay(target,{type:'rtc',from:self,alertId:a.id,signal});
+      // Route answers and ICE for an SOS to the actual microphone connection,
+      // not an unrelated newer WebView session of the same account.
+      relay(target,{type:'rtc',from:self,alertId:a.id,signal},target===a.userId);
     }
   });
   ws.on('close',()=>{
