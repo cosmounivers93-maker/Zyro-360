@@ -1648,7 +1648,7 @@ function scheduleQuickSosForegroundAudio(account,alertId){
     acquired.stream?.getTracks().forEach(t=>t.stop());
     throw Error('Nessuna traccia microfono attiva.');
    }
-   await startAudio(Promise.resolve(acquired));
+   await startAudio(Promise.resolve(acquired),{account,alertId,foreground:true});
    if(localStream){cleanup();return;}
    if(valid()&&attempts<3){queue(650);return;}
    fail(Error('Il microfono non si è avviato.'));
@@ -1719,7 +1719,7 @@ async function testZyroNativeMicrophone(){
    String(result.problem||'sorgente audio non disponibile')+
    '. Controlla chiamate e altre app che usano l’audio.');
 }
-async function startAudio(preparedAudio){
+async function startAudio(preparedAudio,scope=null){
  if(!hasFamilyPlan()||localStream||micBusy || !current?.me?.sos || current?.me?.sosAudioConsent!==true){
    if(preparedAudio)void preparedAudio.then(r=>r.stream?.getTracks().forEach(t=>t.stop()));
    return;
@@ -1732,7 +1732,7 @@ async function startAudio(preparedAudio){
    if(acquired.error)throw acquired.error;
    const stream=acquired.stream;
    if(!stream)throw Error('Nessun flusso audio disponibile.');
-   if(!current?.me?.sos || !hasFamilyPlan() || current.me.sosAudioConsent!==true){
+   if(!current?.me?.sos || !hasFamilyPlan() || current.me.sosAudioConsent!==true || (scope&&(current.me.id!==scope.account||current.me.sos!==scope.alertId||current.me.alertKind!=='sos'||(scope.foreground&&document.hidden)))){
      stream.getTracks().forEach(track=>track.stop());if(!localStream)releaseSosCapture();return;
    }
    localStream=stream;
@@ -4971,3 +4971,28 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
  document.head.append(style);
 })();
 
+
+// Native gesture audio handoff: only the same authenticated Android session,
+// a newly recorded gesture SOS and a visible app may use the existing audio path.
+;(()=>{
+ let checked='',busy=false;
+ async function inspectGestureAudio(){
+  const me=current?.me;
+  if(busy||document.hidden||document.visibilityState!=='visible'||!hasZyroNativeBridge()||
+    !me?.id||!me.sos||me.alertKind!=='sos'||!hasFamilyPlan()||me.sosAudioConsent!==true||localStream||micBusy||quickSosAudioRequest)return;
+  const account=me.id,alertId=me.sos,key=account+':'+alertId;
+  if(checked===key)return;
+  busy=true;
+  try{
+   const result=await post('/api/sos/gesture-audio-handoff',{alertId});
+   checked=key;
+   if(result?.eligible!==true||result.alertId!==alertId||current?.me?.id!==account||current.me.sos!==alertId||
+      current.me.alertKind!=='sos'||!hasFamilyPlan()||current.me.sosAudioConsent!==true||localStream||micBusy||quickSosAudioRequest)return;
+   scheduleQuickSosForegroundAudio(account,alertId);
+  }catch{checked=key;}finally{busy=false;}
+ }
+ window.addEventListener('zyro:presence-state',()=>void inspectGestureAudio());
+ window.addEventListener('zyro:android-ready',()=>void inspectGestureAudio());
+ window.addEventListener('zyro:android-resume',()=>void inspectGestureAudio());
+ document.addEventListener('visibilitychange',()=>void inspectGestureAudio());
+})();
