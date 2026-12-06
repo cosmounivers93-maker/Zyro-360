@@ -4,6 +4,7 @@ import {advancedTheftAccess} from './pick-advanced-access.mjs';
 import {notificationProfile,callPushPayload} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
+import {installRecovery2140} from './recovery-2140.mjs';
 import {createGoogleFlow} from './google-auth-flow.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {installPrioritySupport} from './priority-support.mjs';
@@ -1218,6 +1219,7 @@ app.post('/api/circles/delete', requireAuth, (req,res) => {
 app.post('/api/sharing', requireAuth, (req,res) => {
   const enabled = req.body.enabled === true;
   req.user.sharing = enabled;
+  if(!enabled)recovery2140.clear(req.user.id);
   if(!enabled){req.user.arrivalSharingEnabled=false;for(const p of req.user.savedArrivalPlaces||[]){p.armed=false;p.insideConfirmed=false;}resetPlaceCandidates(req.user);}
   if (!enabled && !(currentAlert(req.user.id)?.kind==='pickpocket' && currentAlert(req.user.id).recipients?.length)) locations.delete(req.user.id);
   save(); refreshRelated(req.user.id); res.json({ok:true});
@@ -1519,6 +1521,7 @@ app.post('/api/position', requireAuth, (req,res) => {
   if (![lat,lon,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lon)>180 || accuracy < 0 || accuracy>100000) return res.status(400).json({error:'Coordinate non valide.'});
   const t=now(); if (t-(lastPos.get(req.user.id)||0)<2400) return res.json({ok:true}); lastPos.set(req.user.id,t);
   locations.set(req.user.id,{lat,lon,accuracy,updatedAt:t});
+  recovery2140.capture(req,{lat,lon,accuracy,updatedAt:t});
   presenceArrivals(req.user,{lat,lon,accuracy},t);
   const j=db.journeys[req.user.id];
   if(j && req.user.sharing && ['active','late'].includes(j.status) && j.autoArrival===true && j.destinationPoint && accuracy<=60){
@@ -2449,6 +2452,16 @@ app.post('/api/sos/stop', requireAuth, (req,res) => {
 // The Android app fetches the command using the device owner's HttpOnly session;
 // a forged/replayed FCM payload is never sufficient to lock or ring a phone.
 const pickRemoteCooldown=new Map();
+// Recovery pilot remains off until the paired Android release and consent checks are verified.
+const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
+ sessionKey:req=>hash(getCookie(req,'cs_session')||''),
+ verifyPassword,fcmEntriesFor,familyActive,sharedCircle,privateContactBlocked,mayViewSharedGps,save,
+ enabled:()=>process.env.ZYRO_RECOVERY2140_ENABLED==='true',
+ pilotOwner:u=>isOwner(u),
+ push:async(deviceToken,id)=>{
+  if(!fcmReady)throw Error('FCM non disponibile');
+  await firebaseAdmin.messaging().send({token:deviceToken,data:{kind:'recovery2140',commandId:id},android:{priority:'high',ttl:90000}});
+ }});
 app.get('/api/pickpocket/remote/settings',requireAuth,(req,res)=>{
   res.set('Cache-Control','no-store');
   res.json({enabled:familyActive(req.user)&&req.user.pickRemoteEnabled===true,

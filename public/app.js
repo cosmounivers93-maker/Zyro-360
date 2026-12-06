@@ -1569,10 +1569,10 @@ async function startSOS({quick=false}={}){
    }
    if(result.serverRecorded){
      const pushCount=Number(result.pushAccepted||0);
-     if(!result.pushConfigured)toast('SOS registrato, ma Firebase non risulta configurato su Render. In emergenza chiama il 112.',true);
+     if(!result.pushConfigured)toast('SOS registrato, ma il servizio notifiche non è disponibile. In emergenza chiama il 112.',true);
      else if(Number(result.recipientCount||0)===0)toast('SOS attivo, ma non hai selezionato destinatari. Apri Persone invitate.',true);
      else if(Number(result.pushAttempted||0)===0)toast('SOS sulla mappa, ma nessun telefono dei destinatari risulta registrato alle notifiche.',true);
-     else if(!pushCount)toast('SOS registrato, ma Firebase non ha accettato l’invio.',true);
+     else if(!pushCount)toast('SOS registrato, ma il servizio notifiche non ha accettato l’invio.',true);
      else toast('SOS attivato. '+pushCount+' invii accettati dal provider; ricezione non garantita.');
    }
  }catch(error){
@@ -1883,7 +1883,7 @@ async function enablePush(){
   if(!current?.pushEnabled)throw Error('Le notifiche Web Push non sono ancora configurate sul server.');
   if(!('serviceWorker'in navigator) || !('PushManager'in window)) {
     const nativeAndroid=/\bwv\b|; wv\)/i.test(navigator.userAgent);
-    throw Error(nativeAndroid?'Questa versione Android usa una WebView, che non supporta Web Push. Le notifiche Android native richiedono Firebase Cloud Messaging (FCM), non ancora configurato.':'Il browser non supporta Web Push. Verifica i requisiti del browser e della connessione sicura.');
+    throw Error(nativeAndroid?'Le notifiche Android non sono ancora disponibili. Verifica di avere l’app aggiornata.':'Il browser non supporta Web Push. Verifica i requisiti del browser e della connessione sicura.');
   }
   if(Notification.permission==='denied')throw Error('Notifiche bloccate nelle impostazioni del dispositivo.');
   const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('Consenso alle notifiche non concesso.');
@@ -2924,7 +2924,7 @@ function setupProfileSettings(){
    <div class="zyro-permission-top"><span class="zyro-permission-icon" aria-hidden="true">🔔</span><div class="zyro-permission-head"><h4>Notifiche</h4><p>Messaggi, richieste SOS e avvisi importanti.</p></div></div>
    <p id="zyroNotifState" class="zyro-permission-state" data-state="pending" role="status">Controllo delle notifiche…</p>
    <button type="button" class="zyro-permission-action" data-zyro-permission="notifications">Verifica notifiche</button>
-   <button type="button" class="zyro-permission-secondary" data-zyro-permission="reconnect">Riprova collegamento Firebase</button>
+   <button type="button" class="zyro-permission-secondary" data-zyro-permission="reconnect">Riprova collegamento</button>
    <button type="button" class="zyro-permission-secondary" data-zyro-permission="testpush">🔔 Invia notifica di prova a questo telefono</button>
   </section>
   <section class="zyro-permission-card" aria-label="Posizione GPS">
@@ -3020,10 +3020,7 @@ async function refreshPermissionStates(){
    const tokenOk=typeof window.ZyroAndroidPush?.token==='string' && window.ZyroAndroidPush.token.length>60;
    let info=granted?'Android: notifiche abilitate ✓':'Android: notifiche disattivate';
    if(granted){
-     if(status.connected)info+=' · Firebase collegato ✓';
-     else if(!tokenOk)info+=' · In attesa del token Firebase';
-     else if(status.error)info+=' · '+status.error;
-     else info+=' · Registrazione Firebase da verificare';
+     info+=status.connected?' · Collegato ✓':' · Non collegato';
    }
    permissionState('zyroNotifState',info,granted&&status.connected?'on':granted?'pending':'off');
    const b=document.querySelector('[data-zyro-permission="notifications"]');
@@ -3092,13 +3089,13 @@ async function handleZyroPermission(type){
  }else if(type==='reconnect'){
    if(!isNativeZyro())return;
    window.dispatchEvent(new Event('zyro:force-fcm-register'));
-   toast('Verifica della registrazione Firebase richiesta.');
+   toast('Verifica del collegamento richiesta.');
  }else if(type==='testpush'){
    if(!isNativeZyro())throw Error('Questa prova è disponibile nell’app Android.');
    const result=await post('/api/push/android/test-self',{});
    if(Number(result.accepted||0)>0)
-     toast('Test inviato a Firebase. Controlla la notifica e il suono sul telefono.');
-   else throw Error('La notifica di prova non è stata accettata. Verifica il collegamento Firebase.');
+     toast('Test inviato. Controlla la notifica e il suono sul telefono.');
+   else throw Error('La notifica di prova non è stata accettata. Verifica il collegamento.');
  }else if(type==='location'){
    if(!navigator.geolocation)throw Error('GPS non disponibile su questo dispositivo.');
    const button=document.querySelector('[data-zyro-permission="location"]');
