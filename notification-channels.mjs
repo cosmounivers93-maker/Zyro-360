@@ -5,9 +5,9 @@ export function notificationProfile(entry,kind){
  const old=kind==='sos'?'zyro_sos_alarm_v1062':kind==='pickpocket'?'zyro_sos_v2':kind==='chat'?'zyro_chat_v2':'zyro_updates';
  const sounds={sos:['zyro_sos_v2007','zyro_sos_alarm_1s',[0,420,140,420]],pickpocket:['zyro_theft_v2007','zyro_theft_alarm',[0,250,120,250,120,250]],chat:['zyro_chat_v2007','zyro_message_chime',[0,90,70,130]]};
  const latest=entry?.channels==='zyro-v2107';
- const extra=latest&&(kind==='places'?['zyro_places_v2107','zyro_places_chime',[0,90,70,120]]:kind==='journey'?['zyro_journey_v2107','zyro_warning_chime',[0,110,80,150]]:!sounds[kind]?['zyro_updates_v2107','zyro_warning_chime',[0,100,80,150]]:null);
+ const extra=latest&&(kind==='places'?['zyro_places_v2107','zyro_places_chime',[0,90,70,120]]:(kind==='journey'||kind==='recovery-consent')?['zyro_journey_v2107','zyro_warning_chime',[0,110,80,150]]:!sounds[kind]?['zyro_updates_v2107','zyro_warning_chime',[0,100,80,150]]:null);
  const spec=extra||(modern&&sounds[kind]);
- return {channelId:spec?spec[0]:old,priority:(['sos','pickpocket'].includes(kind)||(latest&&kind==='journey'))?'high':'default',...(spec?{sound:spec[1],defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:spec[2]}:kind==='sos'?{sound:'zyro_sos_alarm_1s',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,420,140,420]}:{defaultSound:true,defaultVibrateTimings:true}),visibility:'private'};
+ return {channelId:spec?spec[0]:old,priority:(['sos','pickpocket'].includes(kind)||(latest&&['journey','recovery-consent'].includes(kind)))?'high':'default',...(spec?{sound:spec[1],defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:spec[2]}:kind==='sos'?{sound:'zyro_sos_alarm_1s',defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,420,140,420]}:{defaultSound:true,defaultVibrateTimings:true}),visibility:'private'};
 }
 
 // System-managed background fallback uses the same notification tag as native
