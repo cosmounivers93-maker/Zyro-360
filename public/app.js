@@ -1556,10 +1556,9 @@ async function startSOS({quick=false}={}){
  if(!(current?.me?.premiumActive || current?.me?.creatorPremium)){showView('settings');openProfileSettings('premium');toast('SOS non disponibile: occorre un piano ZYRO 360 attivo o un account creatore autorizzato, e almeno un destinatario autorizzato. In emergenza chiama il 112.',true);return;}
  const optedIn=hasFamilyPlan()&&current.me.sosAudioConsent===true;
  sosAudioError='';
- // A fresh user-requested Quick SOS may capture only in the visible app,
- // with existing explicit SOS audio consent and Android microphone permission.
- // Do not request microphone access from a background shortcut or stale event.
- const mayCapture=optedIn&&(!quick||(!document.hidden&&document.hasFocus()));
+ // Normal SOS keeps its existing gesture-bound microphone path.
+ // Quick SOS starts capture separately after its alert is recorded and the app is visible.
+ const mayCapture=optedIn&&!quick;
  if(mayCapture)primeSosCapture();
  const preparedAudio=mayCapture?acquireSOSEmergencyAudio():null;
  const sosAccount=current.me.id;
@@ -1582,14 +1581,8 @@ async function startSOS({quick=false}={}){
        toast('SOS attivo, ma microfono non disponibile: '+sosAudioError,true);
      }
    }
-   // The tile can dispatch just before the Activity gains focus. Only a fresh,
-   // explicitly requested SOS may start capture once the app is visible/focused.
-   if(quick&&!preparedAudio&&optedIn){
-     const deadline=Date.now()+15000;
-     const attempt=()=>{if(Date.now()>deadline||current?.me?.id!==sosAccount||!current.me.sos||current.me.alertKind!=='sos'||!hasFamilyPlan()||current.me.sosAudioConsent!==true||localStream)return cleanup();if(document.hidden||!document.hasFocus())return;cleanup();primeSosCapture();void startAudio().catch(e=>{sosAudioError=sosMicErrorMessage(e);if(!localStream)releaseSosCapture();renderHome();});};
-     const timer=setTimeout(()=>cleanup(),15000);
-     function cleanup(){clearTimeout(timer);window.removeEventListener('focus',attempt);document.removeEventListener('visibilitychange',attempt);}
-     window.addEventListener('focus',attempt);document.addEventListener('visibilitychange',attempt);attempt();
+   if(quick&&optedIn&&current?.me?.id===sosAccount&&current.me.sos&&current.me.alertKind==='sos'){
+     scheduleQuickSosForegroundAudio(sosAccount,current.me.sos);
    }
    if(isZyroNativeAvailable()){
      try{await nativeBackgroundSync({sharing:true});}
@@ -1610,6 +1603,67 @@ async function startSOS({quick=false}={}){
    });}
    throw error;
  }
+}
+// A one-shot foreground request tied to the exact Quick SOS and account.
+// No background capture, no new consent, and no restart after cancellation.
+let quickSosAudioRequest=null;
+function scheduleQuickSosForegroundAudio(account,alertId){
+ const previous=quickSosAudioRequest;if(previous)previous.cancel();
+ const deadline=Date.now()+20000;
+ let timer=null,attempts=0,busy=false,cancelled=false;
+ const visible=()=>document.visibilityState==='visible'&&!document.hidden;
+ const valid=()=>!cancelled&&Date.now()<deadline&&current?.me?.id===account&&
+  current.me.sos===alertId&&current.me.alertKind==='sos'&&hasFamilyPlan()&&
+  current.me.sosAudioConsent===true;
+ function cleanup(){
+  cancelled=true;clearTimeout(timer);window.removeEventListener('focus',wake);
+  window.removeEventListener('zyro:android-resume',wake);document.removeEventListener('visibilitychange',wake);
+  if(quickSosAudioRequest===request)quickSosAudioRequest=null;
+ }
+ function queue(delay){clearTimeout(timer);timer=setTimeout(attempt,delay);}
+ function wake(){if(!busy&&!cancelled)queue(200);}
+ function fail(error){
+  if(!valid()){cleanup();return;}
+  sosAudioError=sosMicErrorMessage(error);if(!localStream)releaseSosCapture();renderHome();
+  cleanup();
+ }
+ async function attempt(){
+  if(!valid()||localStream){cleanup();return;}
+  if(busy)return;
+  // Android WebView can report hasFocus=false even while the Activity is visible.
+  // Never start from a hidden document; wait for the real foreground transition.
+  if(!visible()||micBusy){queue(400);return;}
+  busy=true;attempts++;
+  try{
+   primeSosCapture();
+   const acquired=await acquireSOSEmergencyAudio();
+   if(!valid()||!visible()){
+    acquired.stream?.getTracks().forEach(t=>t.stop());
+    if(!localStream)releaseSosCapture();
+    if(valid())queue(400);else cleanup();
+    return;
+   }
+   if(acquired.error)throw acquired.error;
+   if(!acquired.stream?.getAudioTracks().some(t=>t.readyState==='live')){
+    acquired.stream?.getTracks().forEach(t=>t.stop());
+    throw Error('Nessuna traccia microfono attiva.');
+   }
+   await startAudio(Promise.resolve(acquired));
+   if(localStream){cleanup();return;}
+   if(valid()&&attempts<3){queue(650);return;}
+   fail(Error('Il microfono non si è avviato.'));
+  }catch(error){
+   if(!valid()){cleanup();return;}
+   // Do not retry denied permissions. A short Activity transition or a busy
+   // hardware source can recover; limit retries to the original SOS request.
+   if(!['NotAllowedError','PermissionDeniedError','SecurityError','NotFoundError','DevicesNotFoundError'].includes(error?.name)&&attempts<3){
+    if(!localStream)releaseSosCapture();queue(800);
+   }else fail(error);
+  }finally{busy=false;}
+ }
+ const request={cancel:cleanup};quickSosAudioRequest=request;
+ window.addEventListener('focus',wake);window.addEventListener('zyro:android-resume',wake);
+ document.addEventListener('visibilitychange',wake);queue(350);
 }
 async function stopSOS(){
   const confirmed=await zyroOwnerDialog({
@@ -1693,7 +1747,7 @@ async function startAudio(preparedAudio){
    renderHome();
  }finally{micBusy=false;}
 }
-function stopAudio(){stopAudioRelaySender();releaseSosCapture();if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}for(const p of peers.values())p.close();peers.clear();pendingIce.clear();wsSend({type:'audio-ready',ready:false});renderHome();}
+function stopAudio(){quickSosAudioRequest?.cancel();stopAudioRelaySender();releaseSosCapture();if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}for(const p of peers.values())p.close();peers.clear();pendingIce.clear();wsSend({type:'audio-ready',ready:false});renderHome();}
 function makePeer(remoteId,send){
   let peer=peers.get(remoteId);if(peer)return peer;
   peer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
