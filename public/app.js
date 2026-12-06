@@ -1708,7 +1708,7 @@ async function listenTo(remoteId){
   if(!current?.alerts.some(a=>a.userId===remoteId&&a.hasAudio)){toast('Microfono non disponibile in questo momento.',true);return;}
   if(!socket||socket.readyState!==WebSocket.OPEN){toast('Server audio non connesso: riapri l’app e riprova.',true);return;}
   stopListening();listeningTo=remoteId;
-  const player=$('remoteAudio');player.muted=false;player.volume=1;ensureSOSAudioRetry();
+  const player=$('remoteAudio');player.style.display='';player.muted=false;player.volume=1;ensureSOSAudioRetry();
   $('audioDock').classList.remove('hidden');
   // Prime the fallback AudioContext while the receiver's tap gesture is still
   // active. Android WebView may otherwise suspend context creation later.
@@ -1739,7 +1739,7 @@ async function handleRTC(remoteId,signal){
   }
 }
 async function flushIce(remoteId){const p=peers.get(remoteId);for(const item of pendingIce.get(remoteId)||[])await p?.addIceCandidate(new RTCIceCandidate(item)).catch(()=>{});pendingIce.delete(remoteId);}
-function stopListening(){cancelAudioRelayFallback();closeAudioRelayPlayback(true);if(listeningTo){const p=peers.get(listeningTo);if(p){p.close();peers.delete(listeningTo);}pendingIce.delete(listeningTo);}listeningTo=null;const a=$('remoteAudio');a.pause();a.srcObject=null;$('audioDock').classList.add('hidden');}
+function stopListening(){cancelAudioRelayFallback();closeAudioRelayPlayback(true);if(listeningTo){const p=peers.get(listeningTo);if(p){p.close();peers.delete(listeningTo);}pendingIce.delete(listeningTo);}listeningTo=null;const a=$('remoteAudio');a.pause();a.srcObject=null;a.style.display='';a.muted=false;const b=$('zyroSOSAudioRetry');if(b)b.textContent='Riproduci audio';$('audioDock').classList.add('hidden');}
 // V29: End-to-end audio connection feedback and a consent-gated WebSocket PCM
 // fallback. PCM packets are forwarded only to authorized active SOS recipients
 // by the server, in RAM, and are not stored or logged. Audio is NOT E2EE.
@@ -1750,7 +1750,47 @@ let zyroAudioCheckGeneration=0;
 let zyroRelayPacketWatch=null;
 function clearRelayPacketWatch(){if(zyroRelayPacketWatch!==null)clearTimeout(zyroRelayPacketWatch);zyroRelayPacketWatch=null;}
 function armRelayPacketWatch(owner){clearRelayPacketWatch();zyroRelayPacketWatch=setTimeout(()=>{if(listeningTo===owner&&zyroRelaySubscribed&&!zyroRelayListener?.started)setAudioListenState('⚠ Nessun campione audio ricevuto. Verifica il microfono dell’altro telefono e riprova.');},8500);}
-function ensureSOSAudioRetry(){const dock=$('audioDock');if(!dock||$('zyroSOSAudioRetry'))return;const b=document.createElement('button');b.type='button';b.id='zyroSOSAudioRetry';b.textContent='Riproduci audio';b.setAttribute('aria-label','Riprova riproduzione audio SOS');b.style.cssText='font-size:12px;min-height:36px;width:auto;padding:6px 10px;';b.addEventListener('click',()=>{const owner=listeningTo;if(!owner||!current?.alerts.some(a=>a.userId===owner&&a.hasAudio))return;const p=$('remoteAudio');p.muted=false;p.volume=1;if(zyroRelayRequested||zyroRelaySubscribed){const r=zyroRelayListener;if(r){void r.ctx.resume().catch(()=>{});if(p.srcObject!==r.sink.stream)p.srcObject=r.sink.stream;}}else{requestAudioRelayFallback(owner);}void p.play().catch(()=>setAudioListenState('⚠ Riproduzione bloccata. Tocca ▶ sul lettore.'));});dock.append(b);}
+function ensureSOSAudioRetry(){
+ const dock=$('audioDock');if(!dock||$('zyroSOSAudioRetry'))return;
+ const b=document.createElement('button');b.type='button';b.id='zyroSOSAudioRetry';b.textContent='Riproduci audio';b.setAttribute('aria-label','Riprova riproduzione audio SOS');b.style.cssText='font-size:12px;min-height:36px;width:auto;padding:6px 10px;';
+ b.addEventListener('click',()=>{
+  const owner=listeningTo;if(!owner||!current?.alerts.some(a=>a.userId===owner&&a.hasAudio))return;
+  const r=zyroRelayListener;
+  if(r?.direct){
+   r.paused=!r.paused;r.directGain.gain.value=r.paused?0:1;
+   b.textContent=r.paused?'Riprendi audio':'Pausa audio';
+   if(!r.paused)void r.ctx.resume().catch(()=>{});
+   return;
+  }
+  const stream=peers.get(owner)?._zyroIncomingStream;
+  if(zyroRelayRequested||zyroRelaySubscribed||stream){void activateSOSDirectOutput(owner,zyroRelayRequested||zyroRelaySubscribed?null:stream);}
+  else requestAudioRelayFallback(owner);
+ });
+ dock.append(b);
+}
+async function activateSOSDirectOutput(owner,stream){
+ if(listeningTo!==owner||!current?.alerts.some(a=>a.userId===owner&&a.hasAudio))return;
+ try{
+  const r=ensureAudioRelayPlayback(),player=$('remoteAudio');
+  await r.ctx.resume();
+  if(listeningTo!==owner||zyroRelayListener!==r||!current?.alerts.some(a=>a.userId===owner&&a.hasAudio))return;
+  if(r.ctx.state!=='running')throw Error('AudioContext non attivo');
+  if(stream&&(zyroRelayRequested||peers.get(owner)?._zyroIncomingStream!==stream))return;
+  if(!stream&&!zyroRelayRequested&&!zyroRelaySubscribed)return;
+  if(r.directSource){try{r.directSource.disconnect();}catch{}r.directSource=null;}
+  if(stream){r.directSource=r.ctx.createMediaStreamSource(stream);r.directSource.connect(r.directGain);}
+  r.direct=true;r.paused=false;r.directGain.gain.value=1;
+  player.pause();player.muted=true;player.style.display='none';
+  const b=$('zyroSOSAudioRetry');if(b)b.textContent='Pausa audio';
+  setAudioListenState(stream?'🎧 Uscita audio diretta attiva · WebRTC':'🎧 Uscita audio diretta · collegamento server (non E2EE)');
+ }catch{
+  if(listeningTo!==owner)return;
+  const r=zyroRelayListener;if(r){r.direct=false;r.directGain.gain.value=0;}
+  const player=$('remoteAudio');player.style.display='';player.muted=false;player.volume=1;
+  const b=$('zyroSOSAudioRetry');if(b)b.textContent='Riproduci audio';
+  void player.play().catch(()=>setAudioListenState('⚠ Uscita audio non disponibile. Riprova con il lettore.'));
+ }
+}
 function sosReceivedAudioPackets(report){
   let count=0,known=false;
   report?.forEach(item=>{
@@ -1782,7 +1822,7 @@ function scheduleAudioRelayFallback(owner){
       try{packets=sosReceivedAudioPackets(await p.getStats());}catch{}
       if(listeningTo!==owner||zyroRelayRequested||generation!==zyroAudioCheckGeneration||peers.get(owner)!==p)return;
       const player=$('remoteAudio');
-      if(packets>0 && !player.paused && !player.muted && player.volume>0 && p._zyroIncomingStream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted)){
+      if(packets>0 && (zyroRelayListener?.direct||(!player.paused&&!player.muted&&player.volume>0)) && p._zyroIncomingStream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted)){
         setAudioListenState('🎧 Audio WebRTC ricevuto · se non senti, usa Riproduci audio');
         return;
       }
@@ -1803,16 +1843,17 @@ function requestAudioRelayFallback(owner){
   pendingIce.delete(owner);
   try{
     const r=ensureAudioRelayPlayback(),player=$('remoteAudio');
+    if(r.directSource){try{r.directSource.disconnect();}catch{}r.directSource=null;}
     if(player.srcObject!==r.sink.stream)player.srcObject=r.sink.stream;
-    void r.ctx.resume().catch(()=>{});
-    void player.play().catch(()=>{});
+    if(!r.direct){void r.ctx.resume().catch(()=>{});void player.play().catch(()=>{});}
+    void activateSOSDirectOutput(owner,null);
   }catch{}
   setAudioListenState('🎧 Collegamento alternativo al server in corso...');
 }
 function handleAudioRelayStatus(m){
   if(listeningTo!==m.owner||!zyroRelayRequested)return;
   if(m.active!==true){
-    clearRelayPacketWatch();zyroRelayRequested=false;zyroRelaySubscribed=false;
+    clearRelayPacketWatch();closeAudioRelayPlayback(false);const player=$('remoteAudio');player.pause();player.srcObject=null;player.style.display='';player.muted=false;const b=$('zyroSOSAudioRetry');if(b)b.textContent='Riproduci audio';
     setAudioListenState('⚠ Audio non raggiungibile: '+String(m.reason||'connessione non disponibile').slice(0,125));
     toast('L’audio SOS non è ancora collegato. Verifica il microfono dell’altro telefono.',true);
     return;
@@ -1833,7 +1874,7 @@ function closeAudioRelayPlayback(notifyServer=false){
     wsSend({type:'audio-relay-unsubscribe',to:listeningTo});
   zyroRelaySubscribed=false;zyroRelayRequested=false;
   const r=zyroRelayListener;zyroRelayListener=null;
-  if(r)void r.ctx.close().catch(()=>{});
+  if(r){r.directGain.gain.value=0;try{r.directSource?.disconnect();}catch{}void r.ctx.close().catch(()=>{});}
 }
 function ensureAudioRelayPlayback(){
   if(zyroRelayListener)return zyroRelayListener;
@@ -1841,8 +1882,9 @@ function ensureAudioRelayPlayback(){
   if(!AC)throw Error('Audio in tempo reale non supportato su questo telefono.');
   const ctx=new AC({latencyHint:'interactive'});
   const sink=ctx.createMediaStreamDestination();
+  const directGain=ctx.createGain();directGain.gain.value=0;directGain.connect(ctx.destination);
   const player=$('remoteAudio');player.srcObject=sink.stream;
-  zyroRelayListener={ctx,sink,nextTime:0,started:false};
+  zyroRelayListener={ctx,sink,directGain,directSource:null,direct:false,paused:false,nextTime:0,started:false};
   void ctx.resume().catch(()=>{});
   void player.play().catch(()=>setAudioListenState('🎧 Audio disponibile · premi ▶ sul lettore per sentirlo'));
   return zyroRelayListener;
@@ -1859,11 +1901,11 @@ function handleAudioRelayPacket(m){
       const lo=raw.charCodeAt(i*2),hi=raw.charCodeAt(i*2+1);
       const signed=(hi<<8)|lo;out[i]=(signed>32767?signed-65536:signed)/32768;
     }
-    const source=r.ctx.createBufferSource();source.buffer=buffer;source.connect(r.sink);
+    const source=r.ctx.createBufferSource();source.buffer=buffer;source.connect(r.sink);source.connect(r.directGain);source.onended=()=>{try{source.disconnect();}catch{}};
     const now=r.ctx.currentTime;
     if(r.nextTime<now+.12||r.nextTime>now+1)r.nextTime=now+.17;
     source.start(r.nextTime);r.nextTime+=buffer.duration;
-    if(!r.started){r.started=true;clearRelayPacketWatch();const player=$('remoteAudio');if(r.ctx.state==='running'&&!player.paused)setAudioListenState('🎧 Campioni audio ricevuti tramite server (non E2EE)');else setAudioListenState('🎧 Campioni ricevuti · tocca Riproduci audio (non E2EE)');}
+    if(!r.started){r.started=true;clearRelayPacketWatch();const player=$('remoteAudio');if(r.ctx.state==='running'&&(r.direct||!player.paused))setAudioListenState('🎧 Campioni audio ricevuti tramite server (non E2EE)');else setAudioListenState('🎧 Campioni ricevuti · tocca Riproduci audio (non E2EE)');}
   }catch(error){
     console.warn('Audio relay playback issue:',error?.name||'unknown');
   }
