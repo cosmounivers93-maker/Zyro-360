@@ -4805,3 +4805,35 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
  `;
  document.head.append(style);
 })();
+
+
+// Chat header call button: appearance only; the native client supplies the existing action.
+;(()=>{
+ const style=document.createElement('style');style.id='zyro-chat-call-glass';
+ style.textContent=`
+ html[data-theme] body #appScreen #chatsView #chatConversation .chat-header #zyroChatCall1117:not([hidden]){
+  display:grid!important;place-items:center!important;flex:0 0 46px!important;
+  width:46px!important;min-width:46px!important;max-width:46px!important;
+  height:46px!important;min-height:46px!important;padding:0!important;
+  border-radius:17px!important;border:1px solid #ffffffa6!important;
+  background:linear-gradient(145deg,#29bad1 0%,#4272c8 48%,#6e46c6 100%)!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  box-shadow:inset 0 1px 2px #ffffff69,0 3px 9px #435ec34a!important;
+  transition:transform .14s ease,filter .14s ease!important;
+ }
+ html[data-theme] body #appScreen #chatsView #chatConversation .chat-header #zyroChatCall1117:not([hidden]) svg{
+  width:24px!important;height:24px!important;stroke:#fff!important;color:#fff!important;
+ }
+ html[data-theme] body #appScreen #chatsView #chatConversation .chat-header #zyroChatCall1117:not([hidden]) svg :is(path,line,polyline){
+  stroke:#fff!important;
+ }
+ html[data-theme] body #appScreen #chatsView #chatConversation .chat-header #zyroChatCall1117:not([hidden]):not(:disabled):active{
+  transform:scale(.94)!important;filter:brightness(.91)!important;
+ }
+ html[data-theme] body #appScreen #chatsView #chatConversation .chat-header #zyroChatCall1117[hidden]{display:none!important;}
+ @media(prefers-reduced-motion:reduce){
+  html[data-theme] body #appScreen #chatsView #chatConversation .chat-header #zyroChatCall1117{transition:none!important;}
+ }
+ `;
+ document.head.append(style);
+})();
