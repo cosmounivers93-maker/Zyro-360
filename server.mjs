@@ -5,6 +5,7 @@ import {notificationProfile,callPushPayload} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
 import {installRecovery2140,recoveryEntitled} from './recovery-2140.mjs';
+import {installAnnouncements2147} from './announcements-2147.mjs';
 import {createGoogleFlow} from './google-auth-flow.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {installPrioritySupport} from './priority-support.mjs';
@@ -2453,6 +2454,7 @@ app.post('/api/sos/stop', requireAuth, (req,res) => {
 // a forged/replayed FCM payload is never sufficient to lock or ring a phone.
 const pickRemoteCooldown=new Map();
 // Recovery pilot remains off until the paired Android release and consent checks are verified.
+installAnnouncements2147(app,{db,requireAuth,requireOwner,limit,verifyPassword,now,token,save,audit:recordAction,notify:(ids,title,body)=>sendEventPush(ids,title,body,'warning')});
 const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
  sessionKey:req=>hash(getCookie(req,'cs_session')||''),
  verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isAdmin,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,

@@ -6,7 +6,8 @@ export function installRecovery2140(app,d){
  const fixes=new Map();
  const pilotOwner=typeof d.pilotOwner==='function'?d.pilotOwner:()=>false;
  const safe=(u)=>!!u&&!u.bannedAt&&familyActive(u);
- const peer=(u,v)=>safe(u)&&safe(v)&&u.id!==v.id&&sharedCircle(u.id,v.id)&&!privateContactBlocked(u,v);
+ const related=(u,v)=>!!u&&!!v&&!u.bannedAt&&!v.bannedAt&&u.id!==v.id&&sharedCircle(u.id,v.id)&&!privateContactBlocked(u,v);
+ const peer=(u,v)=>safe(u)&&safe(v)&&related(u,v);
  const record=u=>u?.recovery2140;
  const grants=u=>(record(u)?.grants||[]).filter(g=>Number.isFinite(g.acceptedAt)&&g.acceptedAt>0);
  const invitations=u=>(record(u)?.invitations||[]).filter(i=>i.expires>now()&&i.status==='pending');
@@ -23,8 +24,9 @@ export function installRecovery2140(app,d){
   const local=safe(u)&&pilotOwner(u)&&fcmEntriesFor(u.id).filter(e=>e.session===sid).length===1;
   const targets=[];if(device(u)&&r.session!==sid)targets.push(target(u,u));
   for(const other of Object.values(db.users))if(peer(other,u)&&device(other)&&grants(other).some(g=>g.id===u.id))targets.push(target(other,u));
-  const requests=[];for(const other of Object.values(db.users))if(device(other))for(const i of invitations(other))if((other.id===u.id||i.helper===u.id)&&peer(other,db.users[i.helper]))requests.push({id:i.id,ownerId:other.id,helperId:i.helper,from:i.from,to:i.to,name:db.users[i.from]?.name||'Contatto',peerName:db.users[other.id===u.id?i.helper:other.id]?.name||'Contatto',location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,incoming:i.to===u.id});
-  res.json({ok:true,entitled:safe(u)&&pilotOwner(u),requests,requestable:Object.values(db.users).filter(other=>peer(other,u)&&device(other)&&!grants(other).some(g=>g.id===u.id)).map(other=>({id:other.id,name:other.name,ring:record(other).ring===true,lock:record(other).lock===true})),pilot:pilotOwner(u),local,active:!!device(u),onThisPhone:!!r&&r.session===sid,settings:r?{ring:r.ring,lock:r.lock,message:r.message,grants:grants(u).filter(g=>peer(u,db.users[g.id])),audit:r.audit||[]}:null,targets});
+  const requests=[];for(const other of Object.values(db.users))if(device(other))for(const i of invitations(other))if((other.id===u.id||i.helper===u.id)&&related(other,db.users[i.helper]))requests.push({id:i.id,ownerId:other.id,helperId:i.helper,from:i.from,to:i.to,name:db.users[i.from]?.name||'Contatto',peerName:db.users[other.id===u.id?i.helper:other.id]?.name||'Contatto',location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,incoming:i.to===u.id,canAccept:peer(other,db.users[i.helper])});
+  const inviteable=device(u)?Object.values(db.users).filter(h=>related(u,h)).map(h=>({id:h.id,entitled:safe(h)})):[];
+  res.json({ok:true,inviteable,entitled:safe(u)&&pilotOwner(u),requests,requestable:Object.values(db.users).filter(other=>peer(other,u)&&device(other)&&!grants(other).some(g=>g.id===u.id)).map(other=>({id:other.id,name:other.name,ring:record(other).ring===true,lock:record(other).lock===true})),pilot:pilotOwner(u),local,active:!!device(u),onThisPhone:!!r&&r.session===sid,settings:r?{ring:r.ring,lock:r.lock,message:r.message,grants:grants(u).filter(g=>peer(u,db.users[g.id])),audit:r.audit||[]}:null,targets});
  });
  app.post('/api/recovery2140/config',requireAuth,limit,(req,res)=>{
   const u=req.user,b=req.body||{};
@@ -42,7 +44,10 @@ export function installRecovery2140(app,d){
  // Mutual consent: either participant may request; the other must accept.
  app.post('/api/recovery2140/invite',requireAuth,gate,limit,async(req,res)=>{
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],h=db.users[b.helperId],r=record(u);
-  if(!device(u)||!peer(u,h)||![u.id,h.id].includes(a.id)||!['location','ring','lock'].every(k=>typeof b[k]==='boolean')||!(b.location||b.ring||b.lock)||(b.ring&&!r.ring)||(b.lock&&!r.lock))return res.status(403).json({error:'Recupero o autorizzazioni non disponibili.'});
+  if(!device(u))return res.status(409).json({error:'Il telefono da proteggere non è più registrato. Disabilita e riattiva il recupero sul telefono interessato.'});
+  if(!related(u,h)||![u.id,h.id].includes(a.id))return res.status(403).json({error:'Il contatto non è più autorizzabile nella tua cerchia.'});
+  if(!safe(a))return res.status(403).json({error:'Per usare il recupero serve l’abbonamento unico Zyro 360.'});
+  if(!['location','ring','lock'].every(k=>typeof b[k]==='boolean')||!(b.location||b.ring||b.lock)||(b.ring&&!r.ring)||(b.lock&&!r.lock))return res.status(400).json({error:'Permessi cambiati. Riapri la modalità e riprova.'});
   if(a.id===u.id&&r.session!==sessionKey(req))return res.status(403).json({error:'Invia la richiesta dal telefono registrato.'});
   if(!password(req,res))return;
   const to=a.id===u.id?h.id:u.id;
@@ -56,7 +61,7 @@ export function installRecovery2140(app,d){
  });
  app.post('/api/recovery2140/remind',requireAuth,gate,limit,async(req,res)=>{
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u),i=invitations(u).find(x=>x.id===b.id);
-  if(!i||i.from!==a.id||!device(u)||!peer(u,db.users[i.helper]))return res.status(403).json({error:'Richiesta non disponibile.'});
+  if(!i||i.from!==a.id||!safe(a)||!device(u)||!related(u,db.users[i.helper]))return res.status(403).json({error:'Richiesta non disponibile.'});
   if(now()-(i.notifiedAt||i.expires-86400000)<60000)return res.status(429).json({error:'Attendi un minuto prima di reinviare la notifica.'});
   i.notifiedAt=now();save();
   const delivery=await notify(i.to,String(a.name||'Un contatto').slice(0,60)+' attende la tua risposta per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
@@ -64,8 +69,9 @@ export function installRecovery2140(app,d){
  });
  app.post('/api/recovery2140/respond',requireAuth,gate,limit,(req,res)=>{
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u),i=invitations(u).find(x=>x.id===b.id),h=db.users[i?.helper];
-  if(!i||i.to!==a.id||!device(u)||!peer(u,h)||!['accept','decline'].includes(b.decision))return res.status(403).json({error:'Richiesta non disponibile.'});
+  if(!i||i.to!==a.id||!device(u)||!related(u,h)||!['accept','decline'].includes(b.decision))return res.status(403).json({error:'Richiesta non disponibile.'});
   if(b.decision==='accept'){
+   if(!peer(u,h))return res.status(403).json({error:'Per accettare e usare il recupero serve l’abbonamento unico Zyro 360, salvo Creator e Admin.'});
    if(b.consent!==true||a.id===u.id&&r.session!==sessionKey(req))return res.status(403).json({error:'Conferma dal telefono registrato.'});
    if(!password(req,res))return;
    if(i.ring&&!r.ring||i.lock&&!r.lock)return res.status(409).json({error:'Permessi modificati: invia una nuova richiesta.'});
