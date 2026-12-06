@@ -4437,12 +4437,12 @@ function animate(m){
   const n=el('span');n.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true">'+artwork[m.quick]+'</svg>';
   const lane=i%4, x=[8,25,72,89][lane]+((i*7%9)-4),rise=rect.height*(.65+(i*11%31)/100),drift=(i%2?1:-1)*(10+i*3%24);
   n.style.setProperty('--x',(reduced?50:x)+'%');n.style.setProperty('--size',(22+i*7%13)+'px');
-  n.style.setProperty('--delay',(Math.floor(i/4)*540+lane*210)+'ms');n.style.setProperty('--duration',(2600+i*83%650)+'ms');
-  n.style.setProperty('--rise',(-rise)+'px');n.style.setProperty('--half',(-rise*.48)+'px');n.style.setProperty('--drift',drift+'px');n.style.setProperty('--reverse',(-drift)+'px');reaction.append(n);
+  n.style.setProperty('--delay',(Math.floor(i/4)*580+lane*160+i*19%90)+'ms');n.style.setProperty('--duration',(3000+i*113%900)+'ms');
+  n.style.setProperty('--rise',(-rise)+'px');n.style.setProperty('--half',(-rise*.48)+'px');n.style.setProperty('--drift',drift+'px');n.style.setProperty('--reverse',(-drift)+'px');n.style.setProperty('--q1',(-rise*.23)+'px');n.style.setProperty('--q3',(-rise*.76)+'px');n.style.setProperty('--sway',(drift*1.65)+'px');n.style.setProperty('--spin',(i%2?1:-1)*20+'deg');reaction.append(n);
  }
  document.body.append(reaction);visual=reaction;
  if(!window.ZyroCalls1117?.isActive?.()&&!session)try{void zyroNativeRequest('device2120-reaction-sound',{kind:m.quick}).catch(()=>{});}catch{}
- setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},5200);
+ setTimeout(()=>{reaction.remove();if(visual===reaction)visual=null;},6200);
 }
 window.addEventListener('zyro:chat-new',e=>animate(e.detail));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
@@ -4522,4 +4522,30 @@ async function waveform(a){
 function paint(a){const p=a.closest('.zv2122-player');if(!p)return;const d=Number.isFinite(a.duration)&&a.duration>0?a.duration:Number(p.dataset.duration),valid=Number.isFinite(d)&&d>0,progress=valid?Math.min(1,a.currentTime/d):0;p.dataset.playing=a.paused?'0':'1';p.querySelectorAll('.zv2122-bars i').forEach((bar,i)=>bar.classList.toggle('done',i/32<progress));if(valid){const seek=p.querySelector('input');seek.disabled=false;seek.value=String(Math.round(progress*1000));const times=p.querySelectorAll('.zv2121-time span');times[1].textContent=Math.floor(d/60)+':'+String(Math.floor(d%60)).padStart(2,'0');}}
 for(const event of ['loadedmetadata','durationchange','timeupdate','play','pause','ended'])root.addEventListener(event,e=>{if(e.target.matches?.('.zv2122-player audio')){paint(e.target);if(event==='play')void waveform(e.target);}},true);
 root.addEventListener('input',e=>{if(!e.target.matches('.zv2122-player .zv2121-seek'))return;const p=e.target.closest('.zv2122-player'),a=p.querySelector('audio'),d=Number.isFinite(a.duration)?a.duration:Number(p.dataset.duration);if(Number.isFinite(d)&&d>0)try{a.currentTime=Number(e.target.value)*d/1000;}catch{}});
+})();
+
+/* 2123: independent motion paths, readable centered section headings, real unread counters. */
+;(()=>{
+const style=document.createElement('style');style.textContent=`
+.zv2119-reaction.zv2122-effect span{width:var(--size)!important;height:var(--size)!important;animation-timing-function:cubic-bezier(.42,0,.58,1)!important}
+.zv2119-reaction.zv2122-effect[data-kind="home"] span{animation-name:zv2123Home!important}
+.zv2119-reaction.zv2122-effect[data-kind="okay"] span{animation-name:zv2123Heart!important}
+.zv2119-reaction.zv2122-effect[data-kind="call"] span{animation-name:zv2123Call!important}
+.zv2119-reaction.zv2122-effect[data-kind="arrived"] span{animation-name:zv2123Arrival!important}
+.zv2119-reaction.zv2122-effect[data-kind="battery"] span{animation-name:zv2123Battery!important}
+@keyframes zv2123Home{0%{opacity:0;transform:translate(0,0) rotate(-5deg) scale(.8)}15%{opacity:.82}25%{transform:translate(var(--sway),var(--q1)) rotate(7deg)}50%{transform:translate(var(--reverse),var(--half)) rotate(-6deg)}75%{transform:translate(var(--drift),var(--q3)) rotate(4deg);opacity:.72}100%{opacity:0;transform:translate(0,var(--rise)) rotate(0) scale(.94)}}
+@keyframes zv2123Heart{0%{opacity:0;transform:translate(0,0) scale(.45)}15%{opacity:.9}25%{transform:translate(var(--drift),var(--q1)) scale(1.13)}50%{transform:translate(var(--sway),var(--half)) scale(.85)}75%{transform:translate(var(--drift),var(--q3)) scale(1.16);opacity:.75}100%{opacity:0;transform:translate(var(--sway),var(--rise)) scale(.65)}}
+@keyframes zv2123Call{0%{opacity:0;transform:translateY(0) rotate(-16deg) scale(.8)}14%{opacity:.85}25%{transform:translate(var(--drift),var(--q1)) rotate(15deg)}50%{transform:translate(0,var(--half)) rotate(-13deg)}75%{transform:translate(var(--reverse),var(--q3)) rotate(12deg);opacity:.7}100%{opacity:0;transform:translateY(var(--rise)) rotate(0) scale(.85)}}
+@keyframes zv2123Arrival{0%{opacity:0;transform:translateY(0) scale(.35)}20%{opacity:.9;transform:translate(var(--drift),var(--q1)) scale(1.16)}42%{transform:translate(var(--drift),var(--half)) scale(.92)}65%{transform:translate(var(--sway),var(--q3)) scale(1.06)}80%{opacity:.7}100%{opacity:0;transform:translate(var(--sway),var(--rise)) scale(.55)}}
+@keyframes zv2123Battery{0%{opacity:0;transform:translateY(0) scale(.75)}15%{opacity:.85}25%{transform:translateY(var(--q1)) scale(1)}50%{transform:translateY(var(--half)) scale(1.08)}75%{transform:translateY(var(--q3)) scale(.94);opacity:.75}100%{opacity:0;transform:translateY(var(--rise)) scale(.9)}}
+.zv2122-effect[data-kind="battery"] svg{animation:zv2123Glow 1.15s ease-in-out infinite alternate}
+@keyframes zv2123Glow{from{filter:drop-shadow(0 0 1px #29a88a30)}to{filter:drop-shadow(0 0 5px #29a88a88)}}
+@media(prefers-reduced-motion:reduce){.zv2119-reaction.zv2122-effect span,.zv2122-effect svg{animation:none!important}}
+html[data-theme] body #appScreen #chatsView .chat-room .zyro-chat-badge,html[data-theme] body #appScreen .nav-item[data-view="chats"] .zyro-chat-total{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:22px!important;height:22px!important;box-sizing:border-box!important;padding:0 6px!important;border-radius:12px!important;background:linear-gradient(135deg,#237ab6,#6951b5)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:11px!important;line-height:1!important;font-weight:800!important;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px #3856a530!important;border:1px solid #fff!important}
+html[data-theme] body #appScreen .nav-item[data-view="chats"]{position:relative!important}
+html[data-theme] body #appScreen .nav-item[data-view="chats"] .zyro-chat-total{position:absolute!important;top:3px!important;right:9px!important;z-index:2;min-width:20px!important;height:20px!important}
+html[data-theme] body #appScreen #chatsView .chat-room:has(.zyro-chat-badge) .chat-room-dot{display:none!important}
+html[data-theme] body #appScreen #circlesView .page-heading{text-align:center!important;align-items:center!important}
+html[data-theme] body #appScreen #circlesView .page-heading :is(h1,p,.eyebrow){text-align:center!important;margin-inline:auto!important;width:100%!important}
+`;document.head.append(style);
 })();
