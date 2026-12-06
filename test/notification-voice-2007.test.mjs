@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {notificationProfile} from '../notification-channels.mjs';
+import {notificationProfile,callPushPayload} from '../notification-channels.mjs';
 import {createHttpCalls} from '../http-voice-calls.mjs';
 const modern={channels:'zyro-v2007'};
 test('new sounds are distinct and legacy devices retain their existing channel IDs',()=>{
@@ -42,4 +42,18 @@ test('declining, missed calls and contact block end the call; non-contacts canno
  id=h('a','start',{peerId:'b'}).call.id;x.block();
  assert.equal(h('b','sync',{id}).call.reason,'unavailable');
  assert.equal(h('a','start',{peerId:'b'}).status,403);
+});
+
+test('2151 stable channel IDs for all push categories without changing older devices',()=>{
+ const entry={channels:'zyro-v2151',token:'test'};
+ const kinds=['sos','pickpocket','chat','places','journey','recovery-consent','general','warning','checkin','admin-warning'];
+ const ids=['sos','theft','chat','places','journey','journey','updates','updates','updates','updates'];
+ for(let i=0;i<kinds.length;i++){
+  const old=notificationProfile({channels:'zyro-v2107'},kinds[i]),next=notificationProfile(entry,kinds[i]);
+  assert.deepEqual(next,{...old,channelId:'zyro_'+ids[i]+'_v2151'});
+ }
+ const c={id:'call',callee:'b',expires:140000};
+ assert.equal(callPushPayload(entry,c,'caller',100000).notification,undefined);
+ assert.equal(callPushPayload(entry,c,'caller',100000,true).android.notification.channelId,'zyro_call_v2151');
+ assert.equal(callPushPayload({channels:'zyro-v2107'},c,'caller',100000,true).android.notification.channelId,'zyro_call_v2007');
 });
