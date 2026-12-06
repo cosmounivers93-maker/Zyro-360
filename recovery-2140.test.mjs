@@ -15,7 +15,8 @@ test('recovery is opt-in, device-bound, one-shot, revocable and scoped to existi
  assert.equal((await get('state',owner,'phone-session')).code,503);feature=true;
  const config={enabled:true,consent:true,password:'correct',ring:true,lock:true,message:'Telefono smarrito',grants:[]};
  assert.equal((await get('state',owner,'phone-session')).body.active,false);
- assert.deepEqual((await get('state',owner,'phone-session')).body.inviteable,[{id:'b',entitled:false}]);
+ assert.deepEqual((await get('state',friend,'friend')).body.inviteable,[{id:'a',name:'A',entitled:true}]);
+ assert.deepEqual((await get('state',owner,'phone-session')).body.inviteable,[{id:'b',name:'B',entitled:false}]);
  assert.equal((await post('invite',owner,'phone-session',{ownerId:'a',helperId:'b',location:true,ring:true,lock:false,password:'correct'})).code,409);
  assert.equal((await post('config',owner,'web',config)).code,409);
  assert.equal((await post('config',owner,'phone-session',{...config,consent:false})).code,403);

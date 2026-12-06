@@ -1,7 +1,7 @@
 name: Recovery 2140 authorization checks
 on:
   push:
-    branches: [main, fix/zyro-recovery-2140, fix/zyro-recovery-consent-2142, fix/recovery-access-2143, fix/recovery-navigation-2145, fix/consent-announcements-2147, fix/recovery-controls-2148]
+    branches: [main, fix/zyro-recovery-2140, fix/zyro-recovery-consent-2142, fix/recovery-access-2143, fix/recovery-navigation-2145, fix/consent-announcements-2147, fix/recovery-controls-2148, fix/recovery-contact-list-2149]
   workflow_dispatch:
 permissions:
   contents: read
