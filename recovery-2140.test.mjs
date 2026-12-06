@@ -6,7 +6,7 @@ test('recovery is opt-in, device-bound, one-shot, revocable and scoped to existi
  const owner={id:'a',name:'A',sharing:true},friend={id:'b',name:'B'},stranger={id:'c',name:'C'};
  const db={users:{a:owner,b:friend,c:stranger}};
  let time=1000000,feature=false,blocked=false,seq=0;const deliveries=[];
- const service=installRecovery2140(app,{db,requireAuth:(q,r,n)=>n(),limit:(q,r,n)=>n(),now:()=>time,hash:x=>'hash:'+x,token:()=>String(++seq),sessionKey:q=>q.sid,verifyPassword:p=>p==='correct',fcmEntriesFor:id=>id==='a'?[{token:'phone',session:'phone-session'},{token:'second',session:'second-session'}]:[],familyActive:()=>true,sharedCircle:(a,b)=>[a,b].sort().join('')==='ab',privateContactBlocked:()=>blocked,mayViewSharedGps:()=>true,save(){},push:async(t,id)=>deliveries.push([t,id]),enabled:()=>feature});
+ const service=installRecovery2140(app,{db,requireAuth:(q,r,n)=>n(),limit:(q,r,n)=>n(),now:()=>time,hash:x=>'hash:'+x,token:()=>String(++seq),sessionKey:q=>q.sid,verifyPassword:p=>p==='correct',fcmEntriesFor:id=>id==='a'?[{token:'phone',session:'phone-session'},{token:'second',session:'second-session'}]:[],familyActive:()=>true,sharedCircle:(a,b)=>[a,b].sort().join('')==='ab',privateContactBlocked:()=>blocked,mayViewSharedGps:()=>true,save(){},push:async(t,id)=>deliveries.push([t,id]),enabled:()=>feature,pilotOwner:u=>u.id==='a'});
  async function req(method,route,u,sid,body={}){
   const q={user:u,sid,body};const r={code:200,headersSent:false,set(){return this;},status(c){this.code=c;return this;},json(x){this.body=x;this.headersSent=true;return this;}};
   const h=routes.get(method+' /api/recovery2140/'+route);let i=0;async function next(){if(h[i])return h[i++](q,r,next);}await next();return r;
@@ -16,6 +16,7 @@ test('recovery is opt-in, device-bound, one-shot, revocable and scoped to existi
  const config={enabled:true,consent:true,password:'correct',ring:true,lock:true,message:'Telefono smarrito',grants:[{id:'b',ring:true,lock:false,location:true}]};
  assert.equal((await post('config',owner,'web',config)).code,409);
  assert.equal((await post('config',owner,'phone-session',{...config,consent:false})).code,403);
+ assert.equal((await post('config',friend,'friend',config)).code,403);
  assert.equal((await post('config',owner,'phone-session',config)).body.ok,true);
  service.capture({user:owner,sid:'second-session'},{lat:1,lon:2,accuracy:3,updatedAt:time});
  assert.equal((await get('state',friend,'friend')).body.targets[0].position,null);
