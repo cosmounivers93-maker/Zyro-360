@@ -1708,7 +1708,7 @@ async function listenTo(remoteId){
   if(!current?.alerts.some(a=>a.userId===remoteId&&a.hasAudio)){toast('Microfono non disponibile in questo momento.',true);return;}
   if(!socket||socket.readyState!==WebSocket.OPEN){toast('Server audio non connesso: riapri l’app e riprova.',true);return;}
   stopListening();listeningTo=remoteId;
-  const player=$('remoteAudio');player.muted=false;player.volume=1;
+  const player=$('remoteAudio');player.muted=false;player.volume=1;ensureSOSAudioRetry();
   $('audioDock').classList.remove('hidden');
   // Prime the fallback AudioContext while the receiver's tap gesture is still
   // active. Android WebView may otherwise suspend context creation later.
@@ -1747,6 +1747,10 @@ let zyroRelaySender=null,zyroRelayListener=null,zyroRelayTimer=null,zyroRelaySub
 let zyroRelaySequence=0;
 let zyroRelayRequested=false;
 let zyroAudioCheckGeneration=0;
+let zyroRelayPacketWatch=null;
+function clearRelayPacketWatch(){if(zyroRelayPacketWatch!==null)clearTimeout(zyroRelayPacketWatch);zyroRelayPacketWatch=null;}
+function armRelayPacketWatch(owner){clearRelayPacketWatch();zyroRelayPacketWatch=setTimeout(()=>{if(listeningTo===owner&&zyroRelaySubscribed&&!zyroRelayListener?.started)setAudioListenState('⚠ Nessun campione audio ricevuto. Verifica il microfono dell’altro telefono e riprova.');},8500);}
+function ensureSOSAudioRetry(){const dock=$('audioDock');if(!dock||$('zyroSOSAudioRetry'))return;const b=document.createElement('button');b.type='button';b.id='zyroSOSAudioRetry';b.textContent='Riproduci audio';b.setAttribute('aria-label','Riprova riproduzione audio SOS');b.style.cssText='font-size:12px;min-height:36px;width:auto;padding:6px 10px;';b.addEventListener('click',()=>{const owner=listeningTo;if(!owner||!current?.alerts.some(a=>a.userId===owner&&a.hasAudio))return;const p=$('remoteAudio');p.muted=false;p.volume=1;if(zyroRelayRequested||zyroRelaySubscribed){const r=zyroRelayListener;if(r){void r.ctx.resume().catch(()=>{});if(p.srcObject!==r.sink.stream)p.srcObject=r.sink.stream;}}else{requestAudioRelayFallback(owner);}void p.play().catch(()=>setAudioListenState('⚠ Riproduzione bloccata. Tocca ▶ sul lettore.'));});dock.append(b);}
 function sosReceivedAudioPackets(report){
   let count=0,known=false;
   report?.forEach(item=>{
@@ -1777,12 +1781,9 @@ function scheduleAudioRelayFallback(owner){
       let packets=null;
       try{packets=sosReceivedAudioPackets(await p.getStats());}catch{}
       if(listeningTo!==owner||zyroRelayRequested||generation!==zyroAudioCheckGeneration||peers.get(owner)!==p)return;
-      if(packets===null){
-        setAudioListenState('🎧 WebRTC collegato · verifica il volume multimediale');
-        return;
-      }
-      if(packets>0){
-        setAudioListenState('🎧 Audio WebRTC ricevuto · verifica il volume');
+      const player=$('remoteAudio');
+      if(packets>0 && !player.paused && !player.muted && player.volume>0 && p._zyroIncomingStream.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted)){
+        setAudioListenState('🎧 Audio WebRTC ricevuto · se non senti, usa Riproduci audio');
         return;
       }
     }
@@ -1811,13 +1812,14 @@ function requestAudioRelayFallback(owner){
 function handleAudioRelayStatus(m){
   if(listeningTo!==m.owner||!zyroRelayRequested)return;
   if(m.active!==true){
-    zyroRelayRequested=false;zyroRelaySubscribed=false;
+    clearRelayPacketWatch();zyroRelayRequested=false;zyroRelaySubscribed=false;
     setAudioListenState('⚠ Audio non raggiungibile: '+String(m.reason||'connessione non disponibile').slice(0,125));
     toast('L’audio SOS non è ancora collegato. Verifica il microfono dell’altro telefono.',true);
     return;
   }
   zyroRelaySubscribed=true;
-  setAudioListenState('🎧 Ricezione audio tramite server · premi ▶ per ascoltare');
+  armRelayPacketWatch(m.owner);
+  setAudioListenState('🎧 Connessione server attiva · attendo i campioni audio (non E2EE)');
 }
 function retryListenAfterReconnect(){
   if(!listeningTo)return;
@@ -1826,7 +1828,7 @@ function retryListenAfterReconnect(){
   requestAudioRelayFallback(listeningTo);
 }
 function closeAudioRelayPlayback(notifyServer=false){
-  cancelAudioRelayFallback();
+  clearRelayPacketWatch();cancelAudioRelayFallback();
   if(notifyServer && listeningTo && (zyroRelaySubscribed||zyroRelayRequested))
     wsSend({type:'audio-relay-unsubscribe',to:listeningTo});
   zyroRelaySubscribed=false;zyroRelayRequested=false;
@@ -1861,7 +1863,7 @@ function handleAudioRelayPacket(m){
     const now=r.ctx.currentTime;
     if(r.nextTime<now+.12||r.nextTime>now+1)r.nextTime=now+.17;
     source.start(r.nextTime);r.nextTime+=buffer.duration;
-    if(!r.started){r.started=true;setAudioListenState('🎧 Audio in diretta tramite server (non E2EE)');}
+    if(!r.started){r.started=true;clearRelayPacketWatch();const player=$('remoteAudio');if(r.ctx.state==='running'&&!player.paused)setAudioListenState('🎧 Campioni audio ricevuti tramite server (non E2EE)');else setAudioListenState('🎧 Campioni ricevuti · tocca Riproduci audio (non E2EE)');}
   }catch(error){
     console.warn('Audio relay playback issue:',error?.name||'unknown');
   }
@@ -4410,7 +4412,7 @@ preview.addEventListener('play',()=>{play.innerHTML=glyph(pauseArt);play.setAttr
 for(const event of ['pause','ended'])preview.addEventListener(event,()=>{play.innerHTML=glyph(playArt);play.setAttribute('aria-label','Ascolta anteprima');});
 const middle=el('div',null,'zv2120-middle'),wave=el('div',null,'zv2120-wave');
 wave.setAttribute('aria-hidden','true');
-for(let i=0;i<24;i++){const bar=el('i');bar.style.setProperty('--h',String(6+((i*13)%20))+'px');bar.style.setProperty('--i',String(i));wave.append(bar);}
+for(let i=0;i<24;i++){const bar=el('i');bar.style.setProperty('--h','3px');bar.style.setProperty('--i',String(i));wave.append(bar);}
 middle.append(wave,status);panel.append(discard,play,middle,preview,stop,send);panel.hidden=true;form.append(panel);
 const css=el('style');css.textContent=
 'html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm{display:grid!important;grid-template-columns:minmax(0,1fr) 40px 40px auto!important;gap:5px!important;align-items:center!important;}'+
@@ -4421,8 +4423,12 @@ const css=el('style');css.textContent=
 '.zv2119-reaction{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2147482000;}.zv2119-reaction span{font-size:76px;line-height:1;filter:drop-shadow(0 5px 16px #45529533);animation:zv2119Pop 1.5s ease both;}@keyframes zv2119Pop{0%{opacity:0;transform:scale(.45) translateY(18px)}20%{opacity:1;transform:scale(1.12)}40%{transform:scale(.96) rotate(-8deg)}65%{transform:scale(1.05) rotate(5deg)}85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.85) translateY(-30px)}}@media(prefers-reduced-motion:reduce){.zv2119-reaction span{animation:none}}';
 css.textContent+="\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm #zyroVoiceMic2119{display:grid!important;place-items:center!important;background:linear-gradient(145deg,#e4f2ff,#e6defb)!important;border:1px solid #cad4ef!important;color:#425fa8!important;box-shadow:none!important;border-radius:14px!important;}\n#zyroVoiceMic2119 svg{width:24px;height:24px;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm.zv2120-recording{display:block!important;padding:5px!important;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>:not(.zv2119-record){display:none!important;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm .zv2119-record:not([hidden]){display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;background:linear-gradient(140deg,#f6fbff,#e9e4fc)!important;border:1px solid #d5d9ee!important;border-radius:18px!important;padding:9px!important;min-height:54px!important;color:#3b4a81!important;}\nhtml[data-theme] body #appScreen #chatsView #chatConversation #chatForm .zv2119-record button{flex:none!important;display:grid;place-items:center!important;width:40px!important;height:40px!important;min-height:40px!important;min-width:40px!important;border-radius:50%!important;padding:0!important;margin:0!important;border:1px solid #cdd7ec!important;box-shadow:none!important;background:#fff!important;color:#4b578e!important;-webkit-text-fill-color:#4b578e!important;}\nhtml[data-theme] body #appScreen #chatConversation #chatForm .zv2119-record button[hidden],#chatConversation #chatForm .zv2119-record audio{display:none!important;}\nhtml[data-theme] body #appScreen #chatConversation #chatForm .zv2119-record button.zv2120-stop{background:#ffedf3!important;color:#b83860!important;-webkit-text-fill-color:#b83860!important;border-color:#efc7d7!important;}\nhtml[data-theme] body #appScreen #chatConversation #chatForm .zv2119-record button.zv2120-send{background:linear-gradient(140deg,#237ab6,#6352b9)!important;color:white!important;-webkit-text-fill-color:white!important;border:0!important;}\n#chatForm .zv2119-record svg{width:23px;height:23px;}\n.zv2120-middle{display:grid;gap:3px;flex:1;min-width:0;}\n#chatConversation .zv2120-middle p{font-size:11px!important;line-height:1.3!important;font-variant-numeric:tabular-nums;white-space:normal!important;margin:0!important;}\n.zv2120-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:28px;overflow:hidden;}\n.zv2120-wave i{display:block;width:3px;min-width:2px;height:var(--h);border-radius:3px;background:linear-gradient(#3da5d0,#7056b4);transform-origin:center;}\n.zv2119-record[data-phase=\"recording\"] .zv2120-wave i{animation:zv2120Wave .68s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-45ms);}\n@keyframes zv2120Wave{from{transform:scaleY(.28)}to{transform:scaleY(1)}}\n.zv2119-reaction.zv2120-rain{position:fixed;inset:auto;display:block;overflow:hidden;pointer-events:none;z-index:2147482000;}\n.zv2119-reaction.zv2120-rain span{position:absolute;bottom:-48px;left:var(--x);font-size:var(--size);line-height:1;opacity:0;animation:zv2120Rise var(--duration) cubic-bezier(.16,.67,.38,1) var(--delay) both;will-change:transform,opacity;filter:drop-shadow(0 3px 6px #485aa233);}\n@keyframes zv2120Rise{0%{opacity:0;transform:translate(0,10px) scale(.65) rotate(-12deg)}12%{opacity:1}72%{opacity:1}100%{opacity:0;transform:translate(var(--drift),calc(-1 * var(--height))) scale(1.05) rotate(15deg)}}\n@media(prefers-reduced-motion:reduce){.zv2119-record .zv2120-wave i{animation:none!important;}.zv2119-reaction.zv2120-rain span{bottom:42%;opacity:1;animation:none!important;}}\n";
 document.head.append(css);
+const liveStyle=el('style');liveStyle.textContent='#chatConversation .zv2119-record .zv2120-wave i{animation:none!important;transform:none!important;transition:height 80ms linear;height:var(--h,3px)!important;}';document.head.append(liveStyle);
 let session=null,serial=0,visual=null;
-function release(s){clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(s.url)URL.revokeObjectURL(s.url);}
+function stopVoiceMeter(s){if(s.meterFrame!=null)cancelAnimationFrame(s.meterFrame);s.meterFrame=null;try{s.meterSource?.disconnect();}catch{}if(s.meterCtx)void s.meterCtx.close().catch(()=>{});s.meterCtx=null;s.meterSource=null;}
+function prepareVoiceMeter(s){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;s.meterCtx=new AC();void s.meterCtx.resume().catch(()=>{});}catch{}}
+function startVoiceMeter(s){try{const ctx=s.meterCtx;if(!ctx)return;const analyser=ctx.createAnalyser();analyser.fftSize=1024;const source=ctx.createMediaStreamSource(s.stream);s.meterSource=source;source.connect(analyser);const data=new Float32Array(analyser.fftSize),bars=[...wave.children];let last=0;const levels=Array(bars.length).fill(3);const tick=t=>{if(!valid(s)||s.rec?.state!=='recording')return;if(t-last>=50){last=t;analyser.getFloatTimeDomainData(data);let energy=0;for(let i=0;i<data.length;i++)energy+=data[i]*data[i];const rms=Math.sqrt(energy/data.length);const level=Math.max(0,Math.min(1,(rms-.003)*9));levels.shift();levels.push(3+level*25);bars.forEach((bar,i)=>bar.style.setProperty('--h',levels[i].toFixed(1)+'px'));}s.meterFrame=requestAnimationFrame(tick);};s.meterFrame=requestAnimationFrame(tick);void ctx.resume().catch(()=>{});}catch{stopVoiceMeter(s);}}
+function release(s){stopVoiceMeter(s);clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(s.url)URL.revokeObjectURL(s.url);}
 function cancel(){const s=session;session=null;serial++;if(s){s.cancelled=true;if(s.rec?.state==='recording')try{s.rec.stop();}catch{}release(s);}preview.pause();preview.removeAttribute('src');preview.hidden=true;play.hidden=true;panel.hidden=true;form.classList.remove('zv2120-recording');panel.dataset.phase='';mic.disabled=false;send.disabled=false;}
 function valid(s){return session===s&&!s.cancelled&&current?.me?.id===s.owner&&chatRoom===s.room&&!document.hidden;}
 async function begin(){
@@ -4430,18 +4436,18 @@ async function begin(){
  const mime='audio/webm;codecs=opus';
  if(!window.MediaRecorder||!MediaRecorder.isTypeSupported(mime)||!navigator.mediaDevices?.getUserMedia){toast('Registrazione Opus non disponibile. Aggiorna Android System WebView.',true);return;}
  if(document.getElementById('zyroCallDialog1117')?.open||window.ZyroCalls1117?.isActive?.()){toast('Termina prima la chiamata.',true);return;}
- const s={owner:current.me.id,room:chatRoom,chunks:[],bytes:0,cancelled:false};session=s;mic.disabled=true;panel.hidden=false;form.classList.add('zv2120-recording');panel.dataset.phase='waiting';play.hidden=true;status.textContent='Microfono…';stop.hidden=true;send.hidden=true;preview.hidden=true;
+ const s={owner:current.me.id,room:chatRoom,chunks:[],bytes:0,cancelled:false};session=s;wave.querySelectorAll('i').forEach(bar=>bar.style.setProperty('--h','3px'));prepareVoiceMeter(s);mic.disabled=true;panel.hidden=false;form.classList.add('zv2120-recording');panel.dataset.phase='waiting';play.hidden=true;status.textContent='Microfono…';stop.hidden=true;send.hidden=true;preview.hidden=true;
  try{
   const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   if(!valid(s)){stream.getTracks().forEach(t=>t.stop());if(session===s)cancel();return;}s.stream=stream;
   s.rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});
   s.rec.ondataavailable=e=>{if(!valid(s)||!e.data.size)return;s.bytes+=e.data.size;if(s.bytes>220000){cancel();toast('Vocale troppo grande. Riprova con una registrazione più breve.',true);return;}s.chunks.push(e.data);};
   s.rec.onerror=()=>{if(session===s){cancel();toast('Registrazione interrotta.',true);}};
-  s.rec.onstop=()=>{clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(!valid(s))return;const blob=new Blob(s.chunks,{type:'audio/webm'});if(blob.size<100||blob.size>220000){cancel();toast('Vocale non valido. Riprova.',true);return;}s.blob=blob;s.url=URL.createObjectURL(blob);preview.src=s.url;preview.hidden=true;play.hidden=false;stop.hidden=true;send.hidden=false;panel.dataset.phase='preview';status.textContent='Vocale pronto · '+Math.min(25,Math.max(1,Math.round((Date.now()-s.started)/1000)))+' s';};
-  s.rec.start(250);s.started=Date.now();stop.hidden=false;panel.dataset.phase='recording';status.textContent='● 0:00 · HD';s.clock=setInterval(()=>{if(valid(s))status.textContent='● 0:'+String(Math.min(25,Math.floor((Date.now()-s.started)/1000))).padStart(2,'0')+' · HD';},250);s.timer=setTimeout(finish,25000);
+  s.rec.onstop=()=>{stopVoiceMeter(s);clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(!valid(s))return;const blob=new Blob(s.chunks,{type:'audio/webm'});if(blob.size<100||blob.size>220000){cancel();toast('Vocale non valido. Riprova.',true);return;}s.blob=blob;s.url=URL.createObjectURL(blob);preview.src=s.url;preview.hidden=true;play.hidden=false;stop.hidden=true;send.hidden=false;panel.dataset.phase='preview';status.textContent='Vocale pronto · '+Math.min(25,Math.max(1,Math.round((Date.now()-s.started)/1000)))+' s';};
+  s.rec.start(250);startVoiceMeter(s);s.started=Date.now();stop.hidden=false;panel.dataset.phase='recording';status.textContent='● 0:00 · HD';s.clock=setInterval(()=>{if(valid(s))status.textContent='● 0:'+String(Math.min(25,Math.floor((Date.now()-s.started)/1000))).padStart(2,'0')+' · HD';},250);s.timer=setTimeout(finish,25000);
  }catch(e){if(session===s){cancel();toast('Microfono non disponibile. Controlla i permessi Android.',true);}}
 }
-function finish(){const s=session;if(s?.rec?.state==='recording'){clearTimeout(s.timer);clearInterval(s.clock);stop.disabled=true;try{s.rec.stop();}finally{stop.disabled=false;}}}
+function finish(){const s=session;if(s?.rec?.state==='recording'){stopVoiceMeter(s);clearTimeout(s.timer);clearInterval(s.clock);stop.disabled=true;try{s.rec.stop();}finally{stop.disabled=false;}}}
 async function upload(){
  const s=session;if(!s?.blob||!valid(s)||s.sending)return;s.sending=true;send.disabled=true;status.textContent='Invio vocale…';
  try{
