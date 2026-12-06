@@ -1,7 +1,7 @@
 name: Recovery 2140 authorization checks
 on:
   push:
-    branches: [main, fix/zyro-recovery-2140, fix/zyro-recovery-consent-2142, fix/recovery-access-2143, fix/recovery-navigation-2145]
+    branches: [main, fix/zyro-recovery-2140, fix/zyro-recovery-consent-2142, fix/recovery-access-2143, fix/recovery-navigation-2145, fix/consent-announcements-2147]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check notification-channels.mjs && node --check server.mjs && node --check recovery-2140.mjs && node --test recovery-2140.test.mjs
+      - run: node --check notification-channels.mjs && node --check server.mjs && node --check recovery-2140.mjs && node --test recovery-2140.test.mjs announcements-2147.test.mjs
