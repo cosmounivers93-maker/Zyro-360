@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check notification-channels.mjs && node --check server.mjs && node --check recovery-2140.mjs && node --test recovery-2140.test.mjs announcements-2147.test.mjs
+      - run: node --check public/app.js && node --check announcements-2147.mjs && node --check notification-channels.mjs && node --check server.mjs && node --check recovery-2140.mjs && node --test recovery-2140.test.mjs announcements-2147.test.mjs
