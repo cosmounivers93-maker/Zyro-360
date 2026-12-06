@@ -4663,3 +4663,17 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
  document.head.append(style);
  setInterval(()=>{render();void poll();},1500);document.addEventListener('visibilitychange',()=>{last=0;void poll();});window.addEventListener('zyro:android-resume',()=>{last=0;void poll();});void poll();
 })();
+
+// Quick SOS copy only: the installed Android client injects this card after loading the web app.
+(function updateQuickSosExplanation(doc, Observer) {
+  const parent=doc.getElementById('sosRecipientsPanel');
+  if(!parent)return;
+  const previous='La configurazione non invia SOS. Su Android puoi anche aprire la tendina → Modifica e aggiungere ZYRO SOS.';
+  const replacement='Con SOS rapido attivo, ogni volta che tocchi ZYRO SOS nella tendina Android, l’app si apre e avvia subito l’invio dell’SOS ai contatti autorizzati. Per aggiungere il pulsante, apri la tendina → Modifica.';
+  const refresh=()=>{
+    const note=parent.querySelector('#zyroQuickSos2006 > small');
+    if(note&&note.textContent===previous)note.textContent=replacement;
+  };
+  refresh();
+  new Observer(refresh).observe(parent,{childList:true});
+})(document, MutationObserver);
