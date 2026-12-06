@@ -1651,7 +1651,7 @@ app.get('/api/push/android/status',requireAuth,(req,res)=>{
   const devices=fcmEntriesFor(req.user.id);
   res.json({ok:true,firebaseConfigured:fcmReady,
     linkedToCurrentSession:Boolean(session&&devices.some(x=>x.session===session)),
-    devices:devices.length,callNotificationsLinked:Boolean(session&&devices.some(x=>x.session===session&&['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107'].includes(x.channels)))});
+    devices:devices.length,callNotificationsLinked:Boolean(session&&devices.some(x=>x.session===session&&['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(x.channels)))});
 });
 // The browser and Android must keep separate device registrations.
 function registerAndroidDevice(req,res){
@@ -1667,7 +1667,7 @@ function registerAndroidDevice(req,res){
   // A phone moving between accounts must not continue receiving old accounts' alerts.
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
-  const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107'].includes(previous?.channels)?previous.channels:'legacy'};
+  const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(previous?.channels)?previous.channels:'legacy'};
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels});
@@ -2631,7 +2631,7 @@ const voiceHttp=createHttpCalls({
    catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));return false;}
   };
   await Promise.allSettled(entries.map(async entry=>{
-   const native=['zyro-v2010','zyro-v2107'].includes(entry.channels);
+   const native=['zyro-v2010','zyro-v2107','zyro-v2151'].includes(entry.channels);
    if(native)modern++;
    if(await send(entry,!native))accepted++;
    // Only the new client can acknowledge actual native posting.
@@ -2655,7 +2655,7 @@ app.post('/api/push/android/call-receipt',requireAuth,(req,res)=>{
  const id=req.body?.id;
  if(typeof id!=='string'||id.length>64||!voiceHttp.isRingingFor(req.user.id,id))return res.status(404).json({error:'Chiamata non disponibile.'});
  const sid=getCookie(req,'cs_session'),session=sid&&hash(sid),receipts=callNoticeReceipts.get(id);
- if(!receipts||!fcmEntriesFor(req.user.id).some(e=>e.session===session&&['zyro-v2010','zyro-v2107'].includes(e.channels)))return res.status(403).json({error:'Dispositivo non registrato.'});
+ if(!receipts||!fcmEntriesFor(req.user.id).some(e=>e.session===session&&['zyro-v2010','zyro-v2107','zyro-v2151'].includes(e.channels)))return res.status(403).json({error:'Dispositivo non registrato.'});
  if(!receipts.has(session)){receipts.add(session);console.info('[ZYRO CALL PUSH RECEIPT] Android notification posted');}
  res.json({ok:true});
 });
