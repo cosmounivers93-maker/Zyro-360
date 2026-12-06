@@ -4,7 +4,7 @@ import {advancedTheftAccess} from './pick-advanced-access.mjs';
 import {notificationProfile,callPushPayload} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
-import {installRecovery2140} from './recovery-2140.mjs';
+import {installRecovery2140,recoveryEntitled} from './recovery-2140.mjs';
 import {createGoogleFlow} from './google-auth-flow.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
 import {installPrioritySupport} from './priority-support.mjs';
@@ -2455,9 +2455,9 @@ const pickRemoteCooldown=new Map();
 // Recovery pilot remains off until the paired Android release and consent checks are verified.
 const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
  sessionKey:req=>hash(getCookie(req,'cs_session')||''),
- verifyPassword,fcmEntriesFor,familyActive,sharedCircle,privateContactBlocked,mayViewSharedGps,save,
+ verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isAdmin,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,
  enabled:()=>process.env.ZYRO_RECOVERY2140_ENABLED==='true',
- pilotOwner:u=>isOwner(u),
+ pilotOwner:u=>recoveryEntitled(u,isAdmin,premiumActive),
  notify:(id,body)=>sendFcm([id],'ZYRO 360 • Recupero dispositivo',body,'recovery-consent'),
  push:async(deviceToken,id)=>{
   if(!fcmReady)throw Error('FCM non disponibile');

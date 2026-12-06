@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {installRecovery2140} from './recovery-2140.mjs';
+import {installRecovery2140,recoveryEntitled} from './recovery-2140.mjs';
 test('recovery is opt-in, device-bound, one-shot, revocable and scoped to existing location sharing',async()=>{
  const routes=new Map(),app={get:(p,...h)=>routes.set('GET '+p,h),post:(p,...h)=>routes.set('POST '+p,h)};
  const owner={id:'a',name:'A',sharing:true},friend={id:'b',name:'B'},stranger={id:'c',name:'C'};
@@ -47,4 +47,13 @@ test('recovery is opt-in, device-bound, one-shot, revocable and scoped to existi
  await post('config',owner,'second-session',{enabled:false});
  assert.equal((await post('consume',owner,'phone-session',{id:deliveries[1][1]})).body.ok,false);
  assert.equal((await get('state',friend,'friend')).body.targets.length,0);
+});
+
+test('2143: recovery is free for current staff and paid for ordinary accounts',()=>{
+ const admin=u=>u.role==='creator'||u.role==='admin',premium=u=>u.paid===true;
+ for(const role of ['creator','admin'])assert.equal(recoveryEntitled({role},admin,premium),true);
+ assert.equal(recoveryEntitled({role:'user',paid:true},admin,premium),true);
+ assert.equal(recoveryEntitled({role:'user',paid:false},admin,premium),false);
+ assert.equal(recoveryEntitled({role:'admin',bannedAt:123},admin,premium),false);
+ assert.equal(recoveryEntitled(null,admin,premium),false);
 });
