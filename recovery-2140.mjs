@@ -10,7 +10,7 @@ export function installRecovery2140(app,d){
  const record=u=>u?.recovery2140;
  const grants=u=>(record(u)?.grants||[]).filter(g=>Number.isFinite(g.acceptedAt)&&g.acceptedAt>0);
  const invitations=u=>(record(u)?.invitations||[]).filter(i=>i.expires>now()&&i.status==='pending');
- const notify=(id,text)=>{if(typeof d.notify==='function')Promise.resolve(d.notify(id,text)).catch(()=>{});};
+ const notify=async(id,text)=>{try{const r=typeof d.notify==='function'?await d.notify(id,text):null;return {attempted:Number(r?.attempted)||0,accepted:Number(r?.accepted)||0};}catch{return {attempted:0,accepted:0};}};
  const device=u=>{const r=record(u);return r&&safe(u)&&pilotOwner(u)?fcmEntriesFor(u.id).find(e=>e.session===r.session&&hash(e.token)===r.tokenHash):null;};
  const gate=(req,res,next)=>enabled()?next():res.status(503).json({error:'Recupero Zyro non ancora disponibile.'});
  const password=(req,res)=>{const p=req.body?.password;let verified=false;try{verified=typeof p==='string'&&p.length>=1&&p.length<=256&&verifyPassword(p,req.user);}catch{}if(!verified){res.status(403).json({error:'Conferma la password del tuo account.'});return false;}return true;};
@@ -40,7 +40,7 @@ export function installRecovery2140(app,d){
   fixes.delete(u.id);save();res.json({ok:true});
  });
  // Mutual consent: either participant may request; the other must accept.
- app.post('/api/recovery2140/invite',requireAuth,gate,limit,(req,res)=>{
+ app.post('/api/recovery2140/invite',requireAuth,gate,limit,async(req,res)=>{
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],h=db.users[b.helperId],r=record(u);
   if(!device(u)||!peer(u,h)||![u.id,h.id].includes(a.id)||!['location','ring','lock'].every(k=>typeof b[k]==='boolean')||!(b.location||b.ring||b.lock)||(b.ring&&!r.ring)||(b.lock&&!r.lock))return res.status(403).json({error:'Recupero o autorizzazioni non disponibili.'});
   if(a.id===u.id&&r.session!==sessionKey(req))return res.status(403).json({error:'Invia la richiesta dal telefono registrato.'});
@@ -51,8 +51,16 @@ export function installRecovery2140(app,d){
   if(pending.length>=30||now()-(r.lastInviteAt||0)<10000)return res.status(429).json({error:'Attendi prima di inviare un’altra richiesta.'});
   const i={id:token(16),helper:h.id,from:a.id,to,location:b.location,ring:b.ring,lock:b.lock,expires:now()+86400000,status:'pending'};
   r.invitations=[...pending,i];r.lastInviteAt=now();save();
-  notify(to,String(a.name||'Un contatto').slice(0,60)+' ti chiede il consenso per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
-  res.json({ok:true});
+  const delivery=await notify(to,String(a.name||'Un contatto').slice(0,60)+' ti chiede il consenso per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
+  res.json({ok:true,delivery});
+ });
+ app.post('/api/recovery2140/remind',requireAuth,gate,limit,async(req,res)=>{
+  const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u),i=invitations(u).find(x=>x.id===b.id);
+  if(!i||i.from!==a.id||!device(u)||!peer(u,db.users[i.helper]))return res.status(403).json({error:'Richiesta non disponibile.'});
+  if(now()-(i.notifiedAt||i.expires-86400000)<60000)return res.status(429).json({error:'Attendi un minuto prima di reinviare la notifica.'});
+  i.notifiedAt=now();save();
+  const delivery=await notify(i.to,String(a.name||'Un contatto').slice(0,60)+' attende la tua risposta per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
+  res.json({ok:true,delivery});
  });
  app.post('/api/recovery2140/respond',requireAuth,gate,limit,(req,res)=>{
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u),i=invitations(u).find(x=>x.id===b.id),h=db.users[i?.helper];
@@ -65,7 +73,7 @@ export function installRecovery2140(app,d){
    r.grants=[...grants(u).filter(g=>g.id!==h.id),{id:h.id,location:i.location,ring:i.ring,lock:i.lock,acceptedAt:now()}];
   }
   r.invitations=invitations(u).filter(x=>x.id!==i.id);save();
-  notify(i.from,'Richiesta recupero dispositivo '+(b.decision==='accept'?'accettata':'rifiutata')+'.');
+  void notify(i.from,'Richiesta recupero dispositivo '+(b.decision==='accept'?'accettata':'rifiutata')+'.');
   res.json({ok:true});
  });
  app.post('/api/recovery2140/revoke',requireAuth,limit,(req,res)=>{
