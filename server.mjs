@@ -2405,6 +2405,19 @@ app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
     .catch(err=>console.error('[ZYRO push] chat:',err.message));
   const {voiceData,...publicMessage}=message;res.json({ok:true,message:publicMessage});
 });
+// A short-lived, session-bound handoff for a locally triggered native gesture.
+ // No microphone access or additional recipient permission is granted by this endpoint.
+const gestureAudioHandoffs=new Map();
+app.post('/api/sos/gesture-audio-handoff',requireAuth,(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const a=currentAlert(req.user.id),sid=getCookie(req,'cs_session');
+ const h=a&&gestureAudioHandoffs.get(a.id);
+ const allowed=!!(sid&&a?.kind==='sos'&&a.id===req.body?.alertId&&h&&h.expires>now()&&
+   h.userId===req.user.id&&h.session===hash(sid)&&a.recipients?.some(id=>sosAudioAccessFor(req.user,id)));
+ if(!allowed)return res.json({eligible:false});
+ gestureAudioHandoffs.delete(a.id);
+ res.json({eligible:true,alertId:a.id});
+});
 app.post('/api/sos/start', requireAuth, async (req,res) => {
  // Premium is enforced server-side. A UI claim or client flag never grants access.
  if (!premiumActive(req.user)) return res.status(402).json({error:'SOS non disponibile: serve un abbonamento ZYRO 360 attivo. Nessun avviso inviato. Per un pericolo reale chiama il 112.'});
@@ -2420,6 +2433,14 @@ app.post('/api/sos/start', requireAuth, async (req,res) => {
    (cached && now()-cached.updatedAt<120000 ? cached : null);
  if(pos)locations.set(req.user.id,pos);
  alert={id:token(12),userId:req.user.id,recipients,startedAt:now(),active:true,hasAudio:false,kind:'sos',address:null};
+ // Installed Shake and Back Tap clients both send source:'shake'. A fresh
+ // explicit audio grant and the triggering session are required for handoff.
+ const sid=getCookie(req,'cs_session');
+ if(req.body?.source==='shake'&&sid&&recipients.some(id=>sosAudioAccessFor(req.user,id))){
+   const id=alert.id;
+   gestureAudioHandoffs.set(id,{userId:req.user.id,session:hash(sid),expires:now()+30000});
+   const expiry=setTimeout(()=>gestureAudioHandoffs.delete(id),30000);expiry.unref();
+ }
  db.alerts[alert.id]=alert;save();refreshRelated(req.user.id);
  // An address is attempted only with explicit geocoder configuration; GPS works without it.
  const street=await sosAddressFor(pos);if(street){alert.address=street;save();refreshRelated(req.user.id);}
@@ -2440,6 +2461,7 @@ app.post('/api/sos/stop', requireAuth, (req,res) => {
   if (a?.kind === 'pickpocket') return res.status(403).json({error:'Per interrompere l’antifurto inserisci la password del proprietario.'});
   if (!a) return res.json({ok:true});
   a.active=false; a.hasAudio=false; a.endedAt=now();
+  gestureAudioHandoffs.delete(a.id);
   sosAudioRelaySubscribers.delete(req.user.id);
   if (!req.user.sharing) locations.delete(req.user.id);
   save(); refreshRelated(req.user.id);
