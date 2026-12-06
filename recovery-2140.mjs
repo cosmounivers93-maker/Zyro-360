@@ -24,9 +24,10 @@ export function installRecovery2140(app,d){
   const local=safe(u)&&pilotOwner(u)&&fcmEntriesFor(u.id).filter(e=>e.session===sid).length===1;
   const targets=[];if(device(u)&&r.session!==sid)targets.push(target(u,u));
   for(const other of Object.values(db.users))if(peer(other,u)&&device(other)&&grants(other).some(g=>g.id===u.id))targets.push(target(other,u));
-  const requests=[];for(const other of Object.values(db.users))if(device(other))for(const i of invitations(other))if((other.id===u.id||i.helper===u.id)&&related(other,db.users[i.helper]))requests.push({id:i.id,ownerId:other.id,helperId:i.helper,from:i.from,to:i.to,name:db.users[i.from]?.name||'Contatto',peerName:db.users[other.id===u.id?i.helper:other.id]?.name||'Contatto',location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,incoming:i.to===u.id,canAccept:peer(other,db.users[i.helper])});
-  const inviteable=device(u)?Object.values(db.users).filter(h=>related(u,h)).map(h=>({id:h.id,entitled:safe(h)})):[];
-  res.json({ok:true,inviteable,entitled:safe(u)&&pilotOwner(u),requests,requestable:Object.values(db.users).filter(other=>peer(other,u)&&device(other)&&!grants(other).some(g=>g.id===u.id)).map(other=>({id:other.id,name:other.name,ring:record(other).ring===true,lock:record(other).lock===true})),pilot:pilotOwner(u),local,active:!!device(u),onThisPhone:!!r&&r.session===sid,settings:r?{ring:r.ring,lock:r.lock,message:r.message,grants:grants(u).filter(g=>peer(u,db.users[g.id])),audit:r.audit||[]}:null,targets});
+  const requests=[];for(const other of Object.values(db.users))if(record(other))for(const i of invitations(other))if((other.id===u.id||i.helper===u.id)&&related(other,db.users[i.helper]))requests.push({id:i.id,ownerId:other.id,helperId:i.helper,from:i.from,to:i.to,name:db.users[i.from]?.name||'Contatto',peerName:db.users[other.id===u.id?i.helper:other.id]?.name||'Contatto',location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,incoming:i.to===u.id,canAccept:!!device(other)&&peer(other,db.users[i.helper]),deviceReady:!!device(other)});
+  const inviteable=safe(u)?Object.values(db.users).filter(h=>related(u,h)).map(h=>({id:h.id,entitled:safe(h)})):[];
+  const receivedGrants=Object.values(db.users).filter(other=>related(other,u)&&grants(other).some(g=>g.id===u.id)).map(other=>({id:other.id,name:other.name,available:!!device(other)&&peer(other,u)}));
+  res.json({ok:true,inviteable,receivedGrants,entitled:safe(u)&&pilotOwner(u),requests,requestable:Object.values(db.users).filter(other=>peer(other,u)&&device(other)&&!grants(other).some(g=>g.id===u.id)).map(other=>({id:other.id,name:other.name,ring:record(other).ring===true,lock:record(other).lock===true})),pilot:pilotOwner(u),local,active:!!device(u),onThisPhone:!!r&&r.session===sid,settings:r?{ring:r.ring,lock:r.lock,message:r.message,grants:grants(u).filter(g=>related(u,db.users[g.id])),audit:r.audit||[]}:null,targets});
  });
  app.post('/api/recovery2140/config',requireAuth,limit,(req,res)=>{
   const u=req.user,b=req.body||{};
@@ -38,6 +39,7 @@ export function installRecovery2140(app,d){
   if(typeof b.ring!=='boolean'||typeof b.lock!=='boolean'||typeof b.message!=='string'||b.message.length>160||!Array.isArray(b.grants)||b.grants.length>30)return res.status(400).json({error:'Configurazione non valida.'});
   if(b.grants.length)return res.status(400).json({error:'Invia una richiesta di consenso separata a ogni contatto.'});
   const old=record(u),same=old?.session===sid&&old.tokenHash===hash(entries[0].token);
+  if(device(u)&&old.session!==sid)return res.status(409).json({error:'Disabilita prima il dispositivo già registrato.'});
   u.recovery2140={session:sid,tokenHash:hash(entries[0].token),ring:b.ring,lock:b.lock,message:b.message.trim(),grants:same?grants(u).filter(g=>peer(u,db.users[g.id])).map(g=>({...g,ring:g.ring&&b.ring,lock:g.lock&&b.lock})).filter(g=>g.location||g.ring||g.lock):[],invitations:[],audit:old?.audit||[],lastAt:old?.lastAt||0};
   fixes.delete(u.id);save();res.json({ok:true});
  });
@@ -69,8 +71,9 @@ export function installRecovery2140(app,d){
  });
  app.post('/api/recovery2140/respond',requireAuth,gate,limit,(req,res)=>{
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u),i=invitations(u).find(x=>x.id===b.id),h=db.users[i?.helper];
-  if(!i||i.to!==a.id||!device(u)||!related(u,h)||!['accept','decline'].includes(b.decision))return res.status(403).json({error:'Richiesta non disponibile.'});
+  if(!i||i.to!==a.id||!related(u,h)||!['accept','decline'].includes(b.decision))return res.status(403).json({error:'Richiesta non disponibile.'});
   if(b.decision==='accept'){
+   if(!device(u))return res.status(409).json({error:'Il proprietario deve riattivare il dispositivo prima di accettare.'});
    if(!peer(u,h))return res.status(403).json({error:'Per accettare e usare il recupero serve l’abbonamento unico Zyro 360, salvo Creator e Admin.'});
    if(b.consent!==true||a.id===u.id&&r.session!==sessionKey(req))return res.status(403).json({error:'Conferma dal telefono registrato.'});
    if(!password(req,res))return;
