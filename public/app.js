@@ -4764,6 +4764,36 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
   color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #718ae8!important;font-size:13px!important;
  }
  #chatForm .zyro-compose-caption{display:block;min-width:0;white-space:normal;line-height:1.12;pointer-events:none}
+ /* Recording mode overrides the older ID-specific composer rules. */
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording{
+  display:block!important;grid-template-columns:none!important;grid-template-rows:none!important;
+  width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
+  padding:7px 8px max(7px,env(safe-area-inset-bottom))!important;gap:0!important;box-sizing:border-box!important;
+ }
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>#chatText,
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>.chat-photo-label,
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>#zyroVoiceMic2119,
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>#chatSend{
+  display:none!important;
+ }
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>.zv2119-record:not([hidden]){
+  display:flex!important;position:relative!important;flex-wrap:nowrap!important;align-items:center!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;min-height:58px!important;height:auto!important;
+  margin:0!important;padding:8px!important;gap:8px!important;box-sizing:border-box!important;
+  border-radius:20px!important;background:linear-gradient(140deg,#f6fbff,#e9e4fc)!important;
+  overflow:hidden!important;
+ }
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>.zv2119-record>.zv2120-middle{
+  flex:1 1 0%!important;min-width:0!important;width:auto!important;overflow:hidden!important;
+ }
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>.zv2119-record>button[hidden],
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>.zv2119-record[hidden]{
+  display:none!important;
+ }
+ @media(max-width:350px){
+  html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm.zv2120-recording>.zv2119-record:not([hidden]){gap:5px!important;padding:5px!important;}
+ }
+
  html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording)>:is(.chat-photo-label,#zyroVoiceMic2119,#chatSend)>svg{
   width:21px!important;height:21px!important;flex:0 0 21px!important;pointer-events:none;
  }
