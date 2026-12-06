@@ -1672,31 +1672,30 @@ function makePeer(remoteId,send){
   peer.onicecandidate=e=>{if(e.candidate)wsSend({type:'rtc',to:remoteId,signal:{kind:'candidate',candidate:e.candidate.toJSON()}});};
   peer.onconnectionstatechange=()=>{
     if(peer.connectionState==='connected' && listeningTo===remoteId){
-      cancelAudioRelayFallback();
-      closeAudioRelayPlayback(true);
+      if(zyroRelayRequested||peers.get(remoteId)!==peer)return;
       const received=peer._zyroIncomingStream;
       if(received){
         const audio=$('remoteAudio');audio.srcObject=received;
         audio.play().catch(()=>toast('Tocca ▶ nel lettore per ascoltare l’audio.'));
       }
-      setAudioListenState('🎧 Audio in diretta collegato (WebRTC)');
-    }else if(peer.connectionState==='failed' && listeningTo===remoteId){
+      setAudioListenState('🎧 Collegamento WebRTC · verifica ricezione audio…');
+      scheduleAudioRelayFallback(remoteId);
+    }else if(peer.connectionState==='failed' && listeningTo===remoteId && peers.get(remoteId)===peer){
       requestAudioRelayFallback(remoteId);
     }
-    if(['failed','closed'].includes(peer.connectionState)){peer.close();peers.delete(remoteId);}
+    if(['failed','closed'].includes(peer.connectionState)&&peers.get(remoteId)===peer){peers.delete(remoteId);peer.close();}
   };
   peer.ontrack=ev=>{
-    if(listeningTo!==remoteId)return;
+    if(listeningTo!==remoteId||zyroRelayRequested||peers.get(remoteId)!==peer)return;
     // ontrack fires at SDP negotiation, sometimes before ICE has a network
     // connection. Keep the fallback timer alive until connectionState=connected.
     peer._zyroIncomingStream=ev.streams[0]||new MediaStream([ev.track]);
     $('audioDock').classList.remove('hidden');
     if(peer.connectionState==='connected'){
-      cancelAudioRelayFallback();
-      closeAudioRelayPlayback(true);
       const audio=$('remoteAudio');audio.srcObject=peer._zyroIncomingStream;
       audio.play().catch(()=>toast('Tocca ▶ nel lettore per ascoltare l’audio.'));
-      setAudioListenState('🎧 Audio in diretta collegato (WebRTC)');
+      setAudioListenState('🎧 Collegamento WebRTC · verifica ricezione audio…');
+      scheduleAudioRelayFallback(remoteId);
     }else{
       setAudioListenState('🎧 Traccia rilevata · attendo connessione o alternativa server...');
     }
@@ -1709,6 +1708,7 @@ async function listenTo(remoteId){
   if(!current?.alerts.some(a=>a.userId===remoteId&&a.hasAudio)){toast('Microfono non disponibile in questo momento.',true);return;}
   if(!socket||socket.readyState!==WebSocket.OPEN){toast('Server audio non connesso: riapri l’app e riprova.',true);return;}
   stopListening();listeningTo=remoteId;
+  const player=$('remoteAudio');player.muted=false;player.volume=1;
   $('audioDock').classList.remove('hidden');
   // Prime the fallback AudioContext while the receiver's tap gesture is still
   // active. Android WebView may otherwise suspend context creation later.
@@ -1724,7 +1724,7 @@ async function listenTo(remoteId){
 async function handleRTC(remoteId,signal){
   if(!signal || !['offer','answer','candidate'].includes(signal.kind))return;
   if(signal.kind==='offer'){
-    if(listeningTo!==remoteId)return;
+    if(listeningTo!==remoteId||zyroRelayRequested)return;
     let p=peers.get(remoteId);if(p){p.close();peers.delete(remoteId);}p=makePeer(remoteId,false);
     await p.setRemoteDescription(new RTCSessionDescription(signal.sdp));
     const answer=await p.createAnswer();await p.setLocalDescription(answer);
@@ -1745,6 +1745,18 @@ function stopListening(){cancelAudioRelayFallback();closeAudioRelayPlayback(true
 // by the server, in RAM, and are not stored or logged. Audio is NOT E2EE.
 let zyroRelaySender=null,zyroRelayListener=null,zyroRelayTimer=null,zyroRelaySubscribed=false;
 let zyroRelaySequence=0;
+let zyroRelayRequested=false;
+let zyroAudioCheckGeneration=0;
+function sosReceivedAudioPackets(report){
+  let count=0,known=false;
+  report?.forEach(item=>{
+    if(item.type==='inbound-rtp'&&(item.kind==='audio'||item.mediaType==='audio')){
+      if(Number.isFinite(item.packetsReceived)){count+=item.packetsReceived;known=true;}
+      else if(Number.isFinite(item.bytesReceived)){count+=item.bytesReceived;known=true;}
+    }
+  });
+  return known?count:null;
+}
 function setAudioListenState(text){
   const label=$('audioDock')?.querySelector('span');
   if(label)label.textContent=text;
@@ -1752,35 +1764,56 @@ function setAudioListenState(text){
 function cancelAudioRelayFallback(){
   if(zyroRelayTimer!==null)clearTimeout(zyroRelayTimer);
   zyroRelayTimer=null;
+  ++zyroAudioCheckGeneration;
 }
 function scheduleAudioRelayFallback(owner){
   cancelAudioRelayFallback();
-  zyroRelayTimer=setTimeout(()=>{
+  const generation=zyroAudioCheckGeneration;
+  zyroRelayTimer=setTimeout(async()=>{
     zyroRelayTimer=null;
-    if(listeningTo!==owner)return;
+    if(listeningTo!==owner||zyroRelayRequested||generation!==zyroAudioCheckGeneration)return;
     const p=peers.get(owner);
-    if(p?.connectionState==='connected')return;
+    if(p?.connectionState==='connected'&&p._zyroIncomingStream){
+      let packets=null;
+      try{packets=sosReceivedAudioPackets(await p.getStats());}catch{}
+      if(listeningTo!==owner||zyroRelayRequested||generation!==zyroAudioCheckGeneration||peers.get(owner)!==p)return;
+      if(packets===null){
+        setAudioListenState('🎧 WebRTC collegato · verifica il volume multimediale');
+        return;
+      }
+      if(packets>0){
+        setAudioListenState('🎧 Audio WebRTC ricevuto · verifica il volume');
+        return;
+      }
+    }
     requestAudioRelayFallback(owner);
   },6500);
 }
 function requestAudioRelayFallback(owner){
-  if(listeningTo!==owner||zyroRelaySubscribed)return;
+  if(listeningTo!==owner||zyroRelaySubscribed||zyroRelayRequested)return;
   if(!wsSend({type:'audio-relay-subscribe',to:owner})){
     setAudioListenState('⚠ Server scollegato. Riprova quando Internet torna disponibile.');
     return;
   }
+  zyroRelayRequested=true;
+  cancelAudioRelayFallback();
+  const p=peers.get(owner);
+  if(p){peers.delete(owner);p.close();}
+  pendingIce.delete(owner);
+  try{
+    const r=ensureAudioRelayPlayback(),player=$('remoteAudio');
+    if(player.srcObject!==r.sink.stream)player.srcObject=r.sink.stream;
+    void r.ctx.resume().catch(()=>{});
+    void player.play().catch(()=>{});
+  }catch{}
   setAudioListenState('🎧 Collegamento alternativo al server in corso...');
 }
 function handleAudioRelayStatus(m){
-  if(listeningTo!==m.owner)return;
+  if(listeningTo!==m.owner||!zyroRelayRequested)return;
   if(m.active!==true){
+    zyroRelayRequested=false;zyroRelaySubscribed=false;
     setAudioListenState('⚠ Audio non raggiungibile: '+String(m.reason||'connessione non disponibile').slice(0,125));
     toast('L’audio SOS non è ancora collegato. Verifica il microfono dell’altro telefono.',true);
-    return;
-  }
-  if(peers.get(m.owner)?.connectionState==='connected'){
-    // WebRTC won the race: do not start a second unneeded connection.
-    wsSend({type:'audio-relay-unsubscribe',to:m.owner});
     return;
   }
   zyroRelaySubscribed=true;
@@ -1788,15 +1821,15 @@ function handleAudioRelayStatus(m){
 }
 function retryListenAfterReconnect(){
   if(!listeningTo)return;
-  zyroRelaySubscribed=false;
+  zyroRelaySubscribed=false;zyroRelayRequested=false;
   setAudioListenState('🎧 Riconnessione al server in corso...');
   requestAudioRelayFallback(listeningTo);
 }
 function closeAudioRelayPlayback(notifyServer=false){
   cancelAudioRelayFallback();
-  if(notifyServer && listeningTo && zyroRelaySubscribed)
+  if(notifyServer && listeningTo && (zyroRelaySubscribed||zyroRelayRequested))
     wsSend({type:'audio-relay-unsubscribe',to:listeningTo});
-  zyroRelaySubscribed=false;
+  zyroRelaySubscribed=false;zyroRelayRequested=false;
   const r=zyroRelayListener;zyroRelayListener=null;
   if(r)void r.ctx.close().catch(()=>{});
 }
@@ -4677,3 +4710,36 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
   refresh();
   new Observer(refresh).observe(parent,{childList:true});
 })(document, MutationObserver);
+
+// Chat composer alignment: presentation only, no changes to message submission or recording.
+;(()=>{
+ const style=document.createElement('style');style.id='zyro-chat-composer-compact';
+ style.textContent=`
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording){
+  display:grid!important;grid-template-columns:minmax(0,1fr) 44px 44px 58px!important;
+  align-items:center!important;gap:6px!important;padding:8px 8px max(8px,env(safe-area-inset-bottom))!important;
+  min-height:0!important;box-sizing:border-box!important;width:100%!important;
+ }
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording)>#chatText{
+  width:100%!important;min-width:0!important;height:46px!important;min-height:46px!important;
+  margin:0!important;padding:0 10px!important;border-radius:16px!important;font-size:15px!important;box-sizing:border-box!important;
+ }
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording)>.chat-photo-label,
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording)>#zyroVoiceMic2119,
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording)>#chatSend{
+  display:grid!important;place-items:center!important;height:46px!important;min-height:46px!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;
+  border-radius:14px!important;box-sizing:border-box!important;align-self:center!important;
+ }
+ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording)>#chatSend{
+  font-size:13px!important;font-weight:750!important;white-space:nowrap!important;
+ }
+ @media(max-width:350px){
+  html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording){
+   grid-template-columns:minmax(0,1fr) 42px 42px 54px!important;gap:4px!important;padding-left:6px!important;padding-right:6px!important;
+  }
+  html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatForm:not(.zv2120-recording)>#chatText{font-size:14px!important;padding:0 8px!important;}
+ }
+ `;
+ document.head.append(style);
+})();
