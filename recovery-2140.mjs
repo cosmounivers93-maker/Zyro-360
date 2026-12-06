@@ -22,7 +22,7 @@ export function installRecovery2140(app,d){
   const targets=[];if(device(u)&&r.session!==sid)targets.push(target(u,u));
   for(const other of Object.values(db.users))if(peer(other,u)&&device(other)&&grants(other).some(g=>g.id===u.id))targets.push(target(other,u));
   const requests=[];for(const other of Object.values(db.users))if(device(other))for(const i of invitations(other))if((other.id===u.id||i.helper===u.id)&&peer(other,db.users[i.helper]))requests.push({id:i.id,ownerId:other.id,helperId:i.helper,from:i.from,to:i.to,name:db.users[i.from]?.name||'Contatto',peerName:db.users[other.id===u.id?i.helper:other.id]?.name||'Contatto',location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,incoming:i.to===u.id});
-  res.json({ok:true,requests,requestable:Object.values(db.users).filter(other=>peer(other,u)&&device(other)&&!grants(other).some(g=>g.id===u.id)).map(other=>other.id),pilot:pilotOwner(u),local,active:!!device(u),onThisPhone:!!r&&r.session===sid,settings:r?{ring:r.ring,lock:r.lock,message:r.message,grants:grants(u).filter(g=>peer(u,db.users[g.id])),audit:r.audit||[]}:null,targets});
+  res.json({ok:true,requests,requestable:Object.values(db.users).filter(other=>peer(other,u)&&device(other)&&!grants(other).some(g=>g.id===u.id)).map(other=>({id:other.id,name:other.name,ring:record(other).ring===true,lock:record(other).lock===true})),pilot:pilotOwner(u),local,active:!!device(u),onThisPhone:!!r&&r.session===sid,settings:r?{ring:r.ring,lock:r.lock,message:r.message,grants:grants(u).filter(g=>peer(u,db.users[g.id])),audit:r.audit||[]}:null,targets});
  });
  app.post('/api/recovery2140/config',requireAuth,limit,(req,res)=>{
   const u=req.user,b=req.body||{};
