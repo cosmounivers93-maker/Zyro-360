@@ -1,11 +1,12 @@
 name: Invite friend 2164 checks
 on:
   push:
-    branches: [feat/invite-friend-2164, fix/invite-visible-2165]
+    branches: [feat/invite-friend-2164, fix/invite-visible-2165, feat/invite-design-2166]
   pull_request:
     paths:
       - public/app.js
       - public/index.html
+      - public/zyro-invite-2166.css
       - tests/invite-friend-2164.test.mjs
 jobs:
   checks:
