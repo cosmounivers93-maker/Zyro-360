@@ -36,12 +36,15 @@ export function notificationVisual2156(kind){
  const [icon,color]=Object.hasOwn(visual2156,kind)?visual2156[kind]:visual2156.general;
  return {icon:'zyro_notice_'+icon,color};
 }
-export function eventPushPayload2156(entry,title,body,kind,ttl){
+export function eventPushPayload2156(entry,title,body,kind,ttl,sender=null){
  const text={title:String(title).slice(0,100),body:String(body).slice(0,300)};
  const spec=notificationProfile(entry,kind);
  const modern=entry?.channels==='zyro-v2151'&&entry.visuals2156===true;
  const base={token:entry.token,android:{priority:'high',ttl},data:{kind,destination:'/'}};
- if(modern&&['chat','places','general'].includes(kind)){
+ const personal=modern&&entry.visuals2157===true&&sender&&typeof sender.id==='string'&&typeof sender.name==='string'&&typeof sender.recipientId==='string'&&['chat','places','journey'].includes(kind);
+ if(personal){
+  base.data={...base.data,...text,senderId:sender.id,senderName:sender.name.slice(0,60),recipientId:sender.recipientId};
+ }else if(modern&&['chat','places','general'].includes(kind)){
   base.data={...base.data,...text};
  }else{
   base.notification=text;

@@ -22,3 +22,13 @@ test('call fallback keeps the same sound, tag and expiry',()=>{
  assert.deepEqual(b,{...a,android:{...a.android,notification:{...a.android.notification,...notificationVisual2156('call')}}});
  assert.deepEqual(callPushPayload(e,c,'caller',100000),callPushPayload({...e,visuals2156:true},c,'caller',100000));
 });
+
+test('2157 personal avatar reference is capability-gated and never sent to older devices or emergency alerts',()=>{
+ const entry={token:'t',channels:'zyro-v2151',visuals2156:true,visuals2157:true},sender={id:'a',name:'Marco',recipientId:'b',avatar:'PRIVATE'};
+ for(const k of ['chat','places','journey']){
+  const v=eventPushPayload2156(entry,'Title','Body',k,600000,sender);
+  assert.equal(v.notification,undefined);assert.equal(v.data.senderId,'a');assert.equal(v.data.senderName,'Marco');assert.equal(v.data.recipientId,'b');assert.equal(v.data.avatar,undefined);
+  assert.equal(eventPushPayload2156({...entry,visuals2157:false},'Title','Body',k,600000,sender).data.senderId,undefined);
+ }
+ for(const k of ['sos','pickpocket','checkin']){const v=eventPushPayload2156(entry,'Title','Body',k,600000,sender);assert.ok(v.notification);assert.equal(v.data.senderId,undefined);}
+});

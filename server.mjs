@@ -169,7 +169,7 @@ function notifyJourneyProgress2116(j,owner,arrived){
  const title=arrived?'Destinazione raggiunta · Zyro 360':'Quasi a destinazione · Zyro 360';
  const targets=journeyAccepted2115(j),name=cleanText(owner.name,36);
  void sendEventPush([owner.id],title,arrived?'Hai raggiunto la destinazione.':'Hai quasi raggiunto la destinazione.','journey').catch(e=>console.warn('[journey owner push]',e.message));
- if(targets.length)void sendEventPush(targets,title,name+(arrived?' è arrivato a destinazione.':' ha quasi raggiunto la destinazione.'),'journey').catch(e=>console.warn('[journey recipient push]',e.message));
+ if(targets.length)void sendEventPush(targets,title,name+(arrived?' è arrivato a destinazione.':' ha quasi raggiunto la destinazione.'),'journey',owner).catch(e=>console.warn('[journey recipient push]',e.message));
 }
 function journeyAccessFor(ownerId,viewer){
  const j=db.journeys[ownerId];
@@ -1261,7 +1261,7 @@ function publishPlaceChat(event){
  if(!event)return;
  const {message,room,to,from}=event;
  for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
- void sendEventPush([to],message.placeInvite?'Invito I miei luoghi • Zyro 360':'Nuovo messaggio Zyro 360',message.placeInvite?cleanText(from.name,36)+' ti chiede di ricevere gli avvisi di un luogo. Apri la chat.':cleanText(from.name,36)+' ti ha inviato un messaggio.','chat').catch(e=>console.warn('[ZYRO place invite]',e.message));
+ void sendEventPush([to],message.placeInvite?'Invito I miei luoghi • Zyro 360':'Nuovo messaggio Zyro 360',message.placeInvite?cleanText(from.name,36)+' ti chiede di ricevere gli avvisi di un luogo. Apri la chat.':cleanText(from.name,36)+' ti ha inviato un messaggio.','chat',from).catch(e=>console.warn('[ZYRO place invite]',e.message));
 }
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
@@ -1323,7 +1323,7 @@ function presenceArrivals(owner,fix,t){
    if(!presenceEnabled()||!u?.sharing||!premiumActive(u)||!u.arrivalSharingEnabled||!p?.enabled||(exit?(p.departureAlerts!==true||p.lastDepartureAt!==t):p.lastArrivalAt!==t))continue;
    const targets=event.recipients.filter(id=>p.recipients.includes(id)&&placeAccepted(p,id)&&canPresenceContact(u.id,id));
    // Reuse the installed non-emergency audible/vibrating chat channel.
-   if(targets.length)await sendEventPush(targets,'Zyro 360 · I miei luoghi',cleanText(u.name,36)+(exit?' ha lasciato ':' è rientrato/a in ')+event.label+'.','places');
+   if(targets.length)await sendEventPush(targets,'Zyro 360 · I miei luoghi',cleanText(u.name,36)+(exit?' ha lasciato ':' è arrivato/a a ')+event.label+'.','places',u);
   }
  }).catch(e=>console.warn('[ZYRO places] push failed',e.message));
 }
@@ -1573,7 +1573,7 @@ function fcmEntriesFor(id) {
 // Delayed ordinary alerts remain useful after a temporary network outage.
 // Safety and journey alerts retain short lifetimes to avoid stale alarms.
 function eventPushTtl(kind){return kind==='sos'?300000:kind==='pickpocket'?120000:kind==='journey'?600000:kind==='places'?900000:3600000;}
-async function sendFcm(recipients,title,body,kind='general') {
+async function sendFcm(recipients,title,body,kind='general',sender=null) {
   if (!fcmReady) return {attempted:0,accepted:0};
   const targets=[...new Set(recipients)].filter(id=>db.users[id]&&!db.users[id].bannedAt);
   let attempted=0,accepted=0,dirty=false;
@@ -1584,7 +1584,7 @@ async function sendFcm(recipients,title,body,kind='general') {
     if(valid.length!==existing.length) {user.fcmTokens=valid;dirty=true;}
     for(const entry of valid) {
       attempted++;
-      jobs.push(firebaseAdmin.messaging().send(eventPushPayload2156(entry,title,body,kind,eventPushTtl(kind))).then(()=>{accepted++;}).catch(err=>{
+      jobs.push(firebaseAdmin.messaging().send(eventPushPayload2156(entry,title,body,kind,eventPushTtl(kind),sender&&db.users[sender.id]&&!db.users[sender.id].bannedAt?{id:sender.id,name:cleanText(db.users[sender.id].name,60),recipientId:userId}:null)).then(()=>{accepted++;}).catch(err=>{
         const code=String(err?.code||'');
         if(code==='messaging/registration-token-not-registered' || code==='messaging/invalid-registration-token') {
           user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==entry.token);
@@ -1662,12 +1662,25 @@ function registerAndroidDevice(req,res){
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
   const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(previous?.channels)?previous.channels:'legacy'};
-  if(registered.channels==='zyro-v2151'&&(req.body?.notificationVisuals==='zyro-v2156'||previous?.visuals2156===true))registered.visuals2156=true;
+  if(registered.channels==='zyro-v2151'&&(['zyro-v2156','zyro-v2157'].includes(req.body?.notificationVisuals)||previous?.visuals2156===true))registered.visuals2156=true;
+  if(registered.channels==='zyro-v2151'&&(req.body?.notificationVisuals==='zyro-v2157'||(!req.body?.notificationVisuals&&previous?.visuals2157===true)))registered.visuals2157=true;
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels});
 }
 app.post('/api/push/android/register',requireAuth,limit,registerAndroidDevice);
+ // Authenticated, no-cache avatar lookup. Never put photos or public image URLs into FCM.
+ app.get('/api/push/android/avatar/:senderId',requireAuth,limit,(req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  const id=req.params.senderId,viewer=req.user.id,owner=db.users[id];
+  if(req.query.recipient!==viewer||!owner||owner.bannedAt||viewer===id||!sharedCircle(viewer,id)||privateContactBlocked(req.user,owner))return res.sendStatus(404);
+  const a=owner.avatar;
+  if(typeof a!=='string'||a.length>150000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a))return res.sendStatus(404);
+  const b=Buffer.from(a.slice(a.indexOf(',')+1),'base64');
+  if(b.length<100||b.length>110000||b[0]!==255||b[1]!==216||b[2]!==255)return res.sendStatus(404);
+  res.type('image/jpeg').send(b);
+ });
+
 // Same authenticated registration contract, separate rate bucket for native capability sync.
 app.post('/api/push/android/native-register',requireAuth,limit,registerAndroidDevice);
 app.post('/api/push/android/unregister',requireAuth,limit,(req,res)=>{
@@ -1684,9 +1697,9 @@ async function notifyContacts(id,name,recipients=null,isTheft=false) {
       :`${name} ha attivato un SOS. Apri Zyro 360.`, isTheft?'pickpocket':'sos');
 }
 // Accepted by FCM/Web Push does not prove the receiver saw the alert.
-async function sendEventPush(recipients,title,body,kind='general') {
+async function sendEventPush(recipients,title,body,kind='general',sender=null) {
   const ids=[...new Set(recipients)].filter(id=>db.users[id]&&!db.users[id].bannedAt);
-  const fcm=await sendFcm(ids,title,body,kind);
+  const fcm=await sendFcm(ids,title,body,kind,sender);
   let attempted=fcm.attempted,accepted=fcm.accepted,dirty=false;
   if (configuredPush) {
     const calls=[];
@@ -1957,7 +1970,7 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
  for(const {id,message} of messages){
   for(const uid of [req.user.id,id])for(const sock of connections(uid))sendSocket(sock,{type:'chat-new',chatType:'direct',target:uid===id?req.user.id:id,from:req.user.id,fromName:req.user.name,messageId:message.id,at:message.at});
  }
- void sendEventPush(j.chatInviteRecipients,'Richiesta Accompagnami • Zyro 360',cleanText(req.user.name,36)+' ti ha inviato una richiesta in chat. Apri Zyro 360 per rispondere.','journey').catch(()=>{});
+ void sendEventPush(j.chatInviteRecipients,'Richiesta Accompagnami • Zyro 360',cleanText(req.user.name,36)+' ti ha inviato una richiesta in chat. Apri Zyro 360 per rispondere.','journey',req.user).catch(()=>{});
  res.json({ok:true,journey:publicJourney(j,req.user.id)});
 });
 // Only the invited authenticated user may accept or refuse a particular trip.
@@ -1983,7 +1996,7 @@ app.post('/api/journey/respond',requireAuth,limit,(req,res)=>{
  save();refreshRelated(ownerId);
  if(message)for(const uid of [req.user.id,ownerId])for(const sock of connections(uid))sendSocket(sock,{type:'chat-new',chatType:'direct',target:uid===ownerId?req.user.id:ownerId,from:req.user.id,fromName:req.user.name,messageId:message.id,at:message.at});
  void sendEventPush([ownerId],req.body.accept?'✅ Accompagnamento accettato':'Accompagnamento rifiutato',
-  `${req.user.name} ${req.body.accept?'ha accettato la tua richiesta Accompagnami. Puoi iniziare il percorso.':'ha rifiutato la richiesta Accompagnami.'}`,'journey');
+  `${req.user.name} ${req.body.accept?'ha accettato la tua richiesta Accompagnami. Puoi iniziare il percorso.':'ha rifiutato la richiesta Accompagnami.'}`,'journey',req.user);
  res.json({ok:true,accepted:req.body.accept,journey:publicJourney(j,req.user.id)});
 });
 // Consent and explicit departure are separate server-side transitions.
@@ -2003,7 +2016,7 @@ app.post('/api/journey/activate',requireAuth,limit,(req,res)=>{
  if(startFix2156&&now()-startFix2156.updatedAt<=60000&&startFix2156.accuracy<=60&&j.destinationPoint)j.progressStartMeters=metersBetween(startFix2156,j.destinationPoint);
  j.observedOutsideDestination=false;j.nearCount=0;j.lastNearAt=null;j.approachingAt=null;j.approachCount=0;j.lastApproachFixAt=null;
  save();refreshRelated(req.user.id);
- void sendEventPush(journeyAccepted2115(j),'Accompagnami avviato • Zyro 360',cleanText(req.user.name,36)+' ha iniziato il viaggio.','journey').catch(()=>{});
+ void sendEventPush(journeyAccepted2115(j),'Accompagnami avviato • Zyro 360',cleanText(req.user.name,36)+' ha iniziato il viaggio.','journey',req.user).catch(()=>{});
  res.json({ok:true,journey:publicJourney(j,req.user.id)});
 });
 app.post('/api/journey/end',requireAuth,(req,res)=>{
@@ -2019,7 +2032,7 @@ app.post('/api/journey/end',requireAuth,(req,res)=>{
   automatedAlert.active=false;automatedAlert.endedAt=now();
   for(const id of alertAudience(automatedAlert))for(const ws of connections(id))sendSocket(ws,{type:'sos-ended',userId:req.user.id});
  }
- save();refreshRelated(req.user.id);if(arrived){notifyJourneyProgress2116(j,req.user,true);return res.json({ok:true});}void sendEventPush(wasRequested?(j.chatInviteRecipients||[]).filter(id=>db.users[id]&&!db.users[id].bannedAt&&sharedCircle(req.user.id,id)&&!privateContactBlocked(req.user,db.users[id])&&journeyDecision(j,id)!=='declined'):journeyAccepted2115(j),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`,'journey');res.json({ok:true});
+ save();refreshRelated(req.user.id);if(arrived){notifyJourneyProgress2116(j,req.user,true);return res.json({ok:true});}void sendEventPush(wasRequested?(j.chatInviteRecipients||[]).filter(id=>db.users[id]&&!db.users[id].bannedAt&&sharedCircle(req.user.id,id)&&!privateContactBlocked(req.user,db.users[id])&&journeyDecision(j,id)!=='declined'):journeyAccepted2115(j),arrived?'✅ Sono arrivato/a':'Percorso interrotto',arrived?`${req.user.name} ha confermato l'arrivo a ${j.destination}.`:`${req.user.name} ha interrotto il percorso per ${j.destination}.`,'journey',req.user);res.json({ok:true});
 });
 app.post('/api/checkin/start',requireAuth,limit,(req,res)=>{
  if(!familyActive(req.user))return res.status(402).json({error:'Questa modalità richiede ZYRO Family.'});
@@ -2399,7 +2412,7 @@ app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
   for(const id of chat.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:req.params.type,target:req.params.type==='direct'?(id===req.user.id?req.params.target:req.user.id):req.params.target,from:req.user.id,fromName:req.user.name,messageId:message.id,at:t,...(quick?{quick}:{})});
   // Keep message contents private on the device lock screen.
   void sendEventPush(chat.members.filter(id=>id!==req.user.id),'💬 Nuovo messaggio Zyro 360',
-    `${req.user.name} ti ha inviato un messaggio.`,'chat')
+    `${req.user.name} ti ha inviato un messaggio.`,'chat',req.user)
     .catch(err=>console.error('[ZYRO push] chat:',err.message));
   const {voiceData,...publicMessage}=message;res.json({ok:true,message:publicMessage});
 });
