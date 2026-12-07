@@ -1,0 +1,26 @@
+name: Zyro - Città IP Creator
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'admin-network-area.mjs'
+      - 'test/admin-network-area.test.mjs'
+      - 'server.mjs'
+      - 'public/app.js'
+      - 'package.json'
+      - '.github/workflows/admin-network-area.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.mjs && node --check public/app.js
+      - run: node --test test/admin-network-area.test.mjs
+      - run: node --input-type=module -e "import geo from 'fast-geoip'; if(typeof geo.lookup!=='function')process.exit(1); await geo.lookup('8.8.8.8');"

@@ -505,6 +505,10 @@ function fmtAdminDate(n){return n?new Date(n).toLocaleString('it-IT'):'Non dispo
 const zyroAdminIcons1120={"person":"<circle cx=\"12\" cy=\"8\" r=\"3\"/><path d=\"M5 20v-2a7 7 0 0 1 14 0v2\"/>","id":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><circle cx=\"8\" cy=\"11\" r=\"2\"/><path d=\"M5 16h6m3-6h4m-4 4h4\"/>","pin":"<path d=\"M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/>","calendar":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M7 3v4m10-4v4M3 10h18\"/>","wifi":"<path d=\"M3 9a15 15 0 0 1 18 0M6 13a10 10 0 0 1 12 0m-9 4a5 5 0 0 1 6 0\"/><circle cx=\"12\" cy=\"20\" r=\".7\"/>","phone":"<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","layers":"<path d=\"m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5\"/>","login":"<path d=\"M11 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7M3 12h12m-4-4 4 4-4 4\"/>","crown":"<path d=\"m3 7 5 4 4-6 4 6 5-4-2 12H5L3 7Z\"/>","shield":"<path d=\"m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z\"/><path d=\"m9 12 2 2 4-4\"/>"};
 function zyroAdminIcon1120(key){return '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(zyroAdminIcons1120[key]||'')+'</svg>';}
 function zyroAdminMeta1120(label,value,key,code=false){return '<div class="zyro-admin-data-row"><span class="zyro-admin-data-icon">'+zyroAdminIcon1120(key)+'</span><small>'+escapeHtml(label)+'</small><'+(code?'code':'span')+' class="zyro-admin-data-value">'+escapeHtml(value||'Non disponibile')+'</'+(code?'code':'span')+'></div>';}
+function adminNetworkAreaLabel(area){
+ if(!area)return 'Non disponibile';
+ return [area.city||'Città non disponibile',area.region?'Regione '+area.region:null,area.country].filter(Boolean).join(' · ');
+}
 function renderAdminUsers(){
  const term=$('adminFilter').value.trim().toLowerCase();
  const users=adminUsersCache.filter(u=>Boolean(u.adminArchivedAt)===adminArchivedView).filter(u=>[u.name,u.email,u.id,u.profileId,u.lastLoginIp,u.registrationIp,u.lastDevice?.manufacturer,u.lastDevice?.model].some(v=>String(v||'').toLowerCase().includes(term)));
@@ -518,8 +522,10 @@ function renderAdminUsers(){
  ${zyroAdminMeta1120('ID profilo',u.profileId,'person',true)}
  ${zyroAdminMeta1120('ID interno',u.id,'id',true)}
  ${zyroAdminMeta1120('IP alla registrazione',u.registrationIp,'pin',true)}
+ ${current.me.isOwner===true?zyroAdminMeta1120('Città registrazione (stima IP)',adminNetworkAreaLabel(u.registrationArea),'pin'):''}
  ${zyroAdminMeta1120('Registrato il',fmtAdminDate(u.createdAt),'calendar')}
  ${zyroAdminMeta1120('Ultimo IP rilevato',u.lastLoginIp,'wifi',true)}
+ ${current.me.isOwner===true?zyroAdminMeta1120('Città ultimo accesso (stima IP)',adminNetworkAreaLabel(u.lastLoginArea),'pin'):''}
  ${zyroAdminMeta1120('Dispositivo alla registrazione',adminDeviceLabel(u.registrationDevice),'phone')}
  ${zyroAdminMeta1120('Ultimo dispositivo',adminDeviceLabel(u.lastDevice),'phone')}
  ${zyroAdminMeta1120('Rilevato il',fmtAdminDate(u.lastDevice?.at),'clock')}
@@ -4196,7 +4202,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=ultra-live-speed-green-badge-4').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=admin-network-area-5').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);

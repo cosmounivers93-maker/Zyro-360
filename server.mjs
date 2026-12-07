@@ -1,3 +1,4 @@
+import {ownerNetworkAreas} from './admin-network-area.mjs';
 import {speedKmh,step as speedAlertStep,receivedSpeedPermission} from './ultra-live-speed.mjs';
 import {batteryFor, validBattery, validPlacePoint, placeTransition} from './family-presence-core.mjs';
 import {createHttpCalls} from './http-voice-calls.mjs';
@@ -812,9 +813,9 @@ app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{
  const ip=visitorIp(req);
  res.json({ip,source:ip?(process.env.RENDER==='true'?'render-ingress':'direct'):'unavailable',checkedAt:now()});
 });
-app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
+app.get('/api/admin/users',requireAuth,requireAdmin,async(req,res)=>{
  res.set('Cache-Control','no-store');
- const users=Object.values(db.users).map(adminUser);
+ const users=await ownerNetworkAreas(Object.values(db.users).map(adminUser),isOwner(req.user)===true);
  const bannedByIp=new Map();
  for(const u of users)if(u.bannedAt)for(const ip of new Set([u.registrationIp,u.lastLoginIp].filter(Boolean))){
   if(!bannedByIp.has(ip))bannedByIp.set(ip,new Set());bannedByIp.get(ip).add(u.id);
