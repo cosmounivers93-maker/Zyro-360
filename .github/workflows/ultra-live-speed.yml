@@ -1,7 +1,18 @@
 name: Ultra Live Speed validation
 on:
   push:
-    branches: [feature/ultra-live-speed]
+    branches: [main, feature/ultra-live-speed]
+    paths:
+      - 'public/app.js'
+      - 'public/index.html'
+      - 'public/app-2-22-1086/index.html'
+      - 'public/sw.js'
+      - 'server.mjs'
+      - 'ultra-live-speed.mjs'
+      - 'test/ultra-live-speed.test.mjs'
+      - 'test/restore-hidden-ui.test.mjs'
+      - '.github/workflows/ultra-live-speed.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -14,3 +25,18 @@ jobs:
           node-version: '22'
       - run: node --check server.mjs && node --check public/app.js
       - run: node --test test/ultra-live-speed.test.mjs
+      - run: node --test --test-name-pattern='contact cards|contact speed' test/restore-hidden-ui.test.mjs
+      - name: Confirm deployed speed badge on Render
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(grep -oE '/app\.js\?v=[A-Za-z0-9._-]+' public/app-2-22-1086/index.html | head -n 1)"
+          for attempt in $(seq 1 36); do
+            if curl -fsSL --max-time 25 'https://zyro-360.onrender.com/app-2-22-1086/' -o /tmp/zyro-index.html && grep -Fq "$version" /tmp/zyro-index.html && curl -fsSL --max-time 25 "https://zyro-360.onrender.com$version" -o /tmp/zyro-app.js && cmp -s public/app.js /tmp/zyro-app.js && curl -fsSL --max-time 25 'https://zyro-360.onrender.com/api/health' -o /tmp/zyro-health.json && node -e "const h=require('/tmp/zyro-health.json');if(!h.ok)process.exit(1)"; then
+              echo 'PASS: current app.js deployed and server healthy'
+              exit 0
+            fi
+            sleep 8
+          done
+          echo '::error::Updated server assets not confirmed'
+          exit 1

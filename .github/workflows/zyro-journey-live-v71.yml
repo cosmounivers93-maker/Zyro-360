@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           base='https://zyro-360.onrender.com'
-          expected_js="$(grep -oE '/app\.js\?v=[0-9.]+' public/index.html | head -n 1)"
+          expected_js="$(grep -oE '/app\.js\?v=[A-Za-z0-9._-]+' public/index.html | head -n 1)"
           if [[ -z "$expected_js" ]]; then
             echo "::error::Versione app.js non specificata nel repository."
             exit 1
