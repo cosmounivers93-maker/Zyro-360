@@ -456,9 +456,14 @@ function adminPassword(req,res){if(!String(req.body?.password||'') || !verifyPas
 function recordAction(kind,actor,target,detail=''){db.adminAudit.push({id:token(8),kind,by:actor,for:target,detail,at:now()});if(db.adminAudit.length>500)db.adminAudit.splice(0,db.adminAudit.length-500);}
 // Public address validation; never label an internal proxy as a visitor IP.
 function normalizedClientIp(value){
- let ip=String(value||'').trim();if(ip.startsWith('::ffff:')&&isIP(ip.slice(7))===4)ip=ip.slice(7);
+ let ip=String(value||'').trim().toLowerCase();if(ip.startsWith('::ffff:')&&isIP(ip.slice(7))===4)ip=ip.slice(7);
  if(!isIP(ip))return null;
- if(isIP(ip)===6)return new URL(`http://[${ip}]/`).hostname.slice(1,-1).toLowerCase();
+ if(isIP(ip)===6){
+  const canonical=new URL(`http://[${ip}]/`).hostname.slice(1,-1).toLowerCase();
+  const mapped=/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
+  if(mapped){const hi=parseInt(mapped[1],16),lo=parseInt(mapped[2],16);return [hi>>8,hi&255,lo>>8,lo&255].join('.');}
+  return canonical;
+ }
  return ip;
 }
 function publicClientIp(value){
@@ -498,8 +503,9 @@ function visitorIp(req){
 }
 function allowRegistrationIp(req,res){
  const ip=visitorIp(req), bans=db.registrationIpBans||{};
- if(!ip&&Object.keys(bans).length){res.status(503).json({error:'Impossibile verificare la connessione. Riprova più tardi.'});return false;}
- if(ip&&Object.hasOwn(bans,ip)){res.status(403).json({error:'Registrazione non consentita da questa connessione. Contatta l’assistenza Zyro 360.'});return false;}
+ if(!ip&&Object.keys(bans).length){console.warn('[ZYRO registration] denied: IP unavailable while bans active');res.status(503).json({error:'Impossibile verificare la connessione. Riprova più tardi.'});return false;}
+ if(ip&&Object.hasOwn(bans,ip)){console.info('[ZYRO registration] denied: blocked IP');res.status(403).json({error:'Registrazione bloccata: indirizzo IP non autorizzato. Contatta l’assistenza Zyro 360.',code:'REGISTRATION_IP_BLOCKED'});return false;}
+ req.verifiedRegistrationIp=ip;
  return true;
 }
 function notifyAdminUsers(){
@@ -614,7 +620,7 @@ app.post('/api/auth/google/finish',limit,(req,res)=>{
  if(!/^\S+@\S+\.\S+$/.test(p.email))return res.status(400).json({error:'Email Google non valida.'});
  const id=token(12),salt=token(16),u={id,name,profileNamePrefix:profileSlug(name),email:p.email,salt,passwordHash:passwordHash(password,salt),googleSub:p.sub,createdAt:now(),firstRegistrationTourPending:true,sharing:false,pushSubs:[],gpsRecipients:[],sosRecipients:[],sosAudioConsent:false,avatar:null};
  setAccountPin(u,req.body.pin);db.users[id]=u;
- googleFlow.cancel(req.body.ticket);auditLogin(req,u);u.registrationIp=u.lastLoginIp;u.registrationDevice=u.lastDevice;loginUser(res,id);notifyAdminUsers();res.json({ok:true});
+ googleFlow.cancel(req.body.ticket);auditLogin(req,u);u.registrationIp=req.verifiedRegistrationIp;u.lastLoginIp=req.verifiedRegistrationIp;u.registrationDevice=u.lastDevice;loginUser(res,id);notifyAdminUsers();res.json({ok:true});
 });
 
 app.get('/api/account-pin/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:pinFeature()}));
@@ -631,7 +637,7 @@ app.post('/api/register', limit, (req, res) => {
   const id = token(12), salt = token(16);
   db.users[id] = { id, name, profileNamePrefix:profileSlug(name), email, salt, passwordHash: passwordHash(password, salt), createdAt: now(), firstRegistrationTourPending: true, sharing: false, pushSubs: [], gpsRecipients: [], sosRecipients: [], sosAudioConsent: false, avatar: null };
   if(pinFeature())setAccountPin(db.users[id],req.body.pin);
-  auditLogin(req, db.users[id]);db.users[id].registrationIp=db.users[id].lastLoginIp;db.users[id].registrationDevice=db.users[id].lastDevice; loginUser(res, id);notifyAdminUsers(); res.json({ ok:true });
+  auditLogin(req, db.users[id]);db.users[id].registrationIp=req.verifiedRegistrationIp;db.users[id].lastLoginIp=req.verifiedRegistrationIp;db.users[id].registrationDevice=db.users[id].lastDevice; loginUser(res, id);notifyAdminUsers(); res.json({ ok:true });
 });
 app.post('/api/account/first-registration-tour/complete',requireAuth,limit,(req,res)=>{
  delete req.user.firstRegistrationTourPending;save();res.set('Cache-Control','no-store').json({ok:true});
@@ -795,7 +801,12 @@ app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{
 });
 app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.set('Cache-Control','no-store');
- res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user),...(isOwner(req.user)?{registrationIpBans:Object.values(db.registrationIpBans||{}).sort((a,b)=>b.at-a.at)}:{})});
+ const users=Object.values(db.users).map(adminUser);
+ const bannedByIp=new Map();
+ for(const u of users)if(u.bannedAt)for(const ip of new Set([u.registrationIp,u.lastLoginIp].filter(Boolean))){
+  if(!bannedByIp.has(ip))bannedByIp.set(ip,new Set());bannedByIp.get(ip).add(u.id);
+ }
+ res.json({users:users.map(u=>{const matches=new Set();for(const ip of [u.registrationIp,u.lastLoginIp])if(ip)for(const id of bannedByIp.get(ip)||[])if(id!==u.id)matches.add(id);return {...u,sameIpBannedAccounts:[...matches]};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user),...(isOwner(req.user)?{registrationIpBans:Object.values(db.registrationIpBans||{}).sort((a,b)=>b.at-a.at)}:{})});
 });
 // No chat bodies, microphone, private positions or recipient lists in owner diagnostics.
 app.post('/api/admin/role',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
@@ -888,14 +899,14 @@ app.post('/api/admin/registration-ip-ban',requireAuth,requireOwner,limit,(req,re
  const u=db.users[String(req.body.userId||'')],reason=cleanText(req.body.reason,300);
  if(!u||u.id===ADMIN_ID||![publicClientIp(u.registrationIp),publicClientIp(u.lastLoginIp)].includes(ip))return res.status(403).json({error:'IP non associato a questo account o account protetto.'});
  if(reason.length<8)return res.status(400).json({error:'Scrivi una motivazione (almeno 8 caratteri).'});
- const creatorIp=visitorIp(req);
- if(!creatorIp)return res.status(503).json({error:'Impossibile verificare il tuo IP. Riprova prima di bloccare una rete.'});
- if([creatorIp,publicClientIp(req.user.registrationIp),publicClientIp(req.user.lastLoginIp)].includes(ip))return res.status(403).json({error:'Non puoi bloccare un IP associato al Creatore.'});
+ // A registration-only block must also work on a shared network, including
+ // the Creator's current IP. The Creator's account cannot be suspended above;
+ // existing account sign-in is independent of this registration restriction.
  if(!Object.hasOwn(db.registrationIpBans,ip))db.registrationIpBans[ip]={ip,userId:u.id,reason,at:now()};
  if(!u.bannedAt)applyAccountSuspension(u,reason);
  recordAction('registration-ip-ban',req.user.id,u.id,reason);save();notifyAdminUsers();refreshRelated(u.id);
  void sendEventPush([u.id],'Account sospeso • ZYRO 360',banNotice);
- res.json({ok:true,user:adminUser(u)});
+ res.json({ok:true,blocked:true,ip,user:adminUser(u)});
 });
 app.post('/api/admin/ban',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
