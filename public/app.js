@@ -3191,7 +3191,7 @@ function setupProfileSettings(){
   deletion:$('deleteAccountPanel'),
   logout:$('logoutButton')?.closest('.panel')
  };
- const titles={quickSos:'SOS rapido',help:'Come funziona ZYRO 360',premium:'Abbonamenti',emergency:'Numeri di emergenza',invitees:'Persone invitate',permissions:'Abilita permessi',notifications:'Notifiche SOS',privacy:'Privacy',reports:'Segnala un utente',admin:'Centro amministratore',deletion:'Elimina account',logout:'Esci dall’account'};
+ const titles={inviteFriend:'Invita un amico',quickSos:'SOS rapido',help:'Come funziona ZYRO 360',premium:'Abbonamenti',emergency:'Numeri di emergenza',invitees:'Persone invitate',permissions:'Abilita permessi',notifications:'Notifiche SOS',privacy:'Privacy',reports:'Segnala un utente',admin:'Centro amministratore',deletion:'Elimina account',logout:'Esci dall’account'};
  for(const [key,title] of Object.entries(titles)){
    const pane=document.createElement('section');pane.className='zyro-settings-pane';pane.dataset.pane=key;pane.hidden=true;
    if(key==='invitees'){
@@ -3199,7 +3199,8 @@ function setupProfileSettings(){
       info.textContent='Da qui puoi decidere chi e cosa vuoi abilitare della tua cerchia.';
       pane.append(info);
       const list=document.createElement('div');list.id='savedInvitees';list.className='zyro-saved-invitees';pane.append(list);
-   } else if(candidates[key])pane.append(candidates[key]);
+   } else if(key==='inviteFriend'){buildInviteFriend2164(pane);}
+   else if(candidates[key])pane.append(candidates[key]);
    host.append(pane);
  }
  // The personal ID is a central part of the profile, not buried in settings.
@@ -3233,6 +3234,7 @@ function openProfileSettings(pane){
  $('profileSettingsClose').focus();
 }
 function showProfileSettingsMenu(){
+ positionInviteFriend2164();
  activeSettingsPane=null;delete $('profileSettingsDrawer').dataset.section;$('zyroSettingsMenu').hidden=false;$('zyroSettingsDetail').hidden=true;
  document.querySelectorAll('.zyro-settings-pane').forEach(x=>x.hidden=true);
 }
@@ -3398,6 +3400,38 @@ async function handleZyroPermission(type){
  await refreshPermissionStates();
 }
 
+const zyroInvitePlay2164='https://play.google.com/store/apps/details?id=com.zyro360.app';
+const zyroInviteWeb2164='https://zyro-360.onrender.com/';
+function positionInviteFriend2164(){
+ const menu=$('zyroSettingsMenu'),card=menu?.querySelector('[data-settings-target="inviteFriend"]'),premium=menu?.querySelector('[data-settings-target="premium"]');
+ if(card&&premium&&premium.nextElementSibling!==card)premium.after(card);
+}
+function inviteFriendMessage2164(){
+ return 'Scopri Zyro 360: resta in contatto con le persone a cui tieni e scopri le funzioni di sicurezza.\nGoogle Play: '+zyroInvitePlay2164+'\nOppure sul web: '+zyroInviteWeb2164;
+}
+async function shareInviteFriend2164(){
+ const message=inviteFriendMessage2164();
+ if(hasZyroNativeBridge()){
+  try{const response=await zyroNativeRequest('share-text',{text:message});if(response.result==='chooser-opened')return;}catch{}
+ }
+ if(typeof navigator.share==='function'){
+  try{await navigator.share({title:'Invita un amico · Zyro 360',text:message});return;}catch(error){if(error?.name==='AbortError')return;}
+ }
+ await copyInvite(message,'Invito copiato. Incollalo nella chat o nel social che preferisci.');
+}
+function buildInviteFriend2164(pane){
+ const panel=document.createElement('div');panel.className='panel';
+ const heading=document.createElement('div');heading.className='panel-title';
+ heading.innerHTML='<span class="panel-icon" aria-hidden="true">+</span><div><h2>Condividi Zyro 360</h2><p>Invita amici e familiari a scoprire l’app.</p></div>';
+ const desc=document.createElement('p');desc.className='setting-description';desc.textContent='Condividi l’invito tramite WhatsApp, Telegram, messaggi, email o le altre app disponibili sul tuo dispositivo.';
+ const label=document.createElement('label');label.textContent='Link Google Play';
+ const link=document.createElement('input');link.type='url';link.readOnly=true;link.value=zyroInvitePlay2164;link.setAttribute('aria-label','Link Google Play di Zyro 360');link.style.cssText='width:100%;box-sizing:border-box;font-size:13px;margin:6px 0 12px;';link.addEventListener('focus',()=>link.select());label.append(link);
+ const share=document.createElement('button');share.type='button';share.className='btn btn-primary btn-wide';share.textContent='Condividi invito';share.addEventListener('click',()=>void action(shareInviteFriend2164));
+ const copy=document.createElement('button');copy.type='button';copy.className='btn btn-outline btn-wide';copy.textContent='Copia link';copy.addEventListener('click',()=>void action(()=>copyInvite(zyroInvitePlay2164,'Link Google Play copiato.')));
+ const web=document.createElement('button');web.type='button';web.className='btn btn-outline btn-wide';web.textContent='Copia link web';web.addEventListener('click',()=>void action(()=>copyInvite(zyroInviteWeb2164,'Link web di Zyro 360 copiato.')));
+ const note=document.createElement('p');note.className='small-disclaimer';note.textContent='La disponibilità su Google Play dipende dalla pubblicazione dell’app. L’invito non condivide la tua posizione né aggiunge automaticamente persone alla cerchia.';
+ panel.append(heading,desc,label,share,copy,web,note);pane.append(panel);
+}
 function showProfileSettingsPane(name){
  if(name==='admin' && !current?.me?.isAdmin)return;
  if(name==='reports' && current?.me?.isAdmin)name='admin';
