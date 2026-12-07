@@ -1614,7 +1614,7 @@ function updateGeo(oldOn,newOn){
        if(canShare && !ultraGeoPostPending && !(window.ZyroNativeSafety?.running && window.ZyroNativeSafety?.sharing)
            && Date.now()-sentAt >= 1800 && Number.isFinite(fixAt) && Date.now()-fixAt<=15000 && fixAt<=Date.now()+1000){
          sentAt=Date.now();ultraGeoPostPending=true;
-         try{await post('/api/position',{...lastCoords,fixAt});}catch(e){if(e.message!=='Condivisione non attiva.')console.warn(e.message);}finally{ultraGeoPostPending=false;}
+         try{await post('/api/position',{...lastCoords,fixAt,speedMps:Object.keys(current?.me?.speedGrants||{}).length&&Number.isFinite(speed)?speed:null});}catch(e){if(e.message!=='Condivisione non attiva.')console.warn(e.message);}finally{ultraGeoPostPending=false;}
        }
      },failed,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
    }catch(err){failed(err);}
@@ -2756,6 +2756,7 @@ class ZyroRasterMap{
    pin.style.display=(x< -70||x>w+70||y< -70||y>h+70)?'none':'';
    pin.classList.toggle('zyro-contact-alert',!!p.alert);
    updateMapAvatar(pin,p.user,p.own);
+   if(!p.own){const tag=pin.querySelector('.zyro-atlas-contact-name');if(tag){const k=p.user.speedKmh,name=String(p.user.name||'Contatto').slice(0,22),v=p.user.speedAuthorized?(Number.isFinite(k)&&Date.now()-p.p.updatedAt<=15000?(k<=2?'Fermo':k+' km/h'):'Velocità non disponibile'):'';if(tag.dataset.speedKey!==name+'|'+v){tag.dataset.speedKey=name+'|'+v;tag.textContent=name;tag.style.cssText='';if(v){const line=document.createElement('span');line.textContent=v;line.style.cssText='display:block;color:#9de7ff;font-size:12px;font-weight:800;line-height:1.2';tag.append(line);tag.style.cssText='background:linear-gradient(145deg,#203c60,#101a30);color:white;border:1px solid #65c6ff;border-radius:11px;padding:5px 9px;text-align:center;line-height:1.25';}}}}
    if(p.own)updateGlassHeading(pin,p.p.heading);
   }
   for(const [id,pin]of this.pinNodes)if(!present.has(id)){pin.remove();this.pinNodes.delete(id);}
@@ -3538,7 +3539,7 @@ function closeProfileSettings(){
 let inviteeExpandedId=null;
 function renderInvitedPeople(){
  const root=$('savedInvitees');if(!root||!current)return;
- const sig=JSON.stringify([current.me.id,current.me.sharing,current.me.sos,current.me.sosAudioConsent,current.me.premiumPlan,current.me.gpsRecipients,current.me.sosRecipients,current.me.sosAudioRecipients,current.me.pickRemoteRingContacts,current.me.pickRemoteLockContacts,(current.circles||[]).map(c=>[c.name,(c.members||[]).map(m=>[m.id,m.name,m.avatar||'',m.invitedByMe])])]);
+ const sig=JSON.stringify([current.me.id,current.me.sharing,current.me.sos,current.me.sosAudioConsent,current.me.premiumPlan,current.me.gpsRecipients,current.me.sosRecipients,current.me.sosAudioRecipients,current.me.pickRemoteRingContacts,current.me.pickRemoteLockContacts,current.me.speedGrants,current.me.premiumActive,(current.circles||[]).map(c=>[c.name,(c.members||[]).map(m=>[m.id,m.name,m.avatar||'',m.invitedByMe])])]);
  if(root._zyroSig===sig&&root.children.length)return;
  root._zyroSig=sig;
  const byId=new Map();
@@ -3616,6 +3617,11 @@ function renderInvitedPeople(){
    addToggle('audio','Può ascoltare il mio microfono durante SOS','Piano unico ZYRO 360: consenso valido solo durante un SOS attivo e revocabile.',sets.audio.has(member.id)&&current.me.sosAudioConsent===true);
    addToggle('ring','Può far squillare il mio telefono','Solo durante un allarme con Protezione avanzata attiva. Permesso revocabile in qualsiasi momento.',sets.ring.has(member.id));
    addToggle('lock','Può bloccare il mio telefono da remoto','Solo durante un allarme con Protezione avanzata attiva e autorizzazione Android. Permesso revocabile.',sets.lock.has(member.id));
+   const grant=current.me.speedGrants?.[member.id];
+   const speedSave=async(enabled,threshold)=>{await post('/api/settings/speed-access',{userId:member.id,enabled,threshold});await refresh();toast('Permessi Ultra Live Speed aggiornati.');};
+   function speedOption(title,hint,checked,disabled,save){const row=document.createElement('label');row.className='zyro-access-toggle';const info=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small'),input=document.createElement('input');strong.textContent=title;small.textContent=hint;info.append(strong,small);input.type='checkbox';input.checked=checked;input.disabled=disabled;input.addEventListener('change',()=>void action(async()=>{try{await save(input.checked);}catch(e){input.checked=!input.checked;throw e;}}));row.append(info,input);options.append(row);}
+   speedOption('Può vedere i miei km/h','Ultra Live Speed · solo quando condividi il GPS con questa persona. Abbonamento unico.',!!grant,!grant&&(!current.me.premiumActive||!sets.gps.has(member.id)),on=>speedSave(on,grant?.threshold??null));
+   if(grant){speedOption('Avviso superamento velocità','Invia una notifica a '+member.name+' quando superi la soglia.',Number.isInteger(grant.threshold),false,on=>speedSave(true,on?100:null));if(Number.isInteger(grant.threshold)){const label=document.createElement('label');label.className='zyro-access-toggle';label.textContent='Soglia (km/h)';const input=document.createElement('input');input.type='number';input.min='10';input.max='350';input.step='1';input.value=String(grant.threshold);input.style.maxWidth='90px';const button=document.createElement('button');button.type='button';button.className='btn btn-outline';button.textContent='Salva soglia';button.addEventListener('click',()=>void action(async()=>{if(!input.checkValidity()||!input.value)throw Error('Scegli una soglia tra 10 e 350 km/h.');await speedSave(true,Number(input.value));}));label.append(input);options.append(label,button);}}
    card.append(options);root.append(card);
  }
  if(current.me.sos){const n=document.createElement('p');n.className='setting-description';

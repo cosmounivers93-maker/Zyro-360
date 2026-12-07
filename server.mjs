@@ -1,3 +1,4 @@
+import {speedKmh,step as speedAlertStep} from './ultra-live-speed.mjs';
 import {batteryFor, validBattery, validPlacePoint, placeTransition} from './family-presence-core.mjs';
 import {createHttpCalls} from './http-voice-calls.mjs';
 import {advancedTheftAccess} from './pick-advanced-access.mjs';
@@ -278,6 +279,7 @@ function userCircles(id) { return db.memberships.filter(m => m.userId === id).ma
 function sharedCircle(a, b) { return a === b || userCircles(a).some(c => memberIds(c.id).includes(b)); }
 /** On disconnect, revoke ALL old relationship grants, including pending commands. */
 function pruneDisconnectedPermissions(){
+ for(const owner of Object.values(db.users))owner.speedGrants=speedGrants(owner);
   const keys=['gpsRecipients','sosRecipients','sosAudioRecipients','pickRemoteContacts',
     'pickRemoteRingContacts','pickRemoteLockContacts'];
   for(const owner of Object.values(db.users)){
@@ -329,6 +331,16 @@ function gpsRecipientsFor(owner) {
 function mayViewSharedGps(owner, viewerId) {
   return !!owner?.sharing && gpsRecipientsFor(owner).includes(viewerId);
 }
+const speedReadings=new Map(),speedAlerts=new Map();
+function speedGrants(u){return Object.fromEntries(Object.entries(u.speedGrants||{}).filter(([id])=>canPresenceContact(u.id,id)&&gpsRecipientsFor(u).includes(id)));}
+function speedAllowed(u,id){return !!u?.sharing&&premiumActive(u)&&mayViewSharedGps(u,id)&&canPresenceContact(u.id,id)&&Object.hasOwn(speedGrants(u),id);}
+function contactSpeed(u,id){const r=speedReadings.get(u.id);return speedAllowed(u,id)&&r&&now()-r.at<=15000?r.kmh:null;}
+function recordSpeed(u,body,accuracy,at){
+ const grants=speedGrants(u);if(!u.sharing||!premiumActive(u)||!Object.keys(grants).length){speedReadings.delete(u.id);speedAlerts.delete(u.id);return;}
+ const kmh=speedKmh(body.speedMps,accuracy);speedReadings.set(u.id,{kmh,at});const states=speedAlerts.get(u.id)||new Map();speedAlerts.set(u.id,states);
+ for(const id of states.keys())if(!Object.hasOwn(grants,id)||!speedAllowed(u,id))states.delete(id);
+ for(const [id,g] of Object.entries(grants)){if(!speedAllowed(u,id)||!Number.isInteger(g.threshold)){states.delete(id);continue;}const n=speedAlertStep(states.get(id),kmh,g.threshold,at);states.set(id,n);if(n.notify)void sendEventPush([id],'Ultra Live Speed • Zyro 360',cleanText(u.name,36)+' ha superato i '+g.threshold+' km/h. Velocità rilevata: '+kmh+' km/h.','general',u).catch(err=>console.warn('[speed push]',err.message));}
+}
 function connections(id) { return sockets.get(id) || new Set(); }
 function online(id) { return connections(id).size > 0; }
 function currentAlert(id) { return Object.values(db.alerts).find(a => a.userId === id && a.active) || null; }
@@ -354,7 +366,7 @@ function stateFor(id) {
       const shared = Boolean(mayViewSharedGps(u,id) || journeyAccessFor(u.id,id) || (visibleAlert?.kind === 'pickpocket' && emergencyShare));
       const location = (shared || emergencyShare) && locations.has(x) ? locations.get(x) : null;
       const membership = db.memberships.find(m => m.circleId === c.id && m.userId === x);
-      return { ...publicUser(u), battery:readContactBattery(u,id), invitedByMe: membership?.invitedBy === id, joinedAt:membership?.joinedAt||null, online: online(x), sharing: shared, location, sos: visibleAlert ? { id: alert.id, startedAt: alert.startedAt, hasAudio: !!alert.hasAudio && sosAudioAccessFor(u,id), kind: alert.kind || 'sos' } : null };
+      return { ...publicUser(u), battery:readContactBattery(u,id), speedAuthorized:speedAllowed(u,id), speedKmh:contactSpeed(u,id), invitedByMe: membership?.invitedBy === id, joinedAt:membership?.joinedAt||null, online: online(x), sharing: shared, location, sos: visibleAlert ? { id: alert.id, startedAt: alert.startedAt, hasAudio: !!alert.hasAudio && sosAudioAccessFor(u,id), kind: alert.kind || 'sos' } : null };
     })
   }));
   const alerts = Object.values(db.alerts).filter(a => a.active && canSeeAlert(id, a)).map(a => ({
@@ -376,7 +388,7 @@ function stateFor(id) {
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteLockContacts:familyActive(me)?(me.pickRemoteLockContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
-  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='requested'||j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='requested'||c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
+  sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), speedGrants:speedGrants(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='requested'||j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='requested'||c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 function pushState(id) { const clients=connections(id); if(![...clients].some(ws=>ws.readyState===WebSocket.OPEN))return; const payload = { type: 'state', data: stateFor(id) }; for (const ws of clients) sendSocket(ws, payload); }
@@ -1588,6 +1600,7 @@ app.post('/api/position', requireAuth, (req,res) => {
   if(previousFix&&fixAt<=previousFix.updatedAt)return res.json({ok:true,stale:true});
   lastPos.set(req.user.id,t);
   locations.set(req.user.id,{lat,lon,accuracy,updatedAt:fixAt});
+  recordSpeed(req.user,req.body,accuracy,fixAt);
   recovery2140.capture(req,{lat,lon,accuracy,updatedAt:t});
   presenceArrivals(req.user,{lat,lon,accuracy},t);
   const j=db.journeys[req.user.id];
@@ -2217,6 +2230,13 @@ app.post('/api/push/test', requireAuth, limit, async (req,res) => {
 
 // Contact access is controlled ONLY by the signed-in profile owner.
 // It never enables GPS/microphone on another person's device.
+app.post('/api/settings/speed-access',requireAuth,limit,(req,res)=>{
+ const u=req.user,id=String(req.body?.userId||''),enabled=req.body?.enabled,threshold=req.body?.threshold??null;
+ if(typeof enabled!=='boolean'||(threshold!==null&&(!Number.isInteger(threshold)||threshold<10||threshold>350)))return res.status(400).json({error:'Soglia non valida (10–350 km/h).'});
+ if(!canPresenceContact(u.id,id))return res.status(403).json({error:'Contatto non autorizzato.'});
+ if(enabled&&(!premiumActive(u)||!gpsRecipientsFor(u).includes(id)))return res.status(403).json({error:'Serve l’abbonamento e il permesso GPS per questo contatto.'});
+ const grants=speedGrants(u);if(enabled)grants[id]={threshold};else delete grants[id];u.speedGrants=grants;speedAlerts.get(u.id)?.delete(id);if(!Object.keys(grants).length)speedReadings.delete(u.id);save();refreshRelated(u.id);res.json({ok:true,speedGrants:grants});
+});
 app.post('/api/settings/contact-access',requireAuth,limit,(req,res)=>{
   const otherId=String(req.body?.userId||'');
   if(!otherId || otherId===req.user.id || !db.users[otherId] ||
@@ -2261,6 +2281,7 @@ app.post('/api/settings/contact-access',requireAuth,limit,(req,res)=>{
   if('remoteRing' in req.body)req.body.remoteRing?ring.add(otherId):ring.delete(otherId);
   if('remoteLock' in req.body)req.body.remoteLock?lock.add(otherId):lock.delete(otherId);
   req.user.gpsRecipients=[...gps].slice(0,120);
+  req.user.speedGrants=speedGrants(req.user);if(!gps.has(otherId))speedAlerts.get(req.user.id)?.delete(otherId);
   req.user.sosRecipients=[...sos].slice(0,60);
   req.user.sosAudioRecipients=[...audio].filter(id=>sos.has(id)).slice(0,60);
   // Consented checkbox grants account opt-in only with verified per-contact
