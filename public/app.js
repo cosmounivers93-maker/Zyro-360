@@ -787,12 +787,14 @@ async function changeCreatorIpBan2161(ip,userId,blocked){
  if(blocked&&(!u||u.isOwner))return;
  const reason=blocked?await zyroOwnerDialog({title:'Banna IP e account',description:'Motivo della sospensione di '+u.name+' e del blocco di nuove registrazioni da '+ip+'.',kind:'reason',submitLabel:'Continua'}):'';
  if(reason===null)return;
- const confirmed=await zyroOwnerDialog({title:blocked?'Conferma blocco IP':'Sbanna IP',description:blocked?'Sospendi '+u.name+' e impedisci nuove registrazioni da '+ip+'. Una rete condivisa può coinvolgere altre persone.':'Consenti di nuovo registrazioni da '+ip+'. Gli account sospesi resteranno sospesi finché non li riattivi separatamente.',submitLabel:blocked?'Banna IP e account':'Sbanna IP',danger:blocked});
+ const confirmed=await zyroOwnerDialog({title:blocked?'Conferma blocco IP':'Sbanna IP',description:blocked?'Sospendi '+u.name+' e impedisci nuove registrazioni da '+ip+'. Una rete condivisa può coinvolgere altre persone, anche se è la tua. Il tuo account Creator già esistente non verrà sospeso.':'Consenti di nuovo registrazioni da '+ip+'. Gli account sospesi resteranno sospesi finché non li riattivi separatamente.',submitLabel:blocked?'Banna IP e account':'Sbanna IP',danger:blocked});
  if(!confirmed)return;
  const password=await zyroOwnerDialog({title:'Conferma Zyro Creator',description:'Inserisci la password del tuo account Creator.',kind:'password',submitLabel:'Conferma'});
  if(!password)return;
- await post('/api/admin/registration-ip-ban',{ip,userId,blocked,reason,password});
- await adminLoad();toast(blocked?'IP bloccato e account sospeso.':'IP sbloccato. Gli account sospesi non sono stati riattivati.');
+ const result=await post('/api/admin/registration-ip-ban',{ip,userId,blocked,reason,password});
+ await adminLoad();
+ if(blocked&&(result.blocked!==true||!creatorIpBans2161.some(b=>b.ip===result.ip)))throw Error('Blocco IP non confermato dal server. Aggiorna la lista e verifica.');
+ toast(blocked?'IP bloccato: nuove registrazioni vietate. Account sospeso.':'IP sbloccato. Gli account sospesi non sono stati riattivati.');
 }
 async function adminChangeBan(id){
  const u=adminUsersCache.find(x=>x.id===id);if(!u)return;
