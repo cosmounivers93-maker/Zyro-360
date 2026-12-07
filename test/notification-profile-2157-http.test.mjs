@@ -30,15 +30,16 @@ test('authenticated notification avatar and server-authorized journey completion
   let t=realNow();Date.now=()=>t;
   async function fix(lat){await post('alice','/api/position',{lat,lon:7,accuracy:10});t+=10000;}
   await fix(45.01);
-  const j=(await post('alice','/api/journey/start',{destination:'Casa',recipients:['bob'],destinationPoint:{lat:45,lon:7}})).journey;
+  assert.equal((await call('alice','/api/journey/start',{destination:'Casa',recipients:['bob'],transportMode:'invalid',destinationPoint:{lat:45,lon:7}})).status,400);
+  const j=(await post('alice','/api/journey/start',{destination:'Casa',recipients:['bob'],transportMode:'train',destinationPoint:{lat:45,lon:7}})).journey;assert.equal(j.transportMode,'train');
   let v=(await get('bob','/api/state')).journeys.find(x=>x.id===j.id);assert.equal(v.currentPoint,null);assert.equal(v.progressStartMeters,null);
   assert.equal((await call('eve','/api/journey/respond',{userId:'alice',journeyId:j.id,accept:true})).status,403);
-  await post('bob','/api/journey/respond',{userId:'alice',journeyId:j.id,accept:true});await post('alice','/api/journey/activate',{journeyId:j.id});
+  await post('bob','/api/journey/respond',{userId:'alice',journeyId:j.id,accept:true,transportMode:'car'});await post('alice','/api/journey/activate',{journeyId:j.id});
   await fix(45.009);
-  v=(await get('bob','/api/state')).journeys.find(x=>x.id===j.id);assert.equal(v.response,'accepted');assert.ok(v.progressStartMeters>500);assert.ok(v.currentPoint);assert.equal((await get('eve','/api/state')).journeys.length,0);
+  v=(await get('bob','/api/state')).journeys.find(x=>x.id===j.id);assert.equal(v.response,'accepted');assert.equal(v.transportMode,'train');assert.ok(v.progressStartMeters>500);assert.ok(v.currentPoint);assert.equal((await get('eve','/api/state')).journeys.length,0);
   await fix(45);v=(await get('bob','/api/state')).journeys.find(x=>x.id===j.id);assert.equal(v.status,'active');
   await fix(45);v=(await get('bob','/api/state')).journeys.find(x=>x.id===j.id);assert.equal(v.status,'arrived');assert.equal(v.currentPoint,null);
-  const chat=await get('bob','/api/chat/direct/alice');assert.equal(chat.messages.find(m=>m.journeyInvite).journeyInvite.accepted,true);assert.equal(chat.messages.find(m=>m.journeyInvite).journeyInvite.status,'arrived');
+  const chat=await get('bob','/api/chat/direct/alice');assert.equal(chat.messages.find(m=>m.journeyInvite).journeyInvite.accepted,true);assert.equal(chat.messages.find(m=>m.journeyInvite).journeyInvite.status,'arrived');assert.equal(chat.messages.find(m=>m.journeyInvite).journeyInvite.transportMode,'train');
   await post('bob','/api/contact-profiles/alice/block',{blocked:true});assert.equal((await call('bob',photo)).status,404);
  }finally{Date.now=realNow;if(server?.listening){server.closeAllConnections();await new Promise(r=>server.close(r));}await rm(dir,{recursive:true,force:true});}
 });

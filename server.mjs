@@ -176,6 +176,8 @@ function journeyAccessFor(ownerId,viewer){
  return !!j && ['active','late'].includes(j.status) && (j.recipients||[]).includes(viewer) &&
    journeyDecision(j,viewer)==='accepted' && !!db.users[ownerId]?.sharing && sharedCircle(ownerId,viewer);
 }
+const journeyModes2159=new Set(['foot','car','bike','bus','train','plane']);
+const journeyMode2159=j=>journeyModes2159.has(j?.transportMode)?j.transportMode:null;
 const publicJourney = (j,viewer) => {
  if(!j)return null;
  const owner=j.userId===viewer;
@@ -190,6 +192,7 @@ const publicJourney = (j,viewer) => {
   autoSosTriggeredAt:j.autoSosTriggeredAt||null,
   autoSosPushAccepted:owner?(j.autoSosPushAccepted??null):undefined,
   arrivedAt:j.arrivedAt||null,approachingAt:visible?j.approachingAt||null:null,autoArrival:!!j.autoArrival,response,
+  transportMode:journeyMode2159(j),
   progressStartMeters:visible&&active&&db.users[j.userId]?.sharing&&Number.isFinite(j.progressStartMeters)?j.progressStartMeters:null,
   destinationPoint:visible?(j.destinationPoint||null):null,
   currentPoint:visible && active && db.users[j.userId]?.sharing && gps &&
@@ -1278,7 +1281,7 @@ function safePlaceChatPage(page,viewer){
    const j=db.journeys[ownerId],owner=db.users[ownerId],recipient=db.users[recipientId];
    const valid=j?.id===id&&owner&&!owner.bannedAt&&recipient&&!recipient.bannedAt&&sharedCircle(ownerId,recipientId)&&!privateContactBlocked(owner,recipient)&&(j.recipients||[]).includes(recipientId);
    const status=!valid?'unavailable':['arrived','cancelled'].includes(j.status)?j.status:!['requested','active','late'].includes(j.status)?'unavailable':journeyDecision(j,recipientId);
-   return {...m,journeyInvite:{ownerId,recipientId,id,status,phase:valid?j.status:'unavailable',accepted:valid&&journeyDecision(j,recipientId)==='accepted'}};
+   return {...m,journeyInvite:{ownerId,recipientId,id,status,phase:valid?j.status:'unavailable',accepted:valid&&journeyDecision(j,recipientId)==='accepted',transportMode:valid?journeyMode2159(j):null}};
   }
   if(!m.placeInvite)return m;
   const {ownerId,placeId,recipientId,id}=m.placeInvite;
@@ -1662,8 +1665,8 @@ function registerAndroidDevice(req,res){
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
   const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(previous?.channels)?previous.channels:'legacy'};
-  if(registered.channels==='zyro-v2151'&&(['zyro-v2156','zyro-v2157'].includes(req.body?.notificationVisuals)||previous?.visuals2156===true))registered.visuals2156=true;
-  if(registered.channels==='zyro-v2151'&&(req.body?.notificationVisuals==='zyro-v2157'||(!req.body?.notificationVisuals&&previous?.visuals2157===true)))registered.visuals2157=true;
+  if(registered.channels==='zyro-v2151'&&(['zyro-v2156','zyro-v2157','zyro-v2159'].includes(req.body?.notificationVisuals)||previous?.visuals2156===true))registered.visuals2156=true;
+  if(registered.channels==='zyro-v2151'&&(['zyro-v2157','zyro-v2159'].includes(req.body?.notificationVisuals)||(!req.body?.notificationVisuals&&previous?.visuals2157===true)))registered.visuals2157=true;
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels});
@@ -1940,6 +1943,8 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
  if(!familyActive(req.user))return res.status(402).json({error:'Questa modalità richiede ZYRO Family.'});
  const recipients=journeyAudience(req.user.id,req.body.recipients);
  const destination=cleanText(req.body.destination,70);
+ const transportMode=req.body.transportMode??null;
+ if(transportMode!==null&&!journeyModes2159.has(transportMode))return res.status(400).json({error:'Scegli un mezzo di trasporto valido.'});
  if(!recipients||!destination)return res.status(400).json({error:'Indica la destinazione e i destinatari della cerchia.'});
  if(recipients.some(id=>!db.users[id]||db.users[id].bannedAt||privateContactBlocked(req.user,db.users[id])||!chatAccess(req.user.id,'direct',id)))return res.status(403).json({error:'Uno dei destinatari non è più disponibile in chat. Aggiorna la selezione.'});
  if(!req.user.sharing)return res.status(409).json({error:'Attiva la condivisione della posizione prima di iniziare Accompagnami.'});
@@ -1955,7 +1960,7 @@ app.post('/api/journey/start',requireAuth,limit,(req,res)=>{
   return res.status(409).json({error:'Termina prima un SOS o Pick Pocket attivo.'});
  const point=req.body.destinationPoint?validCoords(req.body.destinationPoint):null;
  if(!point)return res.status(400).json({error:'Conferma una destinazione GPS valida.'});
- const j={id:token(10),userId:req.user.id,destination,recipients,responseBy:{},requestedAt:now(),startedAt:null,status:'requested',destinationPoint:point?{lat:point.lat,lon:point.lon}:null,dueAt,autoArrival:!!point,observedOutsideDestination:false,nearCount:0};
+ const j={id:token(10),userId:req.user.id,destination,transportMode,recipients,responseBy:{},requestedAt:now(),startedAt:null,status:'requested',destinationPoint:point?{lat:point.lat,lon:point.lon}:null,dueAt,autoArrival:!!point,observedOutsideDestination:false,nearCount:0};
  db.journeys[req.user.id]=j;
  const messages=[];
  j.chatInviteRecipients=[];

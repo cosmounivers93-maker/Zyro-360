@@ -3051,8 +3051,20 @@ function closeJourneyMapPreview(savePoint){
  $('zyroJourneyOptions').open=true;
  requestAnimationFrame(()=>$('journeyPanel').scrollIntoView({block:'start',behavior:'auto'}));
 }
+const journeyTransportChoices2159=[['foot','A piedi','🚶'],['car','In auto','🚗'],['bike','Bicicletta','🚲'],['bus','Autobus','🚌'],['train','Treno','🚆'],['plane','Aereo','✈']];
+let journeyTransportOwner2159='',journeyTransportMode2159='';
+function installJourneyTransport2159(){
+ const host=$('journeyInactive'),anchor=$('journeyDestination');if(!host||!anchor)return;
+ let box=$('zyroJourneyTransport2159');if(!box){box=document.createElement('section');box.id='zyroJourneyTransport2159';box.innerHTML='<strong>Con quale mezzo viaggi?</strong><small>Il contatto vedrà la tua scelta nella chat.</small><div class="zjt2159-grid" role="group" aria-label="Mezzo di trasporto"></div>';anchor.insertAdjacentElement('afterend',box);const grid=box.querySelector('.zjt2159-grid');for(const [v,label,icon] of journeyTransportChoices2159){const b=document.createElement('button');b.type='button';b.dataset.mode=v;b.setAttribute('aria-pressed','false');const ico=document.createElement('span');ico.setAttribute('aria-hidden','true');ico.textContent=icon;const copy=document.createElement('span');copy.textContent=label;b.append(ico,copy);b.addEventListener('click',()=>{if(current?.me?.id!==journeyTransportOwner2159)return;journeyTransportMode2159=v;installJourneyTransport2159();});grid.append(b);}}
+ const owner=current?.me?.id||'';if(owner!==journeyTransportOwner2159){journeyTransportOwner2159=owner;journeyTransportMode2159='';}
+ for(const b of box.querySelectorAll('button[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===journeyTransportMode2159));
+ if(!$('zjt2159-css')){const style=document.createElement('style');style.id='zjt2159-css';style.textContent='#journeyPanel #zyroJourneyTransport2159{display:grid;gap:8px;margin:12px 0;padding:13px;border:1px solid #d5d9ef;border-radius:17px;background:linear-gradient(140deg,#f6f9ff,#ece9fa);color:#354879}#zyroJourneyTransport2159 small{font-size:12px;color:#53658e}#zyroJourneyTransport2159 .zjt2159-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}html[data-theme] body #appScreen #zyroJourneyTransport2159 button[data-mode]{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;padding:9px 5px!important;min-height:44px!important;margin:0!important;border-radius:12px!important;font-size:13px!important;font-weight:700!important;background:#fff!important;color:#425184!important;-webkit-text-fill-color:#425184!important;border:1px solid #d5d9ed!important;box-shadow:none!important}html[data-theme] body #appScreen #zyroJourneyTransport2159 button[aria-pressed=true]{background:linear-gradient(125deg,#526cc7,#805ac9)!important;color:white!important;-webkit-text-fill-color:white!important;border-color:transparent!important}#zyroJourneyTransport2159 button span{color:inherit!important;-webkit-text-fill-color:inherit!important}';document.head.append(style);}
+}
+window.addEventListener('zyro:presence-state',installJourneyTransport2159);
 async function v15JourneyStart(){
  requireFamilyPlan();
+ installJourneyTransport2159();
+ const transportMode=journeyTransportMode2159;if(!journeyTransportChoices2159.some(x=>x[0]===transportMode))throw Error('Scegli il mezzo con cui viaggerai.');
  const destination=$('journeyDestination').value.trim(),recipients=[...journeySelected];if(!recipients.length)throw Error('Scegli almeno un contatto.');
  const etaInput=$('journeyDueAt');
  const dueAt=etaInput.value?new Date(etaInput.value).getTime():null;
@@ -3060,8 +3072,9 @@ async function v15JourneyStart(){
   throw Error('Scegli una data e un orario di arrivo validi, almeno 5 minuti da adesso.');
  if(!journeyTarget||!destination)throw Error('Prima cerca e conferma il percorso oppure la posizione attuale.');
  if(journeyActionBusy2115)return;journeyActionBusy2115=true;$('journeyStart').disabled=true;
- try{const result=await post('/api/journey/start',{destination,recipients,destinationPoint:journeyTarget,...(dueAt===null?{}:{dueAt})});
+ try{const result=await post('/api/journey/start',{destination,recipients,transportMode,destinationPoint:journeyTarget,...(dueAt===null?{}:{dueAt})});
  await refresh();
+ if(result.ok){journeyTransportMode2159='';installJourneyTransport2159();}
  if(result.ok&&current?.me?.journey&&['requested','active','late'].includes(current.me.journey.status)){
   $('journeyActive').scrollIntoView({block:'start',behavior:'smooth'});
  }
@@ -3623,6 +3636,7 @@ function ensureJourneyMarkup2115(){
 }
 async function init(){
   ensureJourneyMarkup2115();
+  installJourneyTransport2159();
   initZyroDuePicker();
   applyZyroTheme('light',true);
   // Keep the native loading screen over the app until session and map startup settle.
