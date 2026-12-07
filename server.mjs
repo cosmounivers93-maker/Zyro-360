@@ -379,7 +379,7 @@ function stateFor(id) {
   sosAudioConsent:familyActive(me)&&me.sosAudioConsent===true,premiumPlan:premiumPlan(me),features:planFeatures(me), gpsRecipients:gpsRecipientsFor(me), premiumActive:premiumActive(me), creatorPremium:isOwner(me), accountPinConfigured:!!me.pinHash, googleLinked:!!me.googleSub, nameChangedAt:me.nameChangedAt||0, subscriptionThanksPending:paidReceipt(me)&&me.subscriptionThanksPending?{id:me.subscriptionThanksPending.id}:null, firstRegistrationTourPending:me.firstRegistrationTourPending===true, premiumGiftLifetime:me.premiumGiftLifetime===true, premiumUntil:premiumExpiry(me), isAdmin:isAdmin(me), isOwner:isOwner(me), adminRole:adminRole(me), journey:publicJourney(db.journeys[id],id), checkin:publicCheckin(db.checkins[id],id) }, presenceAvailable:presenceEnabled(), circles, profileInvites:myInvites, alerts, journeys:Object.values(db.journeys).filter(j=>j.status==='requested'||j.status==='active'||j.status==='late'||(j.arrivedAt||j.endedAt)>now()-24*3600*1000).map(j=>publicJourney(j,id)).filter(j=>j&&!db.modeDismissals?.[id]?.journeys?.[j.id]), checkins:Object.values(db.checkins).filter(c=>c.status==='requested'||c.status==='pending'||c.status==='late'||c.completedAt>now()-24*3600*1000).map(c=>publicCheckin(c,id)).filter(c=>c&&!db.modeDismissals?.[id]?.checkins?.[c.id]), billingReady:billingReady(), persistentStorage:storageKind==='postgres', pushEnabled: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || fcmReady, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null };
 }
 function sendSocket(ws, msg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
-function pushState(id) { const payload = { type: 'state', data: stateFor(id) }; for (const ws of connections(id)) sendSocket(ws, payload); }
+function pushState(id) { const clients=connections(id); if(![...clients].some(ws=>ws.readyState===WebSocket.OPEN))return; const payload = { type: 'state', data: stateFor(id) }; for (const ws of clients) sendSocket(ws, payload); }
 function refreshRelated(id) { for (const userId of activeRecipients(id)) pushState(userId); }
 const app = express();
 app.disable('x-powered-by');
@@ -1582,7 +1582,8 @@ app.post('/api/position', requireAuth, (req,res) => {
   if (![lat,lon,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lon)>180 || accuracy < 0 || accuracy>100000) return res.status(400).json({error:'Coordinate non valide.'});
   const t=now(),fixAt=journeyFixTime2160(req.body.fixAt,t);
   if(fixAt===null)return res.json({ok:true,stale:true});
-  if (t-(lastPos.get(req.user.id)||0)<2400) return res.json({ok:true});
+  // LIVE GPS: accept fresh fixes at most once per 1.2 seconds per account.
+  if (t-(lastPos.get(req.user.id)||0)<1200) return res.json({ok:true});
   const previousFix=locations.get(req.user.id);
   if(previousFix&&fixAt<=previousFix.updatedAt)return res.json({ok:true,stale:true});
   lastPos.set(req.user.id,t);
