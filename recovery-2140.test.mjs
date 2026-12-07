@@ -86,3 +86,39 @@ test('2143: recovery is free for current staff and paid for ordinary accounts',(
  assert.equal(recoveryEntitled({role:'admin',bannedAt:123},admin,premium),false);
  assert.equal(recoveryEntitled(null,admin,premium),false);
 });
+
+test('Zyro Find private preview: only Creator own device, consented last fix, session-scoped battery and revocation',async()=>{
+ const routes=new Map(),app={get:(p,...h)=>routes.set('GET '+p,h),post:(p,...h)=>routes.set('POST '+p,h)};
+ const owner={id:'creator',sharing:true,batterySharing:{enabled:true}}, other={id:'other',sharing:true,batterySharing:{enabled:true}};
+ const db={users:{creator:owner,other}};let time=1000000,seq=0;
+ const deps={db,requireAuth:(q,r,n)=>n(),limit:(q,r,n)=>n(),now:()=>time,hash:x=>'hash:'+x,token:()=>String(++seq),sessionKey:q=>q.sid,verifyPassword:p=>p==='correct',fcmEntriesFor:id=>id==='creator'?[{token:'phone',session:'phone'},{token:'second',session:'second'}]:[{token:'other',session:'other'}],familyActive:()=>true,sharedCircle:()=>true,privateContactBlocked:()=>false,mayViewSharedGps:()=>true,save(){},push:async()=>{},enabled:()=>false,previewOwner:u=>u?.id==='creator',pilotOwner:()=>true};
+ let service=installRecovery2140(app,deps);
+ async function req(method,route,u,sid,body={}){
+  const q={user:u,sid,body};const r={code:200,headersSent:false,set(){return this;},status(c){this.code=c;return this;},json(x){this.body=x;this.headersSent=true;return this;}};
+  const h=routes.get(method+' /api/recovery2140/'+route);let i=0;async function next(){if(h[i])return h[i++](q,r,next);}await next();return r;
+ }
+ const get=(u,s)=>req('GET','state',u,s),post=(route,u,s,b)=>req('POST',route,u,s,b);
+ const config={enabled:true,consent:true,keepLastFix:true,password:'correct',ring:true,lock:false,message:'',grants:[]};
+ assert.equal((await get(other,'other')).body.available,false);
+ assert.equal((await post('config',other,'other',config)).code,503);
+ assert.equal((await post('config',owner,'phone',config)).body.ok,true);
+ assert.equal((await get(owner,'phone')).body.preview,true);
+ assert.equal((await post('invite',owner,'phone',{ownerId:'creator',helperId:'other',location:true,ring:true,lock:false,password:'correct'})).code,503);
+ service.capture({user:owner,sid:'second'},{lat:2,lon:3,accuracy:4,updatedAt:time});
+ assert.equal(owner.recovery2140.lastFix,undefined);
+ service.capture({user:owner,sid:'phone'},{lat:4,lon:5,accuracy:6,updatedAt:time});
+ service.captureBattery({user:owner,sid:'second'},{level:99,charging:false,updatedAt:time});
+ assert.equal((await get(owner,'second')).body.targets[0].battery,null);
+ service.captureBattery({user:owner,sid:'phone'},{level:42,charging:false,updatedAt:time});
+ assert.equal((await get(owner,'second')).body.targets[0].battery.level,42);
+ assert.equal((await get(other,'other')).body.targets.length,0);
+ service=installRecovery2140(app,deps);
+ assert.equal((await get(owner,'second')).body.targets[0].position.lat,4);
+ time+=86400001;
+ assert.equal((await get(owner,'second')).body.targets[0].position,null);
+ assert.equal(service.sweep(),true);assert.equal(owner.recovery2140.lastFix,undefined);
+ service.capture({user:owner,sid:'phone'},{lat:4,lon:5,accuracy:6,updatedAt:time});
+ owner.sharing=false;service.clear(owner.id);assert.equal(owner.recovery2140.lastFix,undefined);
+ assert.equal((await post('config',owner,'second',{enabled:false})).body.ok,true);
+ assert.equal((await get(owner,'second')).body.targets.length,0);
+});

@@ -1516,13 +1516,14 @@ app.post('/api/presence/battery/settings',requireAuth,presenceGuard,limit,(req,r
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
  const recipients=req.body.enabled?selectedPresenceRecipients(u,req.body.recipients):[];
  if(!recipients||(req.body.enabled&&!recipients.length))return res.status(400).json({error:'Seleziona almeno un contatto autorizzato.'});
- u.batterySharing={enabled:req.body.enabled,recipients};batteryReadings.delete(u.id);
+ u.batterySharing={enabled:req.body.enabled,recipients};batteryReadings.delete(u.id);recovery2140.clearBattery(u.id);
  save();refreshRelated(u.id);res.json({ok:true});
 });
 app.post('/api/presence/battery',requireAuth,presenceGuard,(req,res)=>{
  const u=req.user,t=now(),level=req.body?.level;
  if(!u.batterySharing?.enabled)return res.status(403).json({error:'Condivisione batteria disattivata.'});
  if(!validBattery(level)||typeof req.body?.charging!=='boolean')return res.status(400).json({error:'Lettura batteria non valida.'});
+ recovery2140.captureBattery(req,{level,charging:req.body.charging,updatedAt:t});
  const old=batteryReadings.get(u.id);
  if(!old||t-old.at>=60000){batteryReadings.set(u.id,{level,charging:req.body.charging,at:t});refreshRelated(u.id);}
  res.json({ok:true});
@@ -1604,7 +1605,7 @@ app.post('/api/position', requireAuth, (req,res) => {
   lastPos.set(req.user.id,t);
   locations.set(req.user.id,{lat,lon,accuracy,updatedAt:fixAt});
   recordSpeed(req.user,req.body,accuracy,fixAt);
-  recovery2140.capture(req,{lat,lon,accuracy,updatedAt:t});
+  recovery2140.capture(req,{lat,lon,accuracy,updatedAt:fixAt});
   presenceArrivals(req.user,{lat,lon,accuracy},t);
   const j=db.journeys[req.user.id];
   if(j&&req.user.sharing&&['active','late'].includes(j.status)&&j.destinationPoint&&accuracy<=100){
@@ -2589,7 +2590,8 @@ installAnnouncements2147(app,{db,requireAuth,requireOwner,limit,verifyPassword,n
 const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
  sessionKey:req=>hash(getCookie(req,'cs_session')||''),
  verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isAdmin,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,
- enabled:()=>process.env.ZYRO_RECOVERY2140_ENABLED==='true',
+ enabled:()=>process.env.ZYRO_RECOVERY2140_ENABLED==='true'&&process.env.ZYRO_FIND_PUBLIC_ENABLED==='true',
+ previewOwner:u=>isOwner(u),readContactBattery,
  pilotOwner:u=>recoveryEntitled(u,isAdmin,premiumActive),
  notify:(id,body)=>sendEventPush([id],'ZYRO 360 • Recupero dispositivo',body,'recovery-consent'),
  push:async(deviceToken,id)=>{
@@ -2942,6 +2944,7 @@ setInterval(()=>{
   for(const u of Object.values(db.users))if(u.lastLoginAt && u.lastLoginAt<t-30*86400e3 && u.lastLoginIp){delete u.lastLoginIp;changed=true;}
   for(const u of Object.values(db.users))if(u.registrationIp && u.createdAt<t-30*86400e3){delete u.registrationIp;changed=true;}
   for(const u of Object.values(db.users)){if(u.lastDevice?.at<t-30*86400e3){delete u.lastDevice;changed=true;}if(u.registrationDevice && u.createdAt<t-30*86400e3){delete u.registrationDevice;changed=true;}}
+  if(recovery2140.sweep())changed=true;
   if (changed) save();
 },3600000).unref();
 async function initializeBilling(){
