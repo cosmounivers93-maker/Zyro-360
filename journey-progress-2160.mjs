@@ -7,7 +7,7 @@ export function journeyFixTime2160(value,now){
 export function journeyProgress2160(samples,start,mode,now){
  const last=samples.at(-1);
  if(!last||now-last.t>60000||last.t>now+5000)return null;
- const percent=Number.isFinite(start)&&start>=1?Math.max(0,Math.min(99,Math.floor(100*(1-last.left/start)))):null;
+ const percent=Number.isFinite(start)&&start>=1?Math.max(0,Math.min(99,Math.floor(100*(start-last.left)/start))):null;
  const range=LIMITS[mode];let eta=null;
  if(range&&samples.length>=3){
   const rates=samples.filter(x=>last.t-x.t>=15000&&last.t-x.t<=90000).map(x=>({speed:(x.left-last.left)/((last.t-x.t)/1000),delta:x.left-last.left,error:x.accuracy+last.accuracy})).filter(x=>x.delta>Math.max(12,x.error)&&x.speed>=range[0]&&x.speed<=range[1]).map(x=>x.speed).sort((a,b)=>a-b);
