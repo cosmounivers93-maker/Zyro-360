@@ -20,7 +20,8 @@ test('billing UI does not reinsert the restore button, while retaining automatic
 });
 
 test('service worker cache version changes so refreshed UI can be installed',()=>{
-  assert.match(sw,/zyro-360-v189-home-header-gps-contrast/);
+  assert.match(sw,/zyro-360-ultra-live-speed-preview-1/);
+  assert.ok(html.includes('/app.js?v=ultra-live-speed-preview-1'));
   assert.match(sw,/zyro-circle-modes-v2\.css/);
   assert.match(sw,/zyro-circle-picker-v3\.css/);
   assert.match(sw,/zyro-circle-picker-v3\.js/);
@@ -49,19 +50,19 @@ test('release 1.89 preserves the approved top-left ZYRO title without an extra s
     assert.ok(home187.includes('.zyro-command-'+kind),'Home action has a distinct, readable design: '+kind);
   }
   assert.ok(sw.includes('zyro-home-final-v187.css'));
-  assert.ok(js.includes('/sw.js?v=187-home-final'));
+  assert.ok(js.includes('/sw.js?v=ultra-live-speed-preview-1'));
 });
 
 const approvedGlass=readFileSync(new URL('../public/zyro-approved-glass-v188.css',import.meta.url),'utf8');
 const moderation=readFileSync(new URL('../public/zyro-moderation-v1.js',import.meta.url),'utf8');
 const billing=readFileSync(new URL('../play-billing.mjs',import.meta.url),'utf8');
 test('release 1.88 restores approved light login and V37 shield while preserving payments and reports',()=>{
-  assert.ok(html.includes('/zyro-approved-glass-v188.css?v=188.0'));
+  assert.ok(html.includes('/zyro-approved-glass-v188.css?v=193.0'));
   assert.ok(html.includes('/zyro-icon-192-v37.png'));
   assert.ok(approvedGlass.includes('#authScreen.auth-shell'));
   assert.ok(approvedGlass.includes('zyro-icon-192-v37.png'));
   assert.ok(approvedGlass.includes('rgba(255,255,255,.88)'));
-  assert.ok(sw.includes('zyro-360-v189-home-header-gps-contrast'));
+  assert.ok(sw.includes('zyro-360-ultra-live-speed-preview-1'));
   assert.ok(sw.includes('zyro-approved-glass-v188.css'));
   assert.ok(!html.includes('class="zyro-brand-caption">Tu e la tua cerchia</span>'));
   assert.ok(html.includes('zyro-moderation-v1.js'));
