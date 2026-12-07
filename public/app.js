@@ -533,7 +533,7 @@ function renderAdminUsers(){
  </details>
  ${u.sameIpBannedAccounts?.length?`<p class="zyro-admin-ip-match">IP condiviso con ${u.sameIpBannedAccounts.length} account sospesi. Verifica gli account: una rete condivisa non dimostra la stessa identità.</p><small>ID: ${u.sameIpBannedAccounts.map(escapeHtml).join(', ')}</small>`:''}
  ${u.isOwner||u.id===current.me.id?'<small>Account protetto — non sospendibile.</small>':`<section class="zyro-admin-group2162"><h4>Moderazione account</h4><div class="zyro-admin-actions">${(!u.isDelegated||current.me.isOwner)?`<button type="button" class="${u.bannedAt?'admin-positive2162':'admin-danger2162'}" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Sbanna account':'Banna account'}</button>`:''}</div></section>
-  ${current.me.isOwner?`<section class="zyro-admin-group2162"><h4>Gestione IP</h4>${[...new Set([u.registrationIp,u.lastLoginIp].filter(Boolean))].map(ip=>`<div class="zyro-ip-row2162"><div><small>${ip===u.registrationIp?'IP registrazione':'Ultimo IP'}</small><code>${escapeHtml(ip)}</code></div><button type="button" class="admin-danger2162" data-creator-ban-ip="${escapeHtml(ip)}" data-creator-ip-user="${escapeHtml(u.id)}">${creatorIpBans2161.some(b=>b.ip===ip)?'Sospendi account':'Banna IP'}</button>${creatorIpBans2161.some(b=>b.ip===ip)?`<button type="button" class="admin-positive2162" data-creator-unban-ip="${escapeHtml(ip)}">Sbanna IP</button>`:''}</div>`).join('')||'<small>IP non disponibile</small>'}<small>Il ban IP sospende anche l’account selezionato.</small></section>
+  ${current.me.isOwner&&!u.isOwner?`<section class="zyro-admin-group2162"><h4>Gestione IP</h4>${[...new Set([u.registrationIp,u.lastLoginIp].filter(Boolean))].map(ip=>`<div class="zyro-ip-row2162"><div><small>${ip===u.registrationIp?'IP registrazione':'Ultimo IP'}</small><code>${escapeHtml(ip)}</code></div><button type="button" class="admin-danger2162" data-creator-ban-ip="${escapeHtml(ip)}" data-creator-ip-user="${escapeHtml(u.id)}">${creatorIpBans2161.some(b=>b.ip===ip)?'Sospendi account':'Banna IP'}</button>${creatorIpBans2161.some(b=>b.ip===ip)?`<button type="button" class="admin-positive2162" data-creator-unban-ip="${escapeHtml(ip)}">Sbanna IP</button>`:''}</div>`).join('')||'<small>IP non disponibile</small>'}<small>Il ban IP sospende anche l’account selezionato.</small></section>
   <section class="zyro-admin-group2162"><h4>Ruoli e abbonamenti</h4><div class="zyro-admin-actions"><button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button>${(!u.bannedAt||u.isDelegated)?`<button type="button" class="zyro-admin-role-action" data-admin-role="${escapeHtml(u.id)}">${zyroAdminIcon1120('crown')}${u.isDelegated?'Revoca ADMIN':'Nomina ADMIN'}</button>`:''}</div></section>`:''}
   ${accountPinEnabled&&current.me.isAdmin&&!u.bannedAt&&(current.me.isOwner||!u.isDelegated)?`<section class="zyro-admin-group2162"><h4>Recupero credenziali</h4><div class="zyro-admin-actions"><button type="button" data-reset-password="${escapeHtml(u.id)}">Reimposta password</button><button type="button" data-reset-pin="${escapeHtml(u.id)}">Reimposta PIN</button></div></section>`:''}`}
   <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Ripristina scheda':'Chiudi e archivia scheda'}</button>
@@ -624,7 +624,7 @@ function renderAdminOverview(data){
   ['Segnalazioni aperte',data.reportsToReview],['Account sospesi',data.suspended],
   ['Accesso a vita',data.lifetimeGifts]
  ];
- const key=JSON.stringify([current.me.id,metrics]);if(key===adminOverviewKey2162&&root.childElementCount)return;adminOverviewKey2162=key;
+ const key=JSON.stringify([current.me.id,metrics]);if(key===adminOverviewKey2162&&root.childElementCount){if(current.me.isOwner===true&&Date.now()-adminSubsFetchedAt2162>30000){adminSubsFetchedAt2162=Date.now();void loadCreatorSubscriptions2095();}return;}adminOverviewKey2162=key;
  const oldSubs=$('zyroCreatorSubscriptions2095');if(oldSubs)oldSubs.remove();
  root.innerHTML='<h3>Centro di controllo</h3><div class="zyro-admin-overview-grid">'+
   metrics.map(([label,value])=>'<div class="zyro-admin-stat"><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(label)+'</small></div>').join('')+
@@ -690,7 +690,7 @@ function renderAdminRecoveryRequests(){
 function renderAdminLists(){renderAdminArchiveControls();renderAdminRecoveryRequests();if(adminTab==='reports')renderAdminReports();else if(adminTab==='users')renderAdminUsers();else if(adminTab==='support')ZyroSupport2100.renderStaff();}
 async function adminLoad(){
  if(!current?.me?.isAdmin)return;
- if(adminLoadPromise){await adminLoadPromise;if(adminLoadPromise)return adminLoadPromise;return adminLoad();}
+ if(adminLoadPromise){await adminLoadPromise;return adminLoad();}
  adminLoadPending=true;
  const job=adminLoadOnce();adminLoadPromise=job;
  try{return await job;}finally{if(adminLoadPromise===job){adminLoadPromise=null;adminLoadPending=false;}}
@@ -778,7 +778,7 @@ function renderCreatorIpBans2161(){
  const ipKey=JSON.stringify([current.me.id,creatorIpBans2161]);if(ipKey===adminIpRenderKey2162&&panel.childElementCount)return;adminIpRenderKey2162=ipKey;
  const opened=panel.querySelector('details')?.open||false;
  panel.innerHTML='<details class="zyro-admin-user zyro-ip-list2162" '+(opened?'open':'')+'><summary>IP bloccati · '+creatorIpBans2161.length+'</summary><p class="setting-description">Blocca nuove registrazioni da un IP pubblico. Rivedi periodicamente i blocchi: una rete condivisa può appartenere a più persone.</p>'+
- (creatorIpBans2161.length?creatorIpBans2161.map(b=>'<div class="zyro-admin-meta">'+zyroAdminMeta1120('IP bloccato',b.ip,'wifi',true)+zyroAdminMeta1120('Data',fmtAdminDate(b.at),'calendar')+'<p>'+escapeHtml(b.reason)+'</p><div class="zyro-admin-actions"><button type="button" data-creator-unban-ip="'+escapeHtml(b.ip)+'">Sbanna IP</button></div></div>').join(''):'<p class="setting-description">Nessun IP bloccato.</p>')+'</details>';
+ (creatorIpBans2161.length?creatorIpBans2161.map(b=>'<div class="zyro-admin-meta">'+zyroAdminMeta1120('IP bloccato',b.ip,'wifi',true)+zyroAdminMeta1120('Data',fmtAdminDate(b.at),'calendar')+'<p>'+escapeHtml(b.reason)+'</p><div class="zyro-admin-actions"><button type="button" class="admin-positive2162" data-creator-unban-ip="'+escapeHtml(b.ip)+'">Sbanna IP</button></div></div>').join(''):'<p class="setting-description">Nessun IP bloccato.</p>')+'</details>';
  panel.querySelectorAll('[data-creator-unban-ip]').forEach(b=>b.addEventListener('click',()=>action(()=>changeCreatorIpBan2161(b.dataset.creatorUnbanIp,null,false))));
 }
 async function changeCreatorIpBan2161(ip,userId,blocked){
