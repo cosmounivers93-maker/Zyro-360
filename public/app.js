@@ -1356,16 +1356,33 @@ function showView(view){
   if(!order.includes(view))return;
   const previousView=activeView;
   const changed=previousView!==view;
+  const warmHome=view==='home'&&!!stableMap&&stableMapState==='ready';
   if(view!=='settings')closeProfileSettings();
   if(view!=='chats'&&chatRoom)closeChat();
   activeView=view;
   document.body.classList.toggle('zyro-home-no-brand',view==='home');
   for(const id of order)$(`${id}View`).classList.toggle('hidden',id!==view);
+  // Retain the fixed map layout while another tab is open. Keep the hidden
+  // class for all existing view guards; inert also removes focus and input.
+  const homePanel=$('homeView');
+  const retainHome=view!=='home'&&!!current&&!!stableMap&&stableMapState==='ready';
+  if(retainHome){
+    homePanel.style.setProperty('display','block','important');
+    homePanel.style.setProperty('visibility','hidden','important');
+    homePanel.style.setProperty('opacity','0','important');
+    homePanel.style.setProperty('pointer-events','none','important');
+    homePanel.setAttribute('inert','');
+    homePanel.setAttribute('aria-hidden','true');
+  }else{
+    for(const prop of ['display','visibility','opacity','pointer-events'])homePanel.style.removeProperty(prop);
+    homePanel.removeAttribute('inert');
+    homePanel.removeAttribute('aria-hidden');
+  }
   document.querySelectorAll('.bottom-nav .nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===view));
   if(changed)window.scrollTo(0,0);
   sectionAnimation?.cancel();
   sectionAnimation=null;
-  if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(changed&&!warmHome&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const panel=$(`${view}View`);
     if(panel?.animate)sectionAnimation=panel.animate(
       [{opacity:.88,transform:`translate3d(${order.indexOf(view)>order.indexOf(previousView)?12:-12}px,0,0)`},
@@ -1401,9 +1418,11 @@ function showView(view){
     });
   }
 
-  // Preserve the live map; avoid a redundant re-render on repeated Home taps.
+  // A warm Home is revealed immediately; update live markers in the existing
+  // renderer without a second resize or a second animation-frame delay.
   if(view==='home'&&(changed||!stableMap)){
-    requestAnimationFrame(()=>{renderMap();stableMap?.resize();});
+    if(warmHome)renderMap();
+    else requestAnimationFrame(()=>{if(activeView==='home')renderMap();});
   }
 }
 // Native Android V21 runs GPS and sensors independently of the paused WebView.
@@ -2567,12 +2586,16 @@ class ZyroRasterMap{
   if(this.pending!==null){cancelAnimationFrame(this.pending);this.pending=null;}
   this.panNeedsDraw=false;this.draw();
  }
- resize(){this.viewportWidth=this.el.clientWidth;this.viewportHeight=this.el.clientHeight;this.schedule();}
+ resize(){
+  const w=this.el.clientWidth,h=this.el.clientHeight;
+  if(w<20||h<20)return; // Never replace a valid map viewport with hidden dimensions.
+  this.viewportWidth=w;this.viewportHeight=h;this.schedule();
+ }
  schedule(){
   if(this.removed||document.hidden||activeView!=='home')return;
   if((this.pointers&&this.pointers.size)||this.panOffsetX||this.panOffsetY){this.panNeedsDraw=true;return;}
   if(this.pending!==null)return;
-  this.pending=requestAnimationFrame(()=>{this.pending=null;if((this.pointers&&this.pointers.size)||this.panOffsetX||this.panOffsetY){this.panNeedsDraw=true;return;}this.panNeedsDraw=false;this.draw();});
+  this.pending=requestAnimationFrame(()=>{this.pending=null;if(this.removed||document.hidden||activeView!=='home')return;if((this.pointers&&this.pointers.size)||this.panOffsetX||this.panOffsetY){this.panNeedsDraw=true;return;}this.panNeedsDraw=false;this.draw();});
  }
  clearTiles(){for(const img of this.tiles.values())img.remove();this.tiles.clear();}
  positionTile(img,left,top,w,h){
