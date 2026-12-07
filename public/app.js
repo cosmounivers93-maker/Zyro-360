@@ -3539,7 +3539,7 @@ function closeProfileSettings(){
 let inviteeExpandedId=null;
 function renderInvitedPeople(){
  const root=$('savedInvitees');if(!root||!current)return;
- const sig=JSON.stringify([current.me.id,current.me.sharing,current.me.sos,current.me.sosAudioConsent,current.me.premiumPlan,current.me.gpsRecipients,current.me.sosRecipients,current.me.sosAudioRecipients,current.me.pickRemoteRingContacts,current.me.pickRemoteLockContacts,current.me.speedGrants,current.me.premiumActive,(current.circles||[]).map(c=>[c.name,(c.members||[]).map(m=>[m.id,m.name,m.avatar||'',m.invitedByMe,m.speedPermission,m.speedAuthorized,m.speedAlertThreshold])])]);
+ const sig=JSON.stringify([current.me.id,current.me.sharing,current.me.sos,current.me.sosAudioConsent,current.me.premiumPlan,current.me.gpsRecipients,current.me.sosRecipients,current.me.sosAudioRecipients,current.me.pickRemoteRingContacts,current.me.pickRemoteLockContacts,current.me.speedGrants,current.me.premiumActive,(current.circles||[]).map(c=>[c.name,(c.members||[]).map(m=>[m.id,m.name,m.avatar||'',m.invitedByMe])])]);
  if(root._zyroSig===sig&&root.children.length)return;
  root._zyroSig=sig;
  const byId=new Map();
@@ -3576,17 +3576,6 @@ function renderInvitedPeople(){
    const flag=document.createElement('span');flag.className='zyro-invitee-flag';
    flag.textContent=member.invitedByMe?'Invitato da te':'Nella cerchia';
    top.append(avatar,name,flag);card.append(top);
-   // Always visible, even with the outgoing permission controls collapsed.
-   const incoming=document.createElement('div');incoming.className='zyro-access-toggle';
-   incoming.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0';
-   const incomingText=document.createElement('span'),incomingTitle=document.createElement('strong'),incomingHint=document.createElement('small'),incomingStatus=document.createElement('strong');
-   incomingTitle.textContent='Posso vedere i suoi km/h';
-   const granted=member.speedPermission===true,live=granted&&member.speedAuthorized===true;
-   incomingHint.textContent=live?'Velocità nella nuvoletta del profilo sulla mappa.':granted?'Il contatto ti ha autorizzato; il GPS LIVE non è attivo.':'Solo '+member.name+' può concederti questo permesso.';
-   incomingText.append(incomingTitle,incomingHint);
-   incomingStatus.textContent=live?'GPS LIVE':granted?'Autorizzato':'Non autorizzato';
-   incomingStatus.style.cssText='flex-shrink:0;font-size:11px;padding:6px 8px;border-radius:8px;white-space:nowrap;'+(live?'background:#dcfce7;color:#166534':granted?'background:#dbeafe;color:#1e40af':'background:#e5e7eb;color:#374151');
-   incoming.append(incomingText,incomingStatus);card.append(incoming);
    const expand=document.createElement('button');expand.type='button';
    expand.className='zyro-invitee-expand';expand.dataset.accessExpand=member.id;
    expand.setAttribute('aria-expanded',String(inviteeExpandedId===member.id));
@@ -3629,7 +3618,6 @@ function renderInvitedPeople(){
    addToggle('ring','Può far squillare il mio telefono','Solo durante un allarme con Protezione avanzata attiva. Permesso revocabile in qualsiasi momento.',sets.ring.has(member.id));
    addToggle('lock','Può bloccare il mio telefono da remoto','Solo durante un allarme con Protezione avanzata attiva e autorizzazione Android. Permesso revocabile.',sets.lock.has(member.id));
    const grant=current.me.speedGrants?.[member.id];
-   const incomingAlert=document.createElement('p');incomingAlert.className='setting-description';incomingAlert.textContent=Number.isInteger(member.speedAlertThreshold)?'Avvisi che ricevi da '+member.name+': oltre '+member.speedAlertThreshold+' km/h.':'Avvisi che ricevi da '+member.name+': non attivati.';options.append(incomingAlert);
    const speedSave=async(enabled,threshold)=>{await post('/api/settings/speed-access',{userId:member.id,enabled,threshold});await refresh();toast('Permessi Ultra Live Speed aggiornati.');};
    function speedOption(title,hint,checked,disabled,save){const row=document.createElement('label');row.className='zyro-access-toggle';const info=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small'),input=document.createElement('input');strong.textContent=title;small.textContent=hint;info.append(strong,small);input.type='checkbox';input.checked=checked;input.disabled=disabled;input.addEventListener('change',()=>void action(async()=>{try{await save(input.checked);}catch(e){input.checked=!input.checked;throw e;}}));row.append(info,input);options.append(row);}
    speedOption('Può vedere i miei km/h','Ultra Live Speed · solo quando condividi il GPS con questa persona. Abbonamento unico.',!!grant,!grant&&(!current.me.premiumActive||!sets.gps.has(member.id)),on=>speedSave(on,grant?.threshold??null));
@@ -4181,7 +4169,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=ultra-live-speed-permissions-2').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=ultra-live-speed-compact-3').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
