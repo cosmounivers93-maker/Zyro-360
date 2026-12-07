@@ -4,14 +4,33 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const app=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
-test('admin grouping and rendering guards',()=>{
+test('original administrator cards show full user data and only two extra IP controls',()=>{
  assert.doesNotThrow(()=>new vm.Script(app));
- for(const label of ['Moderazione account','Gestione IP','Ruoli e abbonamenti','Recupero credenziali','Banna IP','Sbanna IP','Banna account','Sbanna account'])assert.ok(app.includes(label),label);
- assert.match(app,/all\.slice\(adminPage2162\*15,/);
- assert.match(app,/key===adminUserRenderKey2162/);
- assert.match(app,/current\.me\.isOwner&&!u\.isOwner/);
- assert.match(app,/data-admin-user-details/);
+ const render=app.slice(app.indexOf('function renderAdminUsers(){'),app.indexOf('function showAdminTab('));
+ for(const label of ['ID profilo','ID interno','IP alla registrazione','Registrato il','Ultimo IP rilevato','Dispositivo alla registrazione','Ultimo dispositivo','Rilevato il','Origine dati','Ultimo accesso','Reimposta password','Reimposta PIN','Sospendi account','Riattiva account'])assert.ok(render.includes(label),label);
+ assert.doesNotMatch(render,/<details|adminPage2162|zyro-admin-group2162|\.slice\(/);
+ assert.match(render,/current\.me\.isOwner&&!u\.isOwner\?renderCreatorIpButtons2163/);
+ assert.match(render,/key===adminUserRenderKey2163/);
  assert.match(app,/if\(adminLoadPending\)\{scheduleAdminUsersRefresh\(\);return;\}/);
+});
+test('both buttons stay visible and enable according to the actual block status',()=>{
+ const start=app.indexOf('function creatorIpChoices2163('),end=app.indexOf('async function selectCreatorIp2163(',start);
+ const context={creatorIpBans2161:[],escapeHtml:x=>x};
+ vm.createContext(context);
+ vm.runInContext(app.slice(start,end),context);
+ const u={id:'a',registrationIp:'8.8.8.8',lastLoginIp:'8.8.4.4'};
+ const html=()=>context.renderCreatorIpButtons2163(u);
+ assert.equal((html().match(/<button /g)||[]).length,2);
+ assert.match(html(),/data-creator-ip-action="ban"[^>]*>Banna IP/);
+ assert.match(html(),/data-creator-ip-action="unban"[^>]*disabled>Sbanna IP/);
+ context.creatorIpBans2161=[{ip:'8.8.8.8',userId:'a'}];u.bannedAt=1;
+ assert.deepEqual(Array.from(context.creatorIpChoices2163(u,true)),['8.8.4.4']);
+ assert.deepEqual(Array.from(context.creatorIpChoices2163(u,false)),['8.8.8.8']);
+ assert.doesNotMatch(html(),/data-creator-ip-action="unban"[^>]*disabled/);
+ context.creatorIpBans2161.push({ip:'8.8.4.4',userId:'a'});
+ assert.match(html(),/data-creator-ip-action="ban"[^>]*disabled>Banna IP/);
+ u.registrationIp=null;u.lastLoginIp=null;
+ assert.deepEqual(Array.from(context.creatorIpChoices2163(u,false)),['8.8.8.8','8.8.4.4']);
 });
 test('IP comparisons use index, exclude self and deduplicate',()=>{
  const start=server.indexOf(' const users=Object.values(db.users).map(adminUser);');
