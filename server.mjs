@@ -795,7 +795,12 @@ app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{
 });
 app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.set('Cache-Control','no-store');
- res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user),...(isOwner(req.user)?{registrationIpBans:Object.values(db.registrationIpBans||{}).sort((a,b)=>b.at-a.at)}:{})});
+ const users=Object.values(db.users).map(adminUser);
+ const bannedByIp=new Map();
+ for(const u of users)if(u.bannedAt)for(const ip of new Set([u.registrationIp,u.lastLoginIp].filter(Boolean))){
+  if(!bannedByIp.has(ip))bannedByIp.set(ip,new Set());bannedByIp.get(ip).add(u.id);
+ }
+ res.json({users:users.map(u=>{const matches=new Set();for(const ip of [u.registrationIp,u.lastLoginIp])if(ip)for(const id of bannedByIp.get(ip)||[])if(id!==u.id)matches.add(id);return {...u,sameIpBannedAccounts:[...matches]};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user),...(isOwner(req.user)?{registrationIpBans:Object.values(db.registrationIpBans||{}).sort((a,b)=>b.at-a.at)}:{})});
 });
 // No chat bodies, microphone, private positions or recipient lists in owner diagnostics.
 app.post('/api/admin/role',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
