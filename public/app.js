@@ -26,8 +26,7 @@ const $ = id => document.getElementById(id);
 let current = null;
 let zyroGroupCodeLastCircleId='';
 let adminUsersCache = [];
-let creatorIpBans2161 = [];
-let adminPage2162=0,adminSearchTimer2162=null,adminUserRenderKey2162='',adminIpRenderKey2162='',adminReportRenderKey2162='',adminOverviewKey2162='',adminSubsFetchedAt2162=0;
+let creatorIpBans2161=[],adminUserRenderKey2163='',adminOrphanIpKey2163='';
 let adminReportsCache=[];
 let adminRecoveryRequests=[];
 let adminTab='reports';
@@ -483,7 +482,7 @@ function renderAdminAccess(){
  $('premiumPanel')?.classList.toggle('zyro-premium-owner',owner);
  // The owner's diagnostics should load even if the WebSocket never connects.
  if(admin && !adminLoaded && !adminLoadPending && Date.now()-adminLastAttemptAt>10000)scheduleAdminUsersRefresh();
- if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];creatorIpBans2161=[];adminPage2162=0;adminUserRenderKey2162=adminIpRenderKey2162=adminReportRenderKey2162=adminOverviewKey2162='';adminSubsFetchedAt2162=0;$('creatorIpBans2161')?.remove();$('adminPagination2162')?.remove();adminReportsCache=[];adminRecoveryRequests=[];renderAdminRecoveryRequests();adminTab='reports';if($('adminRecoveryCount'))$('adminRecoveryCount').textContent='0';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
+ if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];creatorIpBans2161=[];adminUserRenderKey2163=adminOrphanIpKey2163='';$('creatorOrphanIps2163')?.remove();adminReportsCache=[];adminRecoveryRequests=[];renderAdminRecoveryRequests();adminTab='reports';if($('adminRecoveryCount'))$('adminRecoveryCount').textContent='0';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
 }
 function renderReportContacts(){
  const select=$('reportUser');if(!select)return;
@@ -508,17 +507,14 @@ function zyroAdminIcon1120(key){return '<svg aria-hidden="true" focusable="false
 function zyroAdminMeta1120(label,value,key,code=false){return '<div class="zyro-admin-data-row"><span class="zyro-admin-data-icon">'+zyroAdminIcon1120(key)+'</span><small>'+escapeHtml(label)+'</small><'+(code?'code':'span')+' class="zyro-admin-data-value">'+escapeHtml(value||'Non disponibile')+'</'+(code?'code':'span')+'></div>';}
 function renderAdminUsers(){
  const term=$('adminFilter').value.trim().toLowerCase();
- const all=adminUsersCache.filter(u=>Boolean(u.adminArchivedAt)===adminArchivedView).filter(u=>[u.name,u.email,u.id,u.profileId,u.lastLoginIp,u.registrationIp,u.lastDevice?.manufacturer,u.lastDevice?.model].some(v=>String(v||'').toLowerCase().includes(term)));
- const pages=Math.max(1,Math.ceil(all.length/15));adminPage2162=Math.max(0,Math.min(adminPage2162,pages-1));
- const users=all.slice(adminPage2162*15,(adminPage2162+1)*15);
- renderCreatorIpBans2161();renderAdminPagination2162(all.length,pages);
- const key=JSON.stringify([current.me.id,current.me.isOwner,accountPinEnabled,adminArchivedView,users,creatorIpBans2161.map(b=>b.ip)]);
- if(key===adminUserRenderKey2162&&$('adminUsers').childElementCount)return;
- adminUserRenderKey2162=key;
- const expanded=new Set([...$('adminUsers').querySelectorAll('details[data-admin-user-details][open]')].map(d=>d.dataset.adminUserDetails));
+ const users=adminUsersCache.filter(u=>Boolean(u.adminArchivedAt)===adminArchivedView).filter(u=>[u.name,u.email,u.id,u.profileId,u.lastLoginIp,u.registrationIp,u.lastDevice?.manufacturer,u.lastDevice?.model].some(v=>String(v||'').toLowerCase().includes(term)));
+ renderOrphanIpBans2163();
+ const key=JSON.stringify([current.me.id,current.me.isOwner,accountPinEnabled,adminArchivedView,users,creatorIpBans2161]);
+ if(key===adminUserRenderKey2163&&$('adminUsers').childElementCount)return;
+ adminUserRenderKey2163=key;
  $('adminUsers').innerHTML=users.length?users.map(u=>`<article class="zyro-admin-user">
  <div class="zyro-admin-user-title"><span class="zyro-admin-user-icon">${zyroAdminIcon1120('person')}</span><div class="zyro-admin-user-identity"><b>${escapeHtml(u.name)}</b><p>${escapeHtml(u.email)}</p>${u.adminRole==='owner'?'<span class="zyro-role-chip">CREATORE · ADMIN</span>':u.adminRole==='delegate'?'<span class="zyro-role-chip">ADMIN</span>':''}</div><span class="zyro-admin-chip ${u.bannedAt?'is-banned':u.premiumGiftLifetime?'is-gift':''}">${u.bannedAt?'Sospeso':u.premiumGiftLifetime?'Accesso a vita':u.premiumActive?'Piano attivo':'Standard'}</span></div>
- <details class="zyro-admin-detail2162" data-admin-user-details="${escapeHtml(u.id)}" ${expanded.has(u.id)?'open':''}><summary>Dati account e dispositivo</summary><div class="zyro-admin-meta">
+ <div class="zyro-admin-meta">
  ${zyroAdminMeta1120('ID profilo',u.profileId,'person',true)}
  ${zyroAdminMeta1120('ID interno',u.id,'id',true)}
  ${zyroAdminMeta1120('IP alla registrazione',u.registrationIp,'pin',true)}
@@ -530,16 +526,13 @@ function renderAdminUsers(){
  ${zyroAdminMeta1120('Origine dati',u.lastDevice?.source==='android-app'?'App Android · dati del sistema dichiarati dall’app':'Browser · informazioni limitate','layers')}
  ${zyroAdminMeta1120('Ultimo accesso',fmtAdminDate(u.lastLoginAt),'login')}
  </div>
- </details>
  ${u.sameIpBannedAccounts?.length?`<p class="zyro-admin-ip-match">IP condiviso con ${u.sameIpBannedAccounts.length} account sospesi. Verifica gli account: una rete condivisa non dimostra la stessa identità.</p><small>ID: ${u.sameIpBannedAccounts.map(escapeHtml).join(', ')}</small>`:''}
- ${u.isOwner||u.id===current.me.id?'<small>Account protetto — non sospendibile.</small>':`<section class="zyro-admin-group2162"><h4>Moderazione account</h4><div class="zyro-admin-actions">${(!u.isDelegated||current.me.isOwner)?`<button type="button" class="${u.bannedAt?'admin-positive2162':'admin-danger2162'}" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Sbanna account':'Banna account'}</button>`:''}</div></section>
-  ${current.me.isOwner&&!u.isOwner?`<section class="zyro-admin-group2162"><h4>Gestione IP</h4>${[...new Set([u.registrationIp,u.lastLoginIp].filter(Boolean))].map(ip=>`<div class="zyro-ip-row2162"><div><small>${ip===u.registrationIp?'IP registrazione':'Ultimo IP'}</small><code>${escapeHtml(ip)}</code></div><button type="button" class="admin-danger2162" data-creator-ban-ip="${escapeHtml(ip)}" data-creator-ip-user="${escapeHtml(u.id)}">${creatorIpBans2161.some(b=>b.ip===ip)?'Sospendi account':'Banna IP'}</button>${creatorIpBans2161.some(b=>b.ip===ip)?`<button type="button" class="admin-positive2162" data-creator-unban-ip="${escapeHtml(ip)}">Sbanna IP</button>`:''}</div>`).join('')||'<small>IP non disponibile</small>'}<small>Il ban IP sospende anche l’account selezionato.</small></section>
-  <section class="zyro-admin-group2162"><h4>Ruoli e abbonamenti</h4><div class="zyro-admin-actions"><button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button>${(!u.bannedAt||u.isDelegated)?`<button type="button" class="zyro-admin-role-action" data-admin-role="${escapeHtml(u.id)}">${zyroAdminIcon1120('crown')}${u.isDelegated?'Revoca ADMIN':'Nomina ADMIN'}</button>`:''}</div></section>`:''}
-  ${accountPinEnabled&&current.me.isAdmin&&!u.bannedAt&&(current.me.isOwner||!u.isDelegated)?`<section class="zyro-admin-group2162"><h4>Recupero credenziali</h4><div class="zyro-admin-actions"><button type="button" data-reset-password="${escapeHtml(u.id)}">Reimposta password</button><button type="button" data-reset-pin="${escapeHtml(u.id)}">Reimposta PIN</button></div></section>`:''}`}
-  <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Ripristina scheda':'Chiudi e archivia scheda'}</button>
-</article>`).join(''):'<p class="setting-description">Nessun account corrispondente alla ricerca.</p>';
- $('adminUsers').querySelectorAll('[data-creator-unban-ip]').forEach(b=>b.addEventListener('click',()=>action(()=>changeCreatorIpBan2161(b.dataset.creatorUnbanIp,null,false))));
- $('adminUsers').querySelectorAll('[data-creator-ban-ip]').forEach(b=>b.addEventListener('click',()=>action(()=>changeCreatorIpBan2161(b.dataset.creatorBanIp,b.dataset.creatorIpUser,true))));
+ ${u.isOwner||u.id===current.me.id?'<small>Account protetto — non sospendibile.</small>':`<div class="zyro-admin-actions">${(!u.isDelegated||current.me.isOwner)?`<button type="button" data-admin-ban="${escapeHtml(u.id)}">${u.bannedAt?'Riattiva account':'Sospendi account'}</button>`:''}${current.me.isOwner?`<button type="button" data-admin-gift="${escapeHtml(u.id)}">${u.premiumGiftLifetime?'Revoca accesso gratuito':'Regala accesso a vita'}</button>${(!u.bannedAt||u.isDelegated)?`<button type="button" class="zyro-admin-role-action" data-admin-role="${escapeHtml(u.id)}">${zyroAdminIcon1120('crown')}${u.isDelegated?'Revoca ADMIN':'Nomina ADMIN'}</button>`:''}`:''}</div>`}
+ ${accountPinEnabled&&current.me.isAdmin&&!u.isOwner&&u.id!==current.me.id&&!u.bannedAt&&(current.me.isOwner||!u.isDelegated)?`<div class="zyro-admin-actions"><button type="button" data-reset-password="${escapeHtml(u.id)}">Reimposta password</button><button type="button" data-reset-pin="${escapeHtml(u.id)}">Reimposta PIN</button></div>`:'' }
+ ${current.me.isOwner&&!u.isOwner?renderCreatorIpButtons2163(u):''}
+ <button type="button" class="zyro-admin-archive" data-archive-user="${escapeHtml(u.id)}">${adminArchivedView?'Ripristina scheda':'Chiudi e archivia scheda'}</button>
+ </article>`).join(''):'<p class="setting-description">Nessun account corrispondente alla ricerca.</p>';
+ $('adminUsers').querySelectorAll('[data-creator-ip-action]').forEach(b=>b.addEventListener('click',()=>action(()=>selectCreatorIp2163(b.dataset.creatorIpUser,b.dataset.creatorIpAction==='ban'))));
  $('adminUsers').querySelectorAll('[data-archive-user]').forEach(b=>b.addEventListener('click',()=>action(()=>adminArchive('user',b.dataset.archiveUser))));
  $('adminUsers').querySelectorAll('[data-admin-ban]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeBan(b.dataset.adminBan))));
  $('adminUsers').querySelectorAll('[data-admin-role]').forEach(b=>b.addEventListener('click',()=>action(()=>adminChangeRole(b.dataset.adminRole))));
@@ -547,22 +540,16 @@ function renderAdminUsers(){
  $('adminUsers').querySelectorAll('[data-reset-password]').forEach(b=>b.addEventListener('click',()=>action(()=>adminRecoverCredential(b.dataset.resetPassword,'password'))));
  $('adminUsers').querySelectorAll('[data-reset-pin]').forEach(b=>b.addEventListener('click',()=>action(()=>adminRecoverCredential(b.dataset.resetPin,'pin'))));
 }
-function renderAdminPagination2162(total,pages){
- let p=$('adminPagination2162');if(!p){p=document.createElement('div');p.id='adminPagination2162';p.className='zyro-admin-page2162';$('adminUsers').after(p);}
- const key=[total,pages,adminPage2162].join(':');if(p.dataset.key===key)return;p.dataset.key=key;p.hidden=pages<=1;
- p.innerHTML='<button type="button" '+(adminPage2162===0?'disabled':'')+'>Indietro</button><span>Pagina '+(adminPage2162+1)+' di '+pages+' · '+total+' utenti</span><button type="button" '+(adminPage2162+1>=pages?'disabled':'')+'>Avanti</button>';
- const [prev,next]=p.querySelectorAll('button');const move=n=>{adminPage2162+=n;renderAdminUsers();$('adminFilter').scrollIntoView({block:'nearest'});};prev.onclick=()=>move(-1);next.onclick=()=>move(1);
-}
 function showAdminTab(tab){
  if(!current?.me?.isAdmin||!['reports','users','recovery','support'].includes(tab))return;
- if(adminTab!==tab){adminArchivedView=false;adminPage2162=0;}
+ if(adminTab!==tab)adminArchivedView=false;
  adminTab=tab;
  $('adminReportsSection').hidden=tab!=='reports';$('adminUsersSection').hidden=tab!=='users';
  document.querySelectorAll('[data-admin-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.adminTab===tab)));
  renderAdminLists();if(tab==='support')ZyroSupport2100.renderStaff(true);
 }
 let adminRefreshTimer=null;
-function scheduleAdminUsersRefresh(){if(adminRefreshTimer)return;adminRefreshTimer=setTimeout(()=>{adminRefreshTimer=null;if(current?.me?.isAdmin){if(adminLoadPending){scheduleAdminUsersRefresh();return;}void action(adminLoad);}},900);}
+function scheduleAdminUsersRefresh(){if(adminRefreshTimer)return;adminRefreshTimer=setTimeout(()=>{adminRefreshTimer=null;if(current?.me?.isAdmin){if(adminLoadPending){scheduleAdminUsersRefresh();return;}void action(adminLoad);}},350);}
 let zyroSubscriptionOwner2095='',zyroSubscriptionList2095=null,zyroSubscriptionOpen2095=false,zyroSubscriptionRequest2095=0;
 function clearCreatorSubscriptions2095(){
  zyroSubscriptionOwner2095='';zyroSubscriptionList2095=null;zyroSubscriptionOpen2095=false;zyroSubscriptionRequest2095++;
@@ -624,13 +611,11 @@ function renderAdminOverview(data){
   ['Segnalazioni aperte',data.reportsToReview],['Account sospesi',data.suspended],
   ['Accesso a vita',data.lifetimeGifts]
  ];
- const key=JSON.stringify([current.me.id,metrics]);if(key===adminOverviewKey2162&&root.childElementCount){if(current.me.isOwner===true&&Date.now()-adminSubsFetchedAt2162>30000){adminSubsFetchedAt2162=Date.now();void loadCreatorSubscriptions2095();}return;}adminOverviewKey2162=key;
- const oldSubs=$('zyroCreatorSubscriptions2095');if(oldSubs)oldSubs.remove();
  root.innerHTML='<h3>Centro di controllo</h3><div class="zyro-admin-overview-grid">'+
   metrics.map(([label,value])=>'<div class="zyro-admin-stat"><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(label)+'</small></div>').join('')+
   '</div>';
- if(oldSubs&&current.me.isOwner===true)root.append(oldSubs);else renderCreatorSubscriptions2095();
- if(current.me.isOwner===true&&Date.now()-adminSubsFetchedAt2162>30000){adminSubsFetchedAt2162=Date.now();void loadCreatorSubscriptions2095();}
+ renderCreatorSubscriptions2095();
+ if(current.me.isOwner===true)void loadCreatorSubscriptions2095();
 }
 function renderAdminArchiveControls(){
  if(!current?.me?.isAdmin)return;
@@ -662,7 +647,6 @@ function renderAdminArchiveControls(){
 function renderAdminReports(){
  if(!current?.me?.isAdmin)return;
  const reports=adminReportsCache.filter(r=>Boolean(r.adminArchivedAt)===adminArchivedView);
- const reportKey=JSON.stringify([current.me.id,current.me.isOwner,adminArchivedView,reports]);if(reportKey===adminReportRenderKey2162&&$('adminReports').childElementCount)return;adminReportRenderKey2162=reportKey;
  if(window.ZyroModeration?.renderAdmin(reports,adminLoad,{archive:adminArchive,resolve:adminReview,ban:adminChangeBan,dialog:zyroOwnerDialog}))return;
  $('adminReports').innerHTML=reports.length?reports.map(r=>{
   const u=r.user,reporter=r.reporter;
@@ -700,7 +684,7 @@ async function adminLoadOnce(){
  const expectedAdminId=current.me.id;
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),15000);
- if(!adminLoaded)$('adminStatus').textContent='Caricamento account e segnalazioni…';
+ $('adminStatus').textContent='Caricamento account e segnalazioni…';
  try{
   const data=await api('/api/admin/users',{signal:controller.signal});
   if(!current?.me?.isAdmin||current.me.id!==expectedAdminId)return;
@@ -724,7 +708,7 @@ async function adminLoadOnce(){
 /* V17.1: native browser confirm()/prompt() may be cancelled by Android WebView.
    Use accessible DOM dialogs; all privileged actions still require server-side
    account ownership AND owner password verification. */
-function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Conferma',defaultValue='',danger=false,eyebrow=''}) {
+function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Conferma',defaultValue='',danger=false,eyebrow='',choices=[]}) {
  return new Promise(resolve=>{
   const veil=document.createElement('div');veil.className='zyro-owner-dialog-backdrop';
   const form=document.createElement('form');form.className='zyro-owner-dialog';
@@ -736,7 +720,12 @@ function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Confe
   if(danger)explanation.style.whiteSpace='pre-line';
   form.append(heading,explanation);
   let field=null;
-  if(kind==='reason'||kind==='password'){
+  if(kind==='choice'){
+   const label=document.createElement('label');label.textContent='Indirizzo IP';
+   field=document.createElement('select');field.className='zyro-owner-dialog-input';field.required=true;
+   for(const choice of choices){const option=document.createElement('option');option.value=choice.value;option.textContent=choice.label;field.append(option);}
+   label.append(field);form.append(label);
+  }else if(kind==='reason'||kind==='password'){
    const label=document.createElement('label');label.textContent=kind==='password'?'Password del proprietario':'Motivazione della sospensione';
    field=document.createElement(kind==='reason'?'textarea':'input');
    field.className='zyro-owner-dialog-input';field.required=true;
@@ -769,17 +758,32 @@ function zyroOwnerDialog({title,description='',kind='confirm',submitLabel='Confe
   (field||(danger?cancel:submit)).focus();
  });
 }
-function renderCreatorIpBans2161(){
- const host=$('adminUsers');
- let panel=$('creatorIpBans2161');
- if(!panel){panel=document.createElement('div');panel.id='creatorIpBans2161';panel.className='zyro-admin-users';host.before(panel);}
- panel.hidden=current?.me?.isOwner!==true;
- if(panel.hidden){panel.replaceChildren();return;}
- const ipKey=JSON.stringify([current.me.id,creatorIpBans2161]);if(ipKey===adminIpRenderKey2162&&panel.childElementCount)return;adminIpRenderKey2162=ipKey;
- const opened=panel.querySelector('details')?.open||false;
- panel.innerHTML='<details class="zyro-admin-user zyro-ip-list2162" '+(opened?'open':'')+'><summary>IP bloccati · '+creatorIpBans2161.length+'</summary><p class="setting-description">Blocca nuove registrazioni da un IP pubblico. Rivedi periodicamente i blocchi: una rete condivisa può appartenere a più persone.</p>'+
- (creatorIpBans2161.length?creatorIpBans2161.map(b=>'<div class="zyro-admin-meta">'+zyroAdminMeta1120('IP bloccato',b.ip,'wifi',true)+zyroAdminMeta1120('Data',fmtAdminDate(b.at),'calendar')+'<p>'+escapeHtml(b.reason)+'</p><div class="zyro-admin-actions"><button type="button" class="admin-positive2162" data-creator-unban-ip="'+escapeHtml(b.ip)+'">Sbanna IP</button></div></div>').join(''):'<p class="setting-description">Nessun IP bloccato.</p>')+'</details>';
- panel.querySelectorAll('[data-creator-unban-ip]').forEach(b=>b.addEventListener('click',()=>action(()=>changeCreatorIpBan2161(b.dataset.creatorUnbanIp,null,false))));
+function creatorIpChoices2163(u,blocked){
+ const known=[...new Set([u.registrationIp,u.lastLoginIp].filter(Boolean))];
+ if(!blocked)for(const b of creatorIpBans2161)if(b.userId===u.id&&!known.includes(b.ip))known.push(b.ip);
+ return known.filter(ip=>blocked?(!creatorIpBans2161.some(b=>b.ip===ip)||!u.bannedAt):creatorIpBans2161.some(b=>b.ip===ip));
+}
+function renderCreatorIpButtons2163(u){
+ const ban=creatorIpChoices2163(u,true),unban=creatorIpChoices2163(u,false);
+ const id=escapeHtml(u.id);
+ return '<div class="zyro-admin-actions"><button type="button" class="zyro-ip-ban2163" data-creator-ip-action="ban" data-creator-ip-user="'+id+'" '+(ban.length?'':'disabled')+'>Banna IP</button><button type="button" class="zyro-ip-unban2163" data-creator-ip-action="unban" data-creator-ip-user="'+id+'" '+(unban.length?'':'disabled')+'>Sbanna IP</button></div>';
+}
+async function selectCreatorIp2163(id,blocked){
+ if(current?.me?.isOwner!==true)return;
+ const u=adminUsersCache.find(x=>x.id===id);if(!u||u.isOwner)return;
+ const ips=creatorIpChoices2163(u,blocked);if(!ips.length)return;
+ const ip=ips.length===1?ips[0]:await zyroOwnerDialog({title:blocked?'Banna IP':'Sbanna IP',description:'Seleziona l’indirizzo IP da gestire.',kind:'choice',choices:ips.map(ip=>({value:ip,label:ip+(ip===u.registrationIp?' · Registrazione':ip===u.lastLoginIp?' · Ultimo accesso':' · IP bloccato')})),submitLabel:'Continua'});
+ if(ip)await changeCreatorIpBan2161(ip,id,blocked);
+}
+function renderOrphanIpBans2163(){
+ let panel=$('creatorOrphanIps2163');
+ if(current?.me?.isOwner!==true){panel?.remove();return;}
+ const visible=creatorIpBans2161.filter(b=>!adminUsersCache.some(u=>!u.isOwner&&(u.id===b.userId||u.registrationIp===b.ip||u.lastLoginIp===b.ip)));
+ if(!visible.length){panel?.remove();adminOrphanIpKey2163='';return;}
+ if(!panel){panel=document.createElement('div');panel.id='creatorOrphanIps2163';$('adminUsers').after(panel);}
+ const key=JSON.stringify(visible);if(key===adminOrphanIpKey2163&&panel.childElementCount)return;adminOrphanIpKey2163=key;
+ panel.innerHTML=visible.map(b=>'<article class="zyro-admin-user">'+zyroAdminMeta1120('IP bloccato',b.ip,'wifi',true)+'<div class="zyro-admin-actions"><button type="button" class="zyro-ip-unban2163" data-creator-orphan-ip="'+escapeHtml(b.ip)+'">Sbanna IP</button></div></article>').join('');
+ panel.querySelectorAll('[data-creator-orphan-ip]').forEach(b=>b.addEventListener('click',()=>action(()=>changeCreatorIpBan2161(b.dataset.creatorOrphanIp,null,false))));
 }
 async function changeCreatorIpBan2161(ip,userId,blocked){
  if(current?.me?.isOwner!==true)return;
@@ -4022,7 +4026,7 @@ async function init(){
   $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin||adminTab==='recovery')return;adminArchivedView=!adminArchivedView;renderAdminLists();if(adminTab==='support'){ZyroSupport2100.renderStaff(true);void ZyroSupport2100.loadStaff(true);}else void action(adminLoad);});
   $('adminArchiveAll').addEventListener('click',()=>action(adminArchiveAll));
   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>showAdminTab(b.dataset.adminTab)));
-  $('adminFilter').addEventListener('input',()=>{clearTimeout(adminSearchTimer2162);adminSearchTimer2162=setTimeout(()=>{if(!current?.me?.isAdmin)return;adminPage2162=0;renderAdminUsers();},160);});
+  $('adminFilter').addEventListener('input',renderAdminUsers);
   $('copyMyId').addEventListener('click',async()=>{if(!current)return;try{await copyAccountId(current.me.profileId);toast('ID profilo copiato.');}catch{toast('Copia non disponibile. Seleziona il codice e copialo manualmente.',true);}});
   $('pushButton').addEventListener('click',()=>action(enablePush));
   $('pushTestButton').addEventListener('click',()=>action(sendPushTest));
