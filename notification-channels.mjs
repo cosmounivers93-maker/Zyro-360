@@ -19,5 +19,36 @@ export function callPushPayload(entry,c,body,now,fallback=false){
  const native=['zyro-v2010','zyro-v2107','zyro-v2151'].includes(entry.channels)&&!fallback;
  const base={token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now)},data};
  if(!native){base.notification={title,body};base.android.notification={channelId:entry.channels==='zyro-v2151'?'zyro_call_v2151':'zyro_call_v2007',sound:'zyro_call_ring',priority:'high',visibility:'private',tag:'zyro_voice'+c.id,defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,350,180,350]};}
+ if(!native&&entry.channels==='zyro-v2151'&&entry.visuals2156===true)Object.assign(base.android.notification,notificationVisual2156('call'));
+ return base;
+}
+
+/* Critical delivery remains system-managed. Ordinary notifications on
+ * explicitly capable devices can be rendered by the native service. */
+const visual2156={
+ sos:['sos','#C52645'],pickpocket:['theft','#176AB9'],chat:['chat','#4364C7'],
+ call:['call','#138254'],places:['places','#137D69'],journey:['journey','#7551BB'],
+ checkin:['checkin','#356B9B'],warning:['warning','#9A5C19'],alert:['warning','#9A5C19'],
+ 'admin-warning':['warning','#9A5C19'],'report-warning':['warning','#9A5C19'],
+ 'recovery-consent':['updates','#5863B5'],general:['updates','#5863B5']
+};
+export function notificationVisual2156(kind){
+ const [icon,color]=Object.hasOwn(visual2156,kind)?visual2156[kind]:visual2156.general;
+ return {icon:'zyro_notice_'+icon,color};
+}
+export function eventPushPayload2156(entry,title,body,kind,ttl,sender=null){
+ const text={title:String(title).slice(0,100),body:String(body).slice(0,300)};
+ const spec=notificationProfile(entry,kind);
+ const modern=entry?.channels==='zyro-v2151'&&entry.visuals2156===true;
+ const base={token:entry.token,android:{priority:'high',ttl},data:{kind,destination:'/'}};
+ const personal=modern&&entry.visuals2157===true&&sender&&typeof sender.id==='string'&&typeof sender.name==='string'&&typeof sender.recipientId==='string'&&['chat','places','journey'].includes(kind);
+ if(personal){
+  base.data={...base.data,...text,senderId:sender.id,senderName:sender.name.slice(0,60),recipientId:sender.recipientId};
+ }else if(modern&&['chat','places','general'].includes(kind)){
+  base.data={...base.data,...text};
+ }else{
+  base.notification=text;
+  base.android.notification=modern?{...spec,...notificationVisual2156(kind)}:spec;
+ }
  return base;
 }
