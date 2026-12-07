@@ -2444,6 +2444,33 @@ function updateMapAvatar(pin,user,isSelf){
  pin.title=isSelf?`${name} — il tuo GPS`:`${name} — posizione condivisa`;
  pin.setAttribute('aria-label',pin.title);
 }
+// Keep the original name bubble and avatar; speed is a separate, non-interactive badge.
+function updateContactSpeedBadge(pin,user,fixAt){
+ const name=String(user.name||'Contatto').slice(0,22),tag=pin.querySelector('.zyro-atlas-contact-name');
+ if(tag&&tag.textContent!==name)tag.textContent=name;
+ let badge=pin.querySelector('.zyro-contact-speed-badge');
+ if(user.speedAuthorized!==true){if(badge)badge.remove();return;}
+ const k=user.speedKmh,valid=Number.isFinite(k)&&k>=0&&Number.isFinite(fixAt)&&Date.now()-fixAt<=15000;
+ const value=valid?String(Math.round(k)):'—';
+ if(!badge){
+  badge=document.createElement('span');badge.className='zyro-contact-speed-badge';
+  badge.style.cssText='position:absolute!important;left:calc(50% + 23px)!important;top:22px;transform:translateY(-50%)!important;width:34px!important;height:34px!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:0!important;border-radius:50%!important;border:2px solid #42f56b!important;background:radial-gradient(circle at 35% 20%,#263d35,#101b20 75%)!important;box-shadow:0 0 0 1px #e5ffe9,0 0 9px #27e95d8c!important;color:white!important;line-height:1!important;pointer-events:none!important;z-index:5!important;';
+  const number=document.createElement('strong'),unit=document.createElement('small');
+  number.className='zyro-contact-speed-value';number.style.cssText='font-size:13px!important;font-weight:800!important;line-height:1!important;color:#fff!important;';
+  unit.textContent='km/h';unit.style.cssText='font-size:8px!important;font-weight:600!important;line-height:1.15!important;color:#e3f9e9!important;';
+  badge.append(number,unit);pin.append(badge);
+ }
+ const avatar=pin.querySelector('.zyro-atlas-initial');
+ if(avatar&&avatar.offsetHeight>0&&badge.dataset.anchor!=='set'){
+  badge.style.setProperty('top',avatar.offsetTop+avatar.offsetHeight/2+'px','important');
+  badge.style.setProperty('left',avatar.offsetLeft+avatar.offsetWidth+2+'px','important');
+  badge.dataset.anchor='set';
+ }
+ if(badge.dataset.speedValue!==value){
+  badge.dataset.speedValue=value;badge.querySelector('.zyro-contact-speed-value').textContent=value;
+  badge.setAttribute('aria-label',valid?value+' km/h':'Velocità non disponibile');
+ }
+}
 function stableMarker(isSelf,heading,user,alert=false){
  const name=String(user?.name|| (isSelf?'Tu':'Contatto'));
  const el=document.createElement('div');el.className=isSelf?'zyro-gl-location':'zyro-gl-contact';
@@ -2756,7 +2783,7 @@ class ZyroRasterMap{
    pin.style.display=(x< -70||x>w+70||y< -70||y>h+70)?'none':'';
    pin.classList.toggle('zyro-contact-alert',!!p.alert);
    updateMapAvatar(pin,p.user,p.own);
-   if(!p.own){const tag=pin.querySelector('.zyro-atlas-contact-name');if(tag){const k=p.user.speedKmh,name=String(p.user.name||'Contatto').slice(0,22),v=p.user.speedAuthorized?(Number.isFinite(k)&&Date.now()-p.p.updatedAt<=15000?(k<=2?'Fermo':k+' km/h'):'Velocità non disponibile'):'';if(tag.dataset.speedKey!==name+'|'+v){tag.dataset.speedKey=name+'|'+v;tag.textContent=name;tag.style.cssText='';if(v){const line=document.createElement('span');line.textContent=v;line.style.cssText='display:block;color:#9de7ff;font-size:12px;font-weight:800;line-height:1.2';tag.append(line);tag.style.cssText='background:linear-gradient(145deg,#203c60,#101a30);color:white;border:1px solid #65c6ff;border-radius:11px;padding:5px 9px;text-align:center;line-height:1.25';}}}}
+   if(!p.own)updateContactSpeedBadge(pin,p.user,p.p.updatedAt);
    if(p.own)updateGlassHeading(pin,p.p.heading);
   }
   for(const [id,pin]of this.pinNodes)if(!present.has(id)){pin.remove();this.pinNodes.delete(id);}
@@ -4169,7 +4196,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=ultra-live-speed-compact-3').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=ultra-live-speed-green-badge-4').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
