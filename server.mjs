@@ -28,7 +28,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.resolve(process.env.DATA_DIR || path.join(root, 'data'));
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 const dbPath = path.join(dataDir, 'zyro360.json');
-const initial = { users: {}, circles: {}, memberships: [], invites: {}, sessions: {}, alerts: {}, messages: {}, chatViews: {}, journeys: {}, checkins: {} };
+const initial = { registrationIpBans: {}, users: {}, circles: {}, memberships: [], invites: {}, sessions: {}, alerts: {}, messages: {}, chatViews: {}, journeys: {}, checkins: {} };
 
 // Firebase Admin is server-only. Add FIREBASE_SERVICE_ACCOUNT_JSON as a secret
 // on Render; never upload its JSON key, private_key or access tokens to GitHub.
@@ -496,6 +496,12 @@ function visitorIp(req){
  // Outside Render ignore forwarded headers. Direct public connections only.
  return publicClientIp(peer);
 }
+function allowRegistrationIp(req,res){
+ const ip=visitorIp(req), bans=db.registrationIpBans||{};
+ if(!ip&&Object.keys(bans).length){res.status(503).json({error:'Impossibile verificare la connessione. Riprova più tardi.'});return false;}
+ if(ip&&Object.hasOwn(bans,ip)){res.status(403).json({error:'Registrazione non consentita da questa connessione. Contatta l’assistenza Zyro 360.'});return false;}
+ return true;
+}
 function notifyAdminUsers(){
  for(const id of adminIds())for(const ws of connections(id))sendSocket(ws,{type:'admin-users-changed'});
 }
@@ -601,6 +607,7 @@ app.post('/api/auth/google/finish',limit,(req,res)=>{
   googleFlow.cancel(req.body.ticket);auditLogin(req,linked);loginUser(res,linked.id);notifyAdminUsers();return res.json({ok:true});
  }
  if(emailOwner)return res.status(409).json({error:'Email già registrata. Accedi con password e PIN e collega Google dal profilo.'});
+ if(!allowRegistrationIp(req,res))return;
  if(reservedRegistrationEmail(p.email))return res.status(400).json({error:'Tipo di email non valida.'});
  const name=cleanText(req.body.name,36),password=String(req.body.password||'');
  if(name.length<2||password.length<10||password.length>128||password!==req.body.passwordConfirm||!validPin(req.body.pin)||req.body.pin!==req.body.pinConfirm)return res.status(400).json({error:'Inserisci nome, password di sicurezza e conferma, PIN di quattro cifre e conferma.'});
@@ -612,6 +619,7 @@ app.post('/api/auth/google/finish',limit,(req,res)=>{
 
 app.get('/api/account-pin/config',(req,res)=>res.set('Cache-Control','no-store').json({enabled:pinFeature()}));
 app.post('/api/register', limit, (req, res) => {
+  if(!allowRegistrationIp(req,res))return;
   const name = cleanText(req.body.name, 36), email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
   if(reservedRegistrationEmail(email))return res.status(400).json({error:'Tipo di email non valida.'});
   if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 160 || password.length < 10 || password.length > 128) return res.status(400).json({error:'Inserisci nome, email valida e una password di almeno 10 caratteri.'});
@@ -787,7 +795,7 @@ app.get('/api/admin/connection-ip',requireAuth,requireAdmin,(req,res)=>{
 });
 app.get('/api/admin/users',requireAuth,requireAdmin,(req,res)=>{
  res.set('Cache-Control','no-store');
- res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user)});
+ res.json({users:Object.values(db.users).map(adminUser).map(u=>{const ips=[u.registrationIp,u.lastLoginIp].filter(Boolean);const matches=Object.values(db.users).filter(v=>v.id!==u.id && v.bannedAt && [v.createdAt>now()-30*86400e3?v.registrationIp:null,v.lastLoginAt>now()-30*86400e3?v.lastLoginIp:null].some(ip=>ip&&ips.includes(ip)));return {...u,sameIpBannedAccounts:matches.map(v=>v.id)};}).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),reports:db.userReports.slice().reverse().map(r=>({...r,user:db.users[r.userId]?adminUser(db.users[r.userId]):null,reporter:db.users[r.reporterId]?adminUser(db.users[r.reporterId]):null})),audit:db.adminAudit.slice(-50).reverse(),recoveryRequests:recoveryRequestList(req.user),...(isOwner(req.user)?{registrationIpBans:Object.values(db.registrationIpBans||{}).sort((a,b)=>b.at-a.at)}:{})});
 });
 // No chat bodies, microphone, private positions or recipient lists in owner diagnostics.
 app.post('/api/admin/role',requireAuth,requireAdmin,requireOwner,limit,(req,res)=>{
@@ -860,15 +868,44 @@ installPrioritySupport({app,getDb:()=>db,requireAuth,requireAdmin,limit,now,toke
   if(recipients.length)void sendEventPush(recipients,id?'Risposta dall’assistenza Zyro 360':'Nuova richiesta di assistenza Zyro 360','Apri l’app per consultare la richiesta.');
  }
 });
+function applyAccountSuspension(u,reason){
+ const id=u.id;
+ u.bannedAt=now();u.banReason=reason;u.sharing=false;locations.delete(id);
+ for(const alert of Object.values(db.alerts))if(alert.userId===id&&alert.active){alert.active=false;alert.endedAt=now();alert.hasAudio=false;}
+ for(const [k,s] of Object.entries(db.sessions))if(s.userId===id)delete db.sessions[k];
+ for(const ws of connections(id)){sendSocket(ws,{type:'account-banned',notice:banNotice});setTimeout(()=>ws.close(1008,'Account sospeso'),250).unref();}
+}
+app.post('/api/admin/registration-ip-ban',requireAuth,requireOwner,limit,(req,res)=>{
+ if(!adminPassword(req,res))return;
+ if(typeof req.body?.blocked!=='boolean')return res.status(400).json({error:'Richiesta non valida.'});
+ const ip=publicClientIp(req.body.ip);
+ if(!ip)return res.status(400).json({error:'Indirizzo IP pubblico non valido.'});
+ if(!req.body.blocked){
+  if(!Object.hasOwn(db.registrationIpBans,ip))return res.status(404).json({error:'IP non presente nella lista.'});
+  const old=db.registrationIpBans[ip];delete db.registrationIpBans[ip];
+  recordAction('registration-ip-unban',req.user.id,old.userId);save();notifyAdminUsers();return res.json({ok:true});
+ }
+ const u=db.users[String(req.body.userId||'')],reason=cleanText(req.body.reason,300);
+ if(!u||u.id===ADMIN_ID||![publicClientIp(u.registrationIp),publicClientIp(u.lastLoginIp)].includes(ip))return res.status(403).json({error:'IP non associato a questo account o account protetto.'});
+ if(reason.length<8)return res.status(400).json({error:'Scrivi una motivazione (almeno 8 caratteri).'});
+ const creatorIp=visitorIp(req);
+ if(!creatorIp)return res.status(503).json({error:'Impossibile verificare il tuo IP. Riprova prima di bloccare una rete.'});
+ if([creatorIp,publicClientIp(req.user.registrationIp),publicClientIp(req.user.lastLoginIp)].includes(ip))return res.status(403).json({error:'Non puoi bloccare un IP associato al Creatore.'});
+ if(!Object.hasOwn(db.registrationIpBans,ip))db.registrationIpBans[ip]={ip,userId:u.id,reason,at:now()};
+ if(!u.bannedAt)applyAccountSuspension(u,reason);
+ recordAction('registration-ip-ban',req.user.id,u.id,reason);save();notifyAdminUsers();refreshRelated(u.id);
+ void sendEventPush([u.id],'Account sospeso • ZYRO 360',banNotice);
+ res.json({ok:true,user:adminUser(u)});
+});
 app.post('/api/admin/ban',requireAuth,requireAdmin,limit,(req,res)=>{
  if(!adminPassword(req,res))return;
  const id=String(req.body.userId||''),ban=req.body.banned===true,u=db.users[id],reason=cleanText(req.body.reason,300);
  if(!u||id===ADMIN_ID||id===req.user.id||(!isOwner(req.user)&&u.adminDelegated===true))return res.status(403).json({error:'Non puoi sospendere questo account.'});
  if(ban && reason.length<8)return res.status(400).json({error:'Scrivi una motivazione (almeno 8 caratteri).'});
- if(ban){u.bannedAt=now();u.banReason=reason;u.sharing=false;locations.delete(id);for(const alert of Object.values(db.alerts))if(alert.userId===id && alert.active){alert.active=false;alert.endedAt=now();alert.hasAudio=false;}}
+ if(ban)applyAccountSuspension(u,reason);
  else{delete u.bannedAt;delete u.banReason;}
  // Force sign-out on suspension so old cookies no longer work.
- if(ban){for(const [k,s] of Object.entries(db.sessions))if(s.userId===id)delete db.sessions[k];for(const ws of connections(id)){sendSocket(ws,{type:'account-banned',notice:banNotice});setTimeout(()=>ws.close(1008,'Account sospeso'),250).unref();}}
+
  recordAction(ban?'ban':'unban',req.user.id,id,reason);save();notifyAdminUsers();refreshRelated(id);if(ban)void sendEventPush([id],'Account sospeso • ZYRO 360',banNotice);
  res.json({ok:true,user:adminUser(u),notice:ban?banNotice:null});
 });

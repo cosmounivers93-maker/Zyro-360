@@ -1,0 +1,18 @@
+name: Creator IP ban checks 2161
+on:
+  push:
+    branches: [feat/creator-ip-ban-2161]
+  pull_request:
+    paths:
+      - tests/creator-ip-ban.test.mjs
+      - server.mjs
+      - public/app.js
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs && node --check public/app.js && node --test tests/creator-ip-ban.test.mjs
