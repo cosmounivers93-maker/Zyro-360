@@ -60,15 +60,17 @@ export function installRecovery2140(app,d){
   if(!related(u,h)||![u.id,h.id].includes(a.id))return res.status(403).json({error:'Il contatto non è più autorizzabile nella tua cerchia.'});
   if(!safe(a))return res.status(403).json({error:'Per usare il recupero serve l’abbonamento unico Zyro 360.'});
   if(!['location','ring','lock'].every(k=>typeof b[k]==='boolean')||!(b.location||b.ring||b.lock)||(device(u)&&((b.ring&&!record(u).ring)||(b.lock&&!record(u).lock))))return res.status(400).json({error:'Permessi cambiati. Riapri la modalità e riprova.'});
-  if(!password(req,res))return;
+  // Sending an invitation is not permission to control a phone. Session authentication is sufficient.
   const to=a.id===u.id?h.id:u.id;
   const r=record(u)||{grants:[],invitations:[]};
   const pending=invitations(u);
   if(pending.some(i=>i.helper===h.id)||grants(u).some(g=>g.id===h.id))return res.status(409).json({error:'Richiesta o autorizzazione già presente. Revocala prima di inviarne una nuova.'});
   if(pending.length>=30||now()-(r.lastInviteAt||0)<10000)return res.status(429).json({error:'Attendi prima di inviare un’altra richiesta.'});
   const i={id:token(16),helper:h.id,from:a.id,to,location:b.location,ring:b.ring,lock:b.lock,expires:now()+86400000,status:'pending'};
+  const event=typeof d.createChatInvite==='function'?d.createChatInvite(u,i):null;
+  if(typeof d.createChatInvite==='function'&&!event)return res.status(403).json({error:'Chat privata non disponibile per questo contatto.'});
   u.recovery2140=r;r.invitations=[...pending,i];r.lastInviteAt=now();save();
-  const delivery=await notify(to,String(a.name||'Un contatto').slice(0,60)+' ti chiede il consenso per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
+  const delivery=event?await d.publishChatInvite(event):await notify(to,String(a.name||'Un contatto').slice(0,60)+' ti chiede il consenso per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
   res.json({ok:true,delivery});
  });
  app.post('/api/recovery2140/remind',requireAuth,publicGate,limit,async(req,res)=>{
@@ -88,16 +90,19 @@ export function installRecovery2140(app,d){
    if(!password(req,res))return;
    if(device(u)&&(i.ring&&!r.ring||i.lock&&!r.lock))return res.status(409).json({error:'Permessi modificati: invia una nuova richiesta.'});
    if(grants(u).length>=30)return res.status(409).json({error:'Limite contatti raggiunto.'});
-   r.grants=[...grants(u).filter(g=>g.id!==h.id),{id:h.id,location:i.location,ring:i.ring,lock:i.lock,acceptedAt:now()}];
+   r.grants=[...grants(u).filter(g=>g.id!==h.id),{id:h.id,inviteId:i.id,location:i.location,ring:i.ring,lock:i.lock,acceptedAt:now()}];
   }
-  r.invitations=invitations(u).filter(x=>x.id!==i.id);save();
+  r.invitations=invitations(u).filter(x=>x.id!==i.id);
+  d.changeChatInvite?.(u,i,b.decision==='accept'?'accepted':'declined');save();
   void notify(i.from,'Richiesta recupero dispositivo '+(b.decision==='accept'?'accettata':'rifiutata')+'.');
   res.json({ok:true});
  });
  app.post('/api/recovery2140/revoke',requireAuth,limit,(req,res)=>{
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u);
   if(!r||![u.id,b.helperId].includes(a.id))return res.status(403).json({error:'Operazione non autorizzata.'});
+  const removed=invitations(u).filter(i=>i.helper===b.helperId);
   r.grants=grants(u).filter(g=>g.id!==b.helperId);r.invitations=invitations(u).filter(i=>i.helper!==b.helperId);
+  for(const i of removed)d.changeChatInvite?.(u,i,'revoked');
   if(r.pending?.by===b.helperId)delete r.pending;save();res.json({ok:true});
  });
  app.post('/api/recovery2140/request',requireAuth,gate,limit,async(req,res)=>{
@@ -122,6 +127,22 @@ export function installRecovery2140(app,d){
   audit(r,c,req.body.status);delete r.pending;save();res.json({ok:true});
  });
  return {
+  chatInviteView(inv,viewer){
+   if(!inv||![inv.from,inv.to].includes(viewer))return undefined;
+   const u=db.users[inv.ownerId],h=db.users[inv.helperId];
+   const i=invitations(u).find(x=>x.id===inv.id&&x.helper===inv.helperId&&x.from===inv.from&&x.to===inv.to);
+   const g=grants(u).find(x=>x.id===inv.helperId&&x.inviteId===inv.id);
+   let status='unavailable';
+   if(enabled()&&related(u,h)){
+    if(i)status='pending';
+    else if(g)status='accepted';
+    else if(['declined','revoked'].includes(inv.outcome))status=inv.outcome;
+    else if(inv.expires<=now()&&inv.outcome!=='accepted')status='expired';
+    else status='revoked';
+   }
+   const source=i||g||inv;
+   return {id:inv.id,ownerId:inv.ownerId,helperId:inv.helperId,from:inv.from,to:inv.to,status,expires:inv.expires,location:source.location===true,ring:source.ring===true,lock:source.lock===true,deviceReady:!!device(u),canAccept:status==='pending'&&viewer===inv.to&&peer(u,h)};
+  },
   capture(req,p){
    const u=req.user,r=record(u);
    if(!enabledFor(u)||!u.sharing||!device(u)||r.session!==sessionKey(req)||!fresh(p))return;

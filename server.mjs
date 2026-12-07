@@ -1340,6 +1340,7 @@ function publishPlaceChat(event){
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
   if(m.voiceData){const {voiceData,...publicMessage}=m;return publicMessage;}
+  if(m.recoveryInvite)return {...m,recoveryInvite:recovery2140.chatInviteView(m.recoveryInvite,viewer)};
   if(m.checkinInvite){
    const {ownerId,recipientId,id}=m.checkinInvite,c=db.checkins[ownerId];
    if(viewer!==ownerId&&viewer!==recipientId)return {...m,checkinInvite:undefined};
@@ -2587,7 +2588,30 @@ app.post('/api/sos/stop', requireAuth, (req,res) => {
 const pickRemoteCooldown=new Map();
 // Zyro Find is available to eligible accounts; emergency off switch: ZYRO_FIND_PUBLIC_ENABLED=false.
 installAnnouncements2147(app,{db,requireAuth,requireOwner,limit,verifyPassword,now,token,save,audit:recordAction,notify:(ids,title,body)=>sendEventPush(ids,title,body,'warning')});
+function recoveryChatEvent2175(event){
+ const {message,room,to,from}=event;
+ for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
+}
+function recoveryChatCreate2175(owner,i){
+ const from=db.users[i.from],to=db.users[i.to];if(!from||!to||privateContactBlocked(from,to))return null;
+ const room=chatAccess(from.id,'direct',to.id);if(!room)return null;
+ const message={id:token(9),from:from.id,name:from.name,text:from.id===owner.id?'Zyro Find · Ti chiedo di proteggere il mio dispositivo.':'Zyro Find · Ti chiedo il consenso per proteggere il tuo dispositivo.',image:null,at:now(),recoveryInvite:{id:i.id,ownerId:owner.id,helperId:i.helper,from:i.from,to:i.to,location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,outcome:'pending'}};
+ db.messages||={};(db.messages[room.key] ||= []).push(message);
+ return {message,room,to:to.id,from};
+}
+async function recoveryChatPublish2175(event){
+ recoveryChatEvent2175(event);
+ try{return await sendEventPush([event.to],'Zyro Find • Richiesta di protezione',cleanText(event.from.name,36)+' ti ha inviato una richiesta nella chat privata.','chat',event.from);}catch{return {attempted:0,accepted:0};}
+}
+function recoveryChatChange2175(owner,i,status){
+ const from=db.users[i.from],to=db.users[i.to];if(!from||!to)return;
+ const room=chatAccess(from.id,'direct',to.id);if(!room)return;
+ const message=(db.messages[room.key]||[]).find(m=>m.recoveryInvite?.id===i.id&&m.recoveryInvite.ownerId===owner.id);
+ if(!message)return;message.recoveryInvite.outcome=status;
+ recoveryChatEvent2175({message,room,to:to.id,from});
+}
 const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
+ createChatInvite:recoveryChatCreate2175,publishChatInvite:recoveryChatPublish2175,changeChatInvite:recoveryChatChange2175,
  sessionKey:req=>hash(getCookie(req,'cs_session')||''),
  verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isAdmin,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,
  enabled:()=>process.env.ZYRO_FIND_PUBLIC_ENABLED!=='false',

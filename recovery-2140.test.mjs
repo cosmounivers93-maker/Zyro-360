@@ -131,3 +131,19 @@ test('public rollout does not rely on Creator preview and retains subscription a
  assert.equal(recoveryEntitled({paid:true},()=>false,u=>u.paid),true);
  assert.equal(recoveryEntitled({paid:false},()=>false,u=>u.paid),false);
 });
+
+test('2175 authenticated invitation without password creates chat event; acceptance still requires password',async()=>{
+ const routes=new Map(),app={get:(p,...h)=>routes.set('GET '+p,h),post:(p,...h)=>routes.set('POST '+p,h)};
+ const owner={id:'a',sharing:true},helper={id:'b'},stranger={id:'c'};const db={users:{a:owner,b:helper,c:stranger}};
+ let inv,events=0,seq=0;
+ const svc=installRecovery2140(app,{db,requireAuth:(q,r,n)=>n(),limit:(q,r,n)=>n(),now:()=>1000000,hash:x=>x,token:()=>String(++seq),sessionKey:q=>q.sid,verifyPassword:p=>p==='correct',fcmEntriesFor:()=>[],familyActive:()=>true,sharedCircle:(a,b)=>[a,b].sort().join('')==='ab',privateContactBlocked:()=>false,mayViewSharedGps:()=>true,save(){},push:async()=>{},enabled:()=>true,pilotOwner:()=>true,createChatInvite:(u,i)=>{inv={...i,ownerId:u.id,helperId:i.helper};return {i};},publishChatInvite:async()=>{events++;return {accepted:1};},changeChatInvite:(u,i,status)=>{inv.outcome=status;}});
+ async function req(route,user,body){const q={user,sid:user.id,body};const r={code:200,headersSent:false,set(){return this;},status(c){this.code=c;return this;},json(x){this.body=x;this.headersSent=true;return this;}};const h=routes.get('POST /api/recovery2140/'+route);let i=0;async function next(){if(h[i])return h[i++](q,r,next);}await next();return r;}
+ assert.equal((await req('invite',owner,{ownerId:'a',helperId:'b',location:true,ring:true,lock:false})).body.ok,true);
+ assert.equal(events,1);assert.equal(svc.chatInviteView(inv,'c'),undefined);assert.equal(svc.chatInviteView(inv,'b').status,'pending');
+ assert.equal((await req('respond',stranger,{ownerId:'a',id:inv.id,decision:'accept',consent:true,password:'correct'})).code,403);
+ assert.equal((await req('respond',helper,{ownerId:'a',id:inv.id,decision:'accept',consent:true})).code,403);
+ assert.equal((await req('respond',helper,{ownerId:'a',id:inv.id,decision:'accept',consent:true,password:'correct'})).body.ok,true);
+ assert.equal(svc.chatInviteView(inv,'a').status,'accepted');assert.equal(svc.chatInviteView(inv,'b').deviceReady,false);
+ assert.equal((await req('request',helper,{ownerId:'a',action:'ring',password:'correct'})).code,403);
+ assert.equal((await req('revoke',owner,{ownerId:'a',helperId:'b'})).body.ok,true);assert.equal(svc.chatInviteView(inv,'b').status,'revoked');
+});
