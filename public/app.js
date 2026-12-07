@@ -1481,6 +1481,20 @@ async function nativeBackgroundSync(options={}){
  throw Error(nativeSyncError(result));
 }
 
+let ultraSharingPending=false;
+async function setGpsSharingUltra(enabled){
+ if(ultraSharingPending)throw Error('Aggiornamento GPS in corso.');
+ ultraSharingPending=true;
+ const toggle=$('shareToggle');if(toggle)toggle.disabled=true;
+ try{
+   // Server authorization must succeed before starting background sharing.
+   await post('/api/sharing',{enabled});
+   if(enabled)sentAt=0;
+   const native=isZyroNativeAvailable()?nativeBackgroundSync({sharing:enabled||!!current?.me?.sos}).catch(err=>toast('GPS Android: '+err.message,true)):Promise.resolve();
+   await Promise.all([native,refresh()]);
+ }finally{ultraSharingPending=false;if(toggle)toggle.disabled=false;}
+}
+
 function zyroNativeAge(ms){
  if(!Number.isFinite(ms) || ms<=0)return 'mai verificato';
  const seconds=Math.max(0,Math.round((Date.now()-ms)/1000));
@@ -1554,6 +1568,7 @@ async function openNativeBatterySettings(){
  toast('Apri Batteria e, se disponibile, scegli Nessuna restrizione.');
 }
 
+let ultraGeoPostPending=false;
 function updateGeo(oldOn,newOn){
    if(!newOn){
      if(watchId!==null||geoRetryTimer!==null){clearGeoWatch();lastCoords=null;clearHeadingMotion();geolocationError='';ownCentered=false;renderMap();}
@@ -1593,11 +1608,15 @@ function updateGeo(oldOn,newOn){
          heading:Number.isFinite(headingMotion.display)?headingMotion.display:null};
        if(first)ownCentered=false;
        aimHeading();geolocationError='';
-       renderHome();renderMap();
+       renderHome();
        const canShare=!!current?.me?.sharing || !!current?.me?.sos;
-       if(canShare && !(window.ZyroNativeSafety?.running && window.ZyroNativeSafety?.sharing)
-           && Date.now()-sentAt > 3500){sentAt=Date.now();try{await post('/api/position',lastCoords);}catch(e){if(e.message!=='Condivisione non attiva.')console.warn(e.message);}}
-     },failed,{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+       const fixAt=Number(p.timestamp);
+       if(canShare && !ultraGeoPostPending && !(window.ZyroNativeSafety?.running && window.ZyroNativeSafety?.sharing)
+           && Date.now()-sentAt >= 1800 && Number.isFinite(fixAt) && Date.now()-fixAt<=15000 && fixAt<=Date.now()+1000){
+         sentAt=Date.now();ultraGeoPostPending=true;
+         try{await post('/api/position',{...lastCoords,fixAt});}catch(e){if(e.message!=='Condivisione non attiva.')console.warn(e.message);}finally{ultraGeoPostPending=false;}
+       }
+     },failed,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
    }catch(err){failed(err);}
  }
 async function refresh(){if(!current)return;const data=await api('/api/state');setState(data);}
@@ -3911,12 +3930,7 @@ async function init(){
       if(current?.me?.sos)throw Error('Termina prima il tuo SOS.');
       const enabled=!current.me.sharing;
        if(enabled){geoPermissionBlocked=false;mapLocateNextAt=0;}
-      await post('/api/sharing',{enabled});
-      await refresh();
-      if(isZyroNativeAvailable()){
-        try{await nativeBackgroundSync();}
-        catch(err){toast('GPS web attivo, ma background non disponibile: '+err.message,true);}
-      }
+      await setGpsSharingUltra(enabled);
       if(enabled)updateGeo(null,true);
       toast(enabled?'GPS attivo per i contatti autorizzati.':'Condivisione GPS disattivata.');
     });
@@ -4004,7 +4018,7 @@ async function init(){
   $('profileInviteId').value='';await refresh();
   toast('Invito inviato a '+sent.recipientName+'. '+(mode==='direct'?'La cerchia privata nascerà dopo l’accettazione.':'Potrà entrare nel gruppo dopo aver accettato.'));
  });});
-  $('shareToggle').addEventListener('change',async e=>{const enabled=e.target.checked;await action(async()=>{if(enabled){geoPermissionBlocked=false;mapLocateNextAt=0;}await post('/api/sharing',{enabled});await refresh();if(isZyroNativeAvailable()){try{await nativeBackgroundSync();}catch(err){toast('GPS web attivo, ma background non disponibile: '+err.message,true);}}toast(enabled?'GPS abilitato':'GPS disabilitato');});if(current)$('shareToggle').checked=!!current.me.sharing;});
+  $('shareToggle').addEventListener('change',async e=>{const enabled=e.target.checked;await action(async()=>{if(enabled){geoPermissionBlocked=false;mapLocateNextAt=0;}await setGpsSharingUltra(enabled);toast(enabled?'GPS abilitato':'GPS disabilitato');});if(current)$('shareToggle').checked=!!current.me.sharing;});
   $('journeyRecipients').addEventListener('change',e=>{if(e.target.matches('[data-journey-to]')){e.target.checked?journeySelected.add(e.target.dataset.journeyTo):journeySelected.delete(e.target.dataset.journeyTo);}});
   $('checkinRecipients').addEventListener('change',e=>{if(e.target.matches('[data-checkin-to]')){e.target.checked?checkinSelected.add(e.target.dataset.checkinTo):checkinSelected.delete(e.target.dataset.checkinTo);}});
   // Editing the address invalidates any previously selected map point.
