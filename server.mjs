@@ -4,6 +4,7 @@ import {advancedTheftAccess} from './pick-advanced-access.mjs';
 import {notificationProfile,callPushPayload,eventPushPayload2156} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
+import {journeyFixTime2160,journeyProgress2160,appendJourneyFix2160} from './journey-progress-2160.mjs';
 import {installRecovery2140,recoveryEntitled} from './recovery-2140.mjs';
 import {installAnnouncements2147} from './announcements-2147.mjs';
 import {createGoogleFlow} from './google-auth-flow.mjs';
@@ -168,7 +169,7 @@ function journeyAccepted2115(j){return (j.recipients||[]).filter(id=>db.users[j.
 function notifyJourneyProgress2116(j,owner,arrived){
  const title=arrived?'Destinazione raggiunta · Zyro 360':'Quasi a destinazione · Zyro 360';
  const targets=journeyAccepted2115(j),name=cleanText(owner.name,36);
- void sendEventPush([owner.id],title,arrived?'Hai raggiunto la destinazione.':'Hai quasi raggiunto la destinazione.','journey').catch(e=>console.warn('[journey owner push]',e.message));
+ void sendEventPush([owner.id],title,arrived?(j.arrivalSource==='gps'?'Destinazione raggiunta automaticamente tramite GPS.':'Hai raggiunto la destinazione.'):'Hai quasi raggiunto la destinazione.','journey').catch(e=>console.warn('[journey owner push]',e.message));
  if(targets.length)void sendEventPush(targets,title,name+(arrived?' è arrivato a destinazione.':' ha quasi raggiunto la destinazione.'),'journey',owner).catch(e=>console.warn('[journey recipient push]',e.message));
 }
 function journeyAccessFor(ownerId,viewer){
@@ -176,6 +177,11 @@ function journeyAccessFor(ownerId,viewer){
  return !!j && ['active','late'].includes(j.status) && (j.recipients||[]).includes(viewer) &&
    journeyDecision(j,viewer)==='accepted' && !!db.users[ownerId]?.sharing && sharedCircle(ownerId,viewer);
 }
+const journeySamples2160=new Map();
+function readJourneyProgress2160(j){const entry=journeySamples2160.get(j.userId);return entry?.id===j.id?journeyProgress2160(entry.samples,j.progressStartMeters,j.transportMode,now()):null;}
+function recordJourneyProgress2160(j,t,left,accuracy){let entry=journeySamples2160.get(j.userId);if(entry?.id!==j.id)entry={id:j.id,samples:[]};entry.samples=appendJourneyFix2160(entry.samples,{t,left,accuracy});journeySamples2160.set(j.userId,entry);}
+// Drop transient distance samples for inactive/stale trips, without retaining location history.
+setInterval(()=>{for(const [id,e] of journeySamples2160){const j=db.journeys[id];if(!j||j.id!==e.id||!['active','late'].includes(j.status)||!db.users[id]?.sharing||now()-(e.samples.at(-1)?.t||0)>120000)journeySamples2160.delete(id);}},60000).unref();
 const journeyModes2159=new Set(['foot','car','bike','bus','train','plane']);
 const journeyMode2159=j=>journeyModes2159.has(j?.transportMode)?j.transportMode:null;
 const publicJourney = (j,viewer) => {
@@ -193,6 +199,8 @@ const publicJourney = (j,viewer) => {
   autoSosPushAccepted:owner?(j.autoSosPushAccepted??null):undefined,
   arrivedAt:j.arrivedAt||null,approachingAt:visible?j.approachingAt||null:null,autoArrival:!!j.autoArrival,response,
   transportMode:journeyMode2159(j),
+  arrivalSource:j.status==='arrived'?(j.arrivalSource||null):null,
+  liveProgress:visible&&active&&db.users[j.userId]?.sharing?readJourneyProgress2160(j):null,
   progressStartMeters:visible&&active&&db.users[j.userId]?.sharing&&Number.isFinite(j.progressStartMeters)?j.progressStartMeters:null,
   destinationPoint:visible?(j.destinationPoint||null):null,
   currentPoint:visible && active && db.users[j.userId]?.sharing && gps &&
@@ -1524,18 +1532,29 @@ app.post('/api/position', requireAuth, (req,res) => {
   if (!req.user.sharing && !(alert?.recipients?.length)) return res.status(403).json({error:'Condivisione non attiva.'});
   const lat = Number(req.body.lat), lon = Number(req.body.lon), accuracy = Number(req.body.accuracy);
   if (![lat,lon,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lon)>180 || accuracy < 0 || accuracy>100000) return res.status(400).json({error:'Coordinate non valide.'});
-  const t=now(); if (t-(lastPos.get(req.user.id)||0)<2400) return res.json({ok:true}); lastPos.set(req.user.id,t);
-  locations.set(req.user.id,{lat,lon,accuracy,updatedAt:t});
+  const t=now(),fixAt=journeyFixTime2160(req.body.fixAt,t);
+  if(fixAt===null)return res.json({ok:true,stale:true});
+  if (t-(lastPos.get(req.user.id)||0)<2400) return res.json({ok:true});
+  const previousFix=locations.get(req.user.id);
+  if(previousFix&&fixAt<=previousFix.updatedAt)return res.json({ok:true,stale:true});
+  lastPos.set(req.user.id,t);
+  locations.set(req.user.id,{lat,lon,accuracy,updatedAt:fixAt});
   recovery2140.capture(req,{lat,lon,accuracy,updatedAt:t});
   presenceArrivals(req.user,{lat,lon,accuracy},t);
   const j=db.journeys[req.user.id];
+  if(j&&req.user.sharing&&['active','late'].includes(j.status)&&j.destinationPoint&&accuracy<=100){
+    const left=metersBetween({lat,lon},j.destinationPoint);
+    if(accuracy<=60&&!Number.isFinite(j.progressStartMeters)){j.progressStartMeters=left;save();}
+    recordJourneyProgress2160(j,fixAt,left,accuracy);
+  }
   if(j && req.user.sharing && ['active','late'].includes(j.status) && j.autoArrival===true && j.destinationPoint && accuracy<=60){
     const distance=metersBetween({lat,lon},j.destinationPoint);
-    if(!Number.isFinite(j.progressStartMeters)){j.progressStartMeters=distance;save();}
+    if(j.lastNearAt&&fixAt-j.lastNearAt>45000){j.nearCount=0;j.lastNearAt=null;save();}
+    if(j.lastApproachFixAt&&fixAt-j.lastApproachFixAt>45000&&!j.approachingAt){j.approachCount=0;j.lastApproachFixAt=null;save();}
     // One near-arrival notification per trip after two reliable fixes.
     if(j.observedOutsideDestination && !j.approachingAt){
       if(distance+accuracy<=300){
-        if(!j.lastApproachFixAt||t-j.lastApproachFixAt>=8000){j.approachCount=(j.approachCount||0)+1;j.lastApproachFixAt=t;save();}
+        if(!j.lastApproachFixAt||fixAt-j.lastApproachFixAt>=8000){j.approachCount=(j.approachCount||0)+1;j.lastApproachFixAt=fixAt;save();}
         if(j.approachCount>=2){j.approachingAt=t;save();notifyJourneyProgress2116(j,req.user,false);}
       }else if(j.approachCount){j.approachCount=0;j.lastApproachFixAt=null;save();}
     }
@@ -1543,11 +1562,11 @@ app.post('/api/position', requireAuth, (req,res) => {
     if(distance-accuracy>180 && !j.observedOutsideDestination){
       j.observedOutsideDestination=true;j.nearCount=0;save();
     }else if(distance+accuracy<=100 && j.observedOutsideDestination){
-      if(!j.lastNearAt||t-j.lastNearAt>=8000){
-        j.nearCount=(j.nearCount||0)+1;j.lastNearAt=t;save();
+      if(!j.lastNearAt||fixAt-j.lastNearAt>=8000){
+        j.nearCount=(j.nearCount||0)+1;j.lastNearAt=fixAt;save();
       }
       if(j.nearCount>=2){
-        j.status='arrived';j.arrivedAt=t;j.endedAt=t;
+        j.status='arrived';j.arrivedAt=t;j.endedAt=t;j.arrivalSource='gps';journeySamples2160.delete(j.userId);
         j.autoSosPushStatus=j.autoSosPushStatus==='pending'?'stopped':j.autoSosPushStatus;
         const alert=j.autoSosAlertId&&db.alerts[j.autoSosAlertId];
         if(alert?.active&&alert.source==='journey-deadline'&&alert.journeyId===j.id){
@@ -2019,7 +2038,8 @@ app.post('/api/journey/activate',requireAuth,limit,(req,res)=>{
  j.status='active';j.startedAt=now();
  const startFix2156=locations.get(req.user.id);
  if(startFix2156&&now()-startFix2156.updatedAt<=60000&&startFix2156.accuracy<=60&&j.destinationPoint)j.progressStartMeters=metersBetween(startFix2156,j.destinationPoint);
- j.observedOutsideDestination=false;j.nearCount=0;j.lastNearAt=null;j.approachingAt=null;j.approachCount=0;j.lastApproachFixAt=null;
+ journeySamples2160.delete(j.userId);
+ j.observedOutsideDestination=!!(startFix2156&&now()-startFix2156.updatedAt<=60000&&startFix2156.accuracy<=60&&Number.isFinite(j.progressStartMeters)&&j.progressStartMeters-startFix2156.accuracy>180);j.nearCount=0;j.lastNearAt=null;j.approachingAt=null;j.approachCount=0;j.lastApproachFixAt=null;
  save();refreshRelated(req.user.id);
  void sendEventPush(journeyAccepted2115(j),'Accompagnami avviato • Zyro 360',cleanText(req.user.name,36)+' ha iniziato il viaggio.','journey',req.user).catch(()=>{});
  res.json({ok:true,journey:publicJourney(j,req.user.id)});
@@ -2029,7 +2049,7 @@ app.post('/api/journey/end',requireAuth,(req,res)=>{
  if(req.body.arrived===true&&j.status==='requested')return res.status(409).json({error:'Avvia prima il percorso.'});
  if(req.body.journeyId&&String(req.body.journeyId)!==j.id)return res.status(409).json({error:'Richiesta cambiata. Aggiorna la schermata.'});
  const wasRequested=j.status==='requested';
- const arrived=req.body.arrived===true;j.status=arrived?'arrived':'cancelled';j.endedAt=now();if(arrived)j.arrivedAt=j.endedAt;
+ const arrived=req.body.arrived===true;j.status=arrived?'arrived':'cancelled';j.endedAt=now();if(arrived){j.arrivedAt=j.endedAt;j.arrivalSource='manual';}journeySamples2160.delete(j.userId);
  j.autoSosPushStatus=j.autoSosPushStatus==='pending'?'stopped':j.autoSosPushStatus;
  // Stop only an SOS created by this particular journey; never stop a manual SOS.
  const automatedAlert=j.autoSosAlertId&&db.alerts[j.autoSosAlertId];

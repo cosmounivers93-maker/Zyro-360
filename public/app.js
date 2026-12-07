@@ -2902,6 +2902,11 @@ function renderV15(){if(!current)return;
  if(onJ)journeyOptions.open=false;
  $('journeyInactive').classList.toggle('hidden',onJ);
  $('journeyActive').classList.toggle('hidden',!onJ);
+ // The owner's confirmed arrival remains visible after the active controls close.
+ let arrivedBanner=$('journeyArrivedBanner2160');
+ if(!arrivedBanner){arrivedBanner=document.createElement('div');arrivedBanner.id='journeyArrivedBanner2160';arrivedBanner.setAttribute('role','status');arrivedBanner.style.cssText='padding:15px;margin:12px 0;border-radius:17px;border:1px solid #b6e2d2;background:linear-gradient(135deg,#f3fff9,#d6f1e7);color:#176447;font-weight:700;line-height:1.5';$('journeyActive').insertAdjacentElement('afterend',arrivedBanner);}
+ const arrived=j?.status==='arrived';arrivedBanner.hidden=!arrived;arrivedBanner.style.display=arrived?'block':'none';
+ if(arrived)arrivedBanner.textContent='✓ Destinazione raggiunta · '+(j.arrivalSource==='gps'?'Arrivo rilevato automaticamente dal GPS':'Arrivo confermato')+(j.arrivedAt?' · '+v15Time(j.arrivedAt):'');else arrivedBanner.textContent='';
  const begin=$('journeyActivate2115');
  if(begin){begin.hidden=!waitingJ||!j.responseCounts?.accepted;begin.disabled=!waitingJ||!j.responseCounts?.accepted||journeyActionBusy2115;}
  $('journeyArrived').hidden=!!waitingJ;
