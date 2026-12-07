@@ -1292,6 +1292,7 @@ app.post('/api/circles/delete', requireAuth, (req,res) => {
 app.post('/api/sharing', requireAuth, (req,res) => {
   const enabled = req.body.enabled === true;
   req.user.sharing = enabled;
+  if(!enabled){speedReadings.delete(req.user.id);speedAlerts.delete(req.user.id);}
   if(!enabled)recovery2140.clear(req.user.id);
   if(!enabled){req.user.arrivalSharingEnabled=false;for(const p of req.user.savedArrivalPlaces||[]){p.armed=false;p.insideConfirmed=false;}resetPlaceCandidates(req.user);}
   if (!enabled && !(currentAlert(req.user.id)?.kind==='pickpocket' && currentAlert(req.user.id).recipients?.length)) locations.delete(req.user.id);
