@@ -55,3 +55,20 @@ test('native regrouping or missing old HTML restores exactly one visible card an
  card.hidden=true;menu.children=[premium,emergency,card];
  ctx.positionInviteFriend2164();assert.equal(menu.children[1],card);assert.equal(card.hidden,false);assert.equal(card.count,1);assert.equal(host.children.length,1);assert.equal(panesBuilt,1);
 });
+
+test('invite design is scoped, has distinct share and copy actions, and keeps public links',()=>{
+ const css=fs.readFileSync(new URL('../public/zyro-invite-2166.css',import.meta.url),'utf8');
+ const body=app.slice(app.indexOf('function buildInviteFriend2164(pane){'),app.indexOf('function showProfileSettingsPane(name){'));
+ assert.match(body,/Più vicini, più protetti/);
+ assert.match(body,/zyro-invite-primary2166/);
+ assert.match(body,/linkRow\(\{kind:'play'/);
+ assert.match(body,/linkRow\(\{kind:'globe'/);
+ assert.match(body,/copyInvite\(url,feedback\)/);
+ assert.match(body,/shareInviteFriend2164/);
+ assert.match(body,/La tua privacy è protetta/);
+ assert.doesNotMatch(body,/link\.type='url'/);
+ assert.match(html,/zyro-invite-2166\.css\?v=2166/);
+ const selectors=css.split('}').filter(x=>x.includes('{')).map(x=>x.slice(0,x.indexOf('{')).replace(/\/\*[\s\S]*?\*\//g,'').trim());
+ assert.ok(selectors.length>15);
+ for(const selector of selectors)for(const part of selector.split(','))assert.match(part,/#profileSettingsDrawer\[data-section="inviteFriend"\]/);
+});
