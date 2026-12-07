@@ -1,7 +1,7 @@
 import {batteryFor, validBattery, validPlacePoint, placeTransition} from './family-presence-core.mjs';
 import {createHttpCalls} from './http-voice-calls.mjs';
 import {advancedTheftAccess} from './pick-advanced-access.mjs';
-import {notificationProfile,callPushPayload} from './notification-channels.mjs';
+import {notificationProfile,callPushPayload,eventPushPayload2156} from './notification-channels.mjs';
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
 import {installRecovery2140,recoveryEntitled} from './recovery-2140.mjs';
@@ -169,7 +169,7 @@ function notifyJourneyProgress2116(j,owner,arrived){
  const title=arrived?'Destinazione raggiunta · Zyro 360':'Quasi a destinazione · Zyro 360';
  const targets=journeyAccepted2115(j),name=cleanText(owner.name,36);
  void sendEventPush([owner.id],title,arrived?'Hai raggiunto la destinazione.':'Hai quasi raggiunto la destinazione.','journey').catch(e=>console.warn('[journey owner push]',e.message));
- if(targets.length)void sendEventPush(targets,title,name+(arrived?' ha raggiunto la destinazione.':' ha quasi raggiunto la destinazione.'),'journey').catch(e=>console.warn('[journey recipient push]',e.message));
+ if(targets.length)void sendEventPush(targets,title,name+(arrived?' è arrivato a destinazione.':' ha quasi raggiunto la destinazione.'),'journey').catch(e=>console.warn('[journey recipient push]',e.message));
 }
 function journeyAccessFor(ownerId,viewer){
  const j=db.journeys[ownerId];
@@ -190,6 +190,7 @@ const publicJourney = (j,viewer) => {
   autoSosTriggeredAt:j.autoSosTriggeredAt||null,
   autoSosPushAccepted:owner?(j.autoSosPushAccepted??null):undefined,
   arrivedAt:j.arrivedAt||null,approachingAt:visible?j.approachingAt||null:null,autoArrival:!!j.autoArrival,response,
+  progressStartMeters:visible&&active&&db.users[j.userId]?.sharing&&Number.isFinite(j.progressStartMeters)?j.progressStartMeters:null,
   destinationPoint:visible?(j.destinationPoint||null):null,
   currentPoint:visible && active && db.users[j.userId]?.sharing && gps &&
     now()-gps.updatedAt<120000 ? {lat:gps.lat,lon:gps.lon,accuracy:gps.accuracy,updatedAt:gps.updatedAt}:null,
@@ -1277,7 +1278,7 @@ function safePlaceChatPage(page,viewer){
    const j=db.journeys[ownerId],owner=db.users[ownerId],recipient=db.users[recipientId];
    const valid=j?.id===id&&owner&&!owner.bannedAt&&recipient&&!recipient.bannedAt&&sharedCircle(ownerId,recipientId)&&!privateContactBlocked(owner,recipient)&&(j.recipients||[]).includes(recipientId);
    const status=!valid?'unavailable':['arrived','cancelled'].includes(j.status)?j.status:!['requested','active','late'].includes(j.status)?'unavailable':journeyDecision(j,recipientId);
-   return {...m,journeyInvite:{ownerId,recipientId,id,status,phase:valid?j.status:'unavailable'}};
+   return {...m,journeyInvite:{ownerId,recipientId,id,status,phase:valid?j.status:'unavailable',accepted:valid&&journeyDecision(j,recipientId)==='accepted'}};
   }
   if(!m.placeInvite)return m;
   const {ownerId,placeId,recipientId,id}=m.placeInvite;
@@ -1527,6 +1528,7 @@ app.post('/api/position', requireAuth, (req,res) => {
   const j=db.journeys[req.user.id];
   if(j && req.user.sharing && ['active','late'].includes(j.status) && j.autoArrival===true && j.destinationPoint && accuracy<=60){
     const distance=metersBetween({lat,lon},j.destinationPoint);
+    if(!Number.isFinite(j.progressStartMeters)){j.progressStartMeters=distance;save();}
     // One near-arrival notification per trip after two reliable fixes.
     if(j.observedOutsideDestination && !j.approachingAt){
       if(distance+accuracy<=300){
@@ -1582,15 +1584,7 @@ async function sendFcm(recipients,title,body,kind='general') {
     if(valid.length!==existing.length) {user.fcmTokens=valid;dirty=true;}
     for(const entry of valid) {
       attempted++;
-      jobs.push(firebaseAdmin.messaging().send({
-        token:entry.token,
-        notification:{title:String(title).slice(0,100),body:String(body).slice(0,300)},
-        android:{
-          priority:'high',ttl:eventPushTtl(kind),
-          notification:notificationProfile(entry,kind)
-        },
-        data:{kind,destination:'/'}
-      }).then(()=>{accepted++;}).catch(err=>{
+      jobs.push(firebaseAdmin.messaging().send(eventPushPayload2156(entry,title,body,kind,eventPushTtl(kind))).then(()=>{accepted++;}).catch(err=>{
         const code=String(err?.code||'');
         if(code==='messaging/registration-token-not-registered' || code==='messaging/invalid-registration-token') {
           user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==entry.token);
@@ -1668,6 +1662,7 @@ function registerAndroidDevice(req,res){
   for(const user of Object.values(db.users))
     user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==deviceToken);
   const registered={token:deviceToken,session,at:now(),channels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(req.body?.notificationChannels)?req.body.notificationChannels:['zyro-v2007','zyro-v2009','zyro-v2010','zyro-v2107','zyro-v2151'].includes(previous?.channels)?previous.channels:'legacy'};
+  if(registered.channels==='zyro-v2151'&&(req.body?.notificationVisuals==='zyro-v2156'||previous?.visuals2156===true))registered.visuals2156=true;
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
   save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels});
@@ -2003,7 +1998,10 @@ app.post('/api/journey/activate',requireAuth,limit,(req,res)=>{
  if(currentAlert(req.user.id))return res.status(409).json({error:'Termina prima l’allarme attivo.'});
  if(j.dueAt!==null&&(!Number.isSafeInteger(j.dueAt)||j.dueAt<now()+5*60000))return res.status(409).json({error:'L’orario previsto è troppo vicino o scaduto. Annulla e invia una nuova richiesta con un orario valido.'});
  if(j.dueAt!==null&&(storageKind!=='postgres'||(!fcmReady&&!configuredPush)||process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON!=='true'))return res.status(503).json({error:'Controllo SOS alla scadenza non disponibile.'});
- j.status='active';j.startedAt=now();j.observedOutsideDestination=false;j.nearCount=0;j.lastNearAt=null;j.approachingAt=null;j.approachCount=0;j.lastApproachFixAt=null;
+ j.status='active';j.startedAt=now();
+ const startFix2156=locations.get(req.user.id);
+ if(startFix2156&&now()-startFix2156.updatedAt<=60000&&startFix2156.accuracy<=60&&j.destinationPoint)j.progressStartMeters=metersBetween(startFix2156,j.destinationPoint);
+ j.observedOutsideDestination=false;j.nearCount=0;j.lastNearAt=null;j.approachingAt=null;j.approachCount=0;j.lastApproachFixAt=null;
  save();refreshRelated(req.user.id);
  void sendEventPush(journeyAccepted2115(j),'Accompagnami avviato • Zyro 360',cleanText(req.user.name,36)+' ha iniziato il viaggio.','journey').catch(()=>{});
  res.json({ok:true,journey:publicJourney(j,req.user.id)});

@@ -1,0 +1,19 @@
+name: Zyro 2156 notification and journey server checks
+on:
+  push:
+    branches: [feature/journey-notifications-2156]
+  pull_request:
+    branches: [main]
+    paths: ['notification-channels.mjs','server.mjs','test/notification-journey-2156.test.mjs']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs
+      - run: node --test test/notification-journey-2156.test.mjs test/notification-voice-2007.test.mjs
