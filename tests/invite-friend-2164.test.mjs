@@ -38,3 +38,20 @@ test('browser sharing, clipboard fallback, and cancellation',async()=>{
   const {ctx,calls}=setup(opts);await ctx.shareInviteFriend2164();assert.deepEqual(calls.map(c=>c[0]),expected);
  }
 });
+
+test('native regrouping or missing old HTML restores exactly one visible card and a working pane',()=>{
+ const makeNode=()=>({dataset:{},children:[],hidden:false,style:{display:'none',removeProperty(k){this[k]='';}},classList:{remove(){}},removeAttribute(){},addEventListener(name,fn){this.listener=fn;this.count=(this.count||0)+1;},append(el){this.children.push(el);},querySelector(selector){return this.children.find(x=>selector.includes('"'+(x.dataset.settingsTarget||x.dataset.pane)+'"'))||null;}});
+ const menu=makeNode(),host=makeNode(),premium=makeNode(),emergency=makeNode();
+ premium.dataset.settingsTarget='premium';emergency.dataset.settingsTarget='emergency';
+ menu.children=[premium,emergency];
+ Object.defineProperty(premium,'nextElementSibling',{get:()=>menu.children[menu.children.indexOf(premium)+1]});
+ premium.after=el=>{menu.children=menu.children.filter(x=>x!==el);menu.children.splice(menu.children.indexOf(premium)+1,0,el);};
+ let opened='',panesBuilt=0;
+ const ctx=vm.createContext({$:id=>id==='zyroSettingsMenu'?menu:host,document:{createElement:makeNode},buildInviteFriend2164:()=>{panesBuilt++;},showProfileSettingsPane:name=>{opened=name;}});
+ vm.runInContext(app.slice(app.indexOf('function positionInviteFriend2164(){'),app.indexOf('function inviteFriendMessage2164(){')),ctx);
+ assert.equal(ctx.positionInviteFriend2164(),true);
+ const card=menu.children[1];assert.equal(card.dataset.settingsTarget,'inviteFriend');assert.equal(card.hidden,false);
+ card.listener();assert.equal(opened,'inviteFriend');
+ card.hidden=true;menu.children=[premium,emergency,card];
+ ctx.positionInviteFriend2164();assert.equal(menu.children[1],card);assert.equal(card.hidden,false);assert.equal(card.count,1);assert.equal(host.children.length,1);assert.equal(panesBuilt,1);
+});
