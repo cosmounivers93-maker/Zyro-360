@@ -3211,7 +3211,13 @@ function setupProfileSettings(){
  $('profileSettingsClose').addEventListener('click',closeProfileSettings);
  $('profileSettingsBackdrop').addEventListener('click',closeProfileSettings);
  $('settingsDrawerBack').addEventListener('click',()=>showProfileSettingsMenu());
- document.querySelectorAll('[data-settings-target]').forEach(button=>button.addEventListener('click',()=>showProfileSettingsPane(button.dataset.settingsTarget)));
+ document.querySelectorAll('[data-settings-target]:not([data-settings-target="inviteFriend"])').forEach(button=>button.addEventListener('click',()=>showProfileSettingsPane(button.dataset.settingsTarget)));
+ positionInviteFriend2164();
+ // Older Android layouts move their fixed menu items after page startup.
+ // Reinsert the invitation immediately after the subscription card if that happens.
+ const inviteMenu=$('zyroSettingsMenu');
+ if(inviteMenu){new MutationObserver(()=>{positionInviteFriend2164();}).observe(inviteMenu,{childList:true});}
+ window.addEventListener('zyro:android-resume',positionInviteFriend2164);
  document.addEventListener('keydown',e=>{
    if(e.key==='Escape' && $('profileSettingsDrawer').classList.contains('is-open')){e.preventDefault();closeProfileSettings();}
    if(e.key==='Tab' && $('profileSettingsDrawer').classList.contains('is-open')){
@@ -3403,8 +3409,23 @@ async function handleZyroPermission(type){
 const zyroInvitePlay2164='https://play.google.com/store/apps/details?id=com.zyro360.app';
 const zyroInviteWeb2164='https://zyro-360.onrender.com/';
 function positionInviteFriend2164(){
- const menu=$('zyroSettingsMenu'),card=menu?.querySelector('[data-settings-target="inviteFriend"]'),premium=menu?.querySelector('[data-settings-target="premium"]');
- if(card&&premium&&premium.nextElementSibling!==card)premium.after(card);
+ const menu=$('zyroSettingsMenu'),host=$('zyroSettingsPanels');
+ if(!menu||!host)return false;
+ const premium=menu.querySelector('[data-settings-target="premium"]');
+ let card=menu.querySelector('[data-settings-target="inviteFriend"]');
+ if(!card){
+  card=document.createElement('button');card.type='button';card.dataset.settingsTarget='inviteFriend';
+  card.innerHTML='<span class="zyro-settings-glyph"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v8m-4-4h8"/></svg></span><span>Invita un amico<small>Condividi Zyro 360 con chi vuoi</small></span><b>›</b>';
+  menu.append(card);
+ }
+ if(!card.dataset.inviteBound2165){card.dataset.inviteBound2165='1';card.addEventListener('click',()=>showProfileSettingsPane('inviteFriend'));}
+ card.hidden=false;card.classList.remove('hidden');card.removeAttribute('aria-hidden');
+ if(card.style.display==='none')card.style.removeProperty('display');
+ if(premium&&premium.nextElementSibling!==card)premium.after(card);
+ if(!host.querySelector('[data-pane="inviteFriend"]')){
+  const pane=document.createElement('section');pane.className='zyro-settings-pane';pane.dataset.pane='inviteFriend';pane.hidden=true;buildInviteFriend2164(pane);host.append(pane);
+ }
+ return true;
 }
 function inviteFriendMessage2164(){
  return 'Scopri Zyro 360: resta in contatto con le persone a cui tieni e scopri le funzioni di sicurezza.\nGoogle Play: '+zyroInvitePlay2164+'\nOppure sul web: '+zyroInviteWeb2164;
@@ -4088,7 +4109,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2101-admin-order').catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=2165-invite-visible').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
