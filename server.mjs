@@ -1,4 +1,4 @@
-import {speedKmh,step as speedAlertStep} from './ultra-live-speed.mjs';
+import {speedKmh,step as speedAlertStep,receivedSpeedPermission} from './ultra-live-speed.mjs';
 import {batteryFor, validBattery, validPlacePoint, placeTransition} from './family-presence-core.mjs';
 import {createHttpCalls} from './http-voice-calls.mjs';
 import {advancedTheftAccess} from './pick-advanced-access.mjs';
@@ -333,7 +333,8 @@ function mayViewSharedGps(owner, viewerId) {
 }
 const speedReadings=new Map(),speedAlerts=new Map();
 function speedGrants(u){return Object.fromEntries(Object.entries(u.speedGrants||{}).filter(([id])=>canPresenceContact(u.id,id)&&gpsRecipientsFor(u).includes(id)));}
-function speedAllowed(u,id){return !!u?.sharing&&premiumActive(u)&&mayViewSharedGps(u,id)&&canPresenceContact(u.id,id)&&Object.hasOwn(speedGrants(u),id);}
+function speedPermissionFor(u,id){return receivedSpeedPermission(speedGrants(u)[id],!!premiumActive(u)&&canPresenceContact(u.id,id),mayViewSharedGps(u,id));}
+function speedAllowed(u,id){return speedPermissionFor(u,id).speedAuthorized;}
 function contactSpeed(u,id){const r=speedReadings.get(u.id);return speedAllowed(u,id)&&r&&now()-r.at<=15000?r.kmh:null;}
 function recordSpeed(u,body,accuracy,at){
  const grants=speedGrants(u);if(!u.sharing||!premiumActive(u)||!Object.keys(grants).length){speedReadings.delete(u.id);speedAlerts.delete(u.id);return;}
@@ -366,7 +367,7 @@ function stateFor(id) {
       const shared = Boolean(mayViewSharedGps(u,id) || journeyAccessFor(u.id,id) || (visibleAlert?.kind === 'pickpocket' && emergencyShare));
       const location = (shared || emergencyShare) && locations.has(x) ? locations.get(x) : null;
       const membership = db.memberships.find(m => m.circleId === c.id && m.userId === x);
-      return { ...publicUser(u), battery:readContactBattery(u,id), speedAuthorized:speedAllowed(u,id), speedKmh:contactSpeed(u,id), invitedByMe: membership?.invitedBy === id, joinedAt:membership?.joinedAt||null, online: online(x), sharing: shared, location, sos: visibleAlert ? { id: alert.id, startedAt: alert.startedAt, hasAudio: !!alert.hasAudio && sosAudioAccessFor(u,id), kind: alert.kind || 'sos' } : null };
+      return { ...publicUser(u), battery:readContactBattery(u,id), ...speedPermissionFor(u,id), speedKmh:contactSpeed(u,id), invitedByMe: membership?.invitedBy === id, joinedAt:membership?.joinedAt||null, online: online(x), sharing: shared, location, sos: visibleAlert ? { id: alert.id, startedAt: alert.startedAt, hasAudio: !!alert.hasAudio && sosAudioAccessFor(u,id), kind: alert.kind || 'sos' } : null };
     })
   }));
   const alerts = Object.values(db.alerts).filter(a => a.active && canSeeAlert(id, a)).map(a => ({
