@@ -1669,7 +1669,7 @@ function registerAndroidDevice(req,res){
   if(registered.channels==='zyro-v2151'&&(['zyro-v2157','zyro-v2159'].includes(req.body?.notificationVisuals)||(!req.body?.notificationVisuals&&previous?.visuals2157===true)))registered.visuals2157=true;
   req.user.fcmTokens=(req.user.fcmTokens||[]).filter(hasLiveFcmSession).slice(-4);
   req.user.fcmTokens.push(registered);
-  save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels});
+  save();res.json({ok:true,enabled:true,linkedToCurrentSession:true,notificationChannels:registered.channels,notificationVisuals:registered.visuals2157===true?(req.body?.notificationVisuals==='zyro-v2159'?'zyro-v2159':'zyro-v2157'):registered.visuals2156===true?'zyro-v2156':null});
 }
 app.post('/api/push/android/register',requireAuth,limit,registerAndroidDevice);
  // Authenticated, no-cache avatar lookup. Never put photos or public image URLs into FCM.
