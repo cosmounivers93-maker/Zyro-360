@@ -15,5 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
       - run: node --check server.mjs
-      - run: node --test test/notification-journey-2156.test.mjs test/notification-voice-2007.test.mjs
+      - run: node --test test/notification-journey-2156.test.mjs test/notification-voice-2007.test.mjs test/notification-profile-2157-http.test.mjs
