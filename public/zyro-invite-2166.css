@@ -1,0 +1,31 @@
+
+/* Scoped to Invite a friend: preserve all other Aurora screens. */
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166{display:grid;gap:14px;min-width:0;color:#183252;font-family:inherit}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 *{box-sizing:border-box}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-hero2166{position:relative;overflow:hidden;padding:22px 18px 16px;text-align:center;border-radius:26px;border:1px solid #fff;background:radial-gradient(ellipse at 0% 0%,#b5ebf7 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#d0c8ff 0%,transparent 60%),linear-gradient(145deg,#fff,#edf3ff);box-shadow:0 6px 20px #334e9018}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-symbol2166{display:grid;place-items:center;width:67px;height:67px;margin:0 auto 10px;border:1px solid #fff;border-radius:21px;background:linear-gradient(145deg,#f9fdff,#cce5ff 55%,#d9d4ff);box-shadow:0 5px 16px #566ab52b;color:#286b9c}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-symbol2166 svg{width:37px;height:37px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-eyebrow2166{display:block;font-size:10px;font-weight:800;letter-spacing:.18em;color:#43538a;margin-bottom:7px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-hero2166 h2{color:#183252!important;font-size:clamp(21px,5.5vw,29px)!important;letter-spacing:-.7px;line-height:1.15;margin:0 0 8px!important;font-weight:850}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-hero2166 p{color:#4a607d!important;font-size:13px;line-height:1.5;margin:0 0 16px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] button.zyro-invite-primary2166{display:grid!important;grid-template-columns:24px minmax(0,1fr) 16px;align-items:center;gap:10px;width:100%;min-height:53px;padding:12px 15px;border:1px solid #ffffff80;border-radius:17px!important;color:white!important;-webkit-text-fill-color:white!important;background:linear-gradient(115deg,#6755bd,#3d72b6 55%,#0d8cab)!important;box-shadow:0 5px 13px #436ca234;font-size:15px;font-weight:750}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-primary2166 svg{width:23px;height:23px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-arrow2166{font-size:23px;line-height:1}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-hero2166 .zyro-invite-social2166{font-size:10px;letter-spacing:.02em;margin:10px 0 0}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-links2166{display:grid;gap:10px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-links2166 h3{margin:0 3px!important;font-size:14px!important;font-weight:800;color:#284d76!important}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-link2166{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;padding:13px 10px;border-radius:19px;border:1px solid #fff;background:linear-gradient(135deg,#fff,#eaf0ff);box-shadow:0 3px 10px #334e9010}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-linkicon2166{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#f7fcff,#cfeaf6);color:#286b9c;border:1px solid #fff}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-linkicon2166 svg{width:21px;height:21px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-linktext2166{display:grid;gap:3px;min-width:0}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-linktext2166 strong{font-size:13px;color:#183252;font-weight:800}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-linktext2166 small{font-size:11px;color:#50627e;line-height:1.3}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-linktext2166 .zyro-invite-url2166{font-size:10px;color:#3e5b8c;overflow-wrap:anywhere;user-select:text;line-height:1.35}
+html body #profileSettingsDrawer[data-section="inviteFriend"] button.zyro-invite-copy2166{display:grid!important;place-items:center;gap:3px;width:53px;min-height:48px;padding:6px;border:1px solid #d5def5;border-radius:12px!important;background:#f8faff!important;color:#30538a!important;-webkit-text-fill-color:#30538a!important;font-size:10px;font-weight:750}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-copy2166 svg{width:17px;height:17px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button:active{transform:scale(.97)}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button:focus-visible{outline:2px solid #256fbc;outline-offset:3px}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166{display:grid;grid-template-columns:23px minmax(0,1fr);gap:10px;padding:12px;background:#ffffff75;border:1px solid #ffffffb0;border-radius:16px;color:#39516d}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166>svg{width:23px;height:23px;color:#208577}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166 strong{font-size:12px;color:#294a69}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166 p,html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166 small{display:block;font-size:11px;line-height:1.5;color:#4a607d;margin:4px 0 0}
