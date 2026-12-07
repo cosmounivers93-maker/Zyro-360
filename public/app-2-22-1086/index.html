@@ -1312,7 +1312,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
    <div class="zyro-due-actions"><button type="button" id="zyroDueClear">Cancella</button><button type="button" id="zyroDueCancel">Annulla</button><button type="button" id="zyroDueConfirm">Imposta</button></div>
  </section>
 </div>
-<link rel="stylesheet" href="/zyro-invite-2166.css?v=2167">
+<link rel="stylesheet" href="/zyro-invite-2166.css?v=2168">
 <style id="zyro-invite-android-2167">
 
 /* Scoped to Invite a friend: preserve all other Aurora screens. */
@@ -1361,8 +1361,22 @@ html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 b
 html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-copy2166 svg {width:17px!important;height:17px!important;max-width:17px!important;max-height:17px!important;}
 html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-note2166 {display:grid!important;grid-template-columns:23px minmax(0,1fr)!important;gap:10px!important;align-items:start!important;}
 @media (max-width:360px) { html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-link2166 {grid-template-columns:32px minmax(0,1fr) 48px!important;gap:6px!important;padding:10px 7px!important;} html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-linkicon2166 {width:32px!important;height:32px!important;} html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-copy2166 {width:48px!important;min-width:48px!important;} }
+
+/* 2168: contrast and compact animated friendship illustration. */
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-primary2166{background:linear-gradient(115deg,#5143A9,#285C9C 55%,#086B8D)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:800!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-primary2166 > span{color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-primary2166 > svg{color:#fff!important;stroke:#fff!important;opacity:1!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-art2168{display:grid!important;place-items:center!important;width:100%!important;height:96px!important;margin:0 auto 7px!important;overflow:hidden!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-art2168 > svg{display:block!important;width:min(224px,100%)!important;height:96px!important;max-width:224px!important;max-height:96px!important;aspect-ratio:224/96!important;overflow:visible!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-friend2168{animation:zyroInviteFloat2168 4s ease-in-out infinite;transform-origin:center;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-friend-right2168{animation-delay:-2s;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-shield2168{animation:zyroInviteFloat2168 3.5s ease-in-out infinite;transform-origin:center;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-spark2168{animation:zyroInviteSpark2168 3s ease-in-out infinite;}
+@keyframes zyroInviteFloat2168{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes zyroInviteSpark2168{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-art2168 *{animation:none!important;}}
 </style>
-<script src="/app.js?v=3.0.2167-invite-android" defer></script>
+<script src="/app.js?v=3.0.2168-invite-animation" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=2101" defer></script>
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>

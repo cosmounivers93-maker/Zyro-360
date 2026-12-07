@@ -23,14 +23,14 @@ test('Invite friend settings entry, pane and buttons',()=>{
  assert.match(app,/else if\(key==='inviteFriend'\)\{buildInviteFriend2164\(pane\);\}/);
  assert.match(app,/function showProfileSettingsMenu\(\)\{\s*positionInviteFriend2164\(\);/);
  assert.match(app,/premium\.after\(card\)/);
- for(const label of ['Condividi invito','Copia link','Copia link web'])assert.ok(app.includes(label));
+ for(const label of ['Condividi invito','Copia link'])assert.ok(app.includes(label));
 });
 test('native Android share opens chooser and contains only public links',async()=>{
  const {ctx,calls}=setup({native:true});
  await ctx.shareInviteFriend2164();
  assert.equal(calls.length,1);assert.equal(calls[0][1],'share-text');
  assert.match(calls[0][2],/https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.zyro360\.app/);
- assert.match(calls[0][2],/https:\/\/zyro-360\.onrender\.com\//);
+ assert.doesNotMatch(calls[0][2],/onrender\.com|Oppure sul web/);
  assert.ok(calls[0][2].length<=512);
 });
 test('browser sharing, clipboard fallback, and cancellation',async()=>{
@@ -62,13 +62,19 @@ test('invite design is scoped, has distinct share and copy actions, and keeps pu
  assert.match(body,/Più vicini, più protetti/);
  assert.match(body,/zyro-invite-primary2166/);
  assert.match(body,/linkRow\(\{kind:'play'/);
- assert.match(body,/linkRow\(\{kind:'globe'/);
+ assert.doesNotMatch(body,/linkRow\(\{kind:'globe'|Zyro 360 sul web/);
+ assert.match(body,/zyro-invite-art2168/);
+ assert.match(body,/setProperty\('color','#ffffff','important'\)/);
  assert.match(body,/copyInvite\(url,feedback\)/);
  assert.match(body,/shareInviteFriend2164/);
  assert.match(body,/La tua privacy è protetta/);
  assert.doesNotMatch(body,/link\.type='url'/);
- assert.match(html,/zyro-invite-2166\.css\?v=2166/);
+ assert.match(html,/zyro-invite-2166\.css\?v=2168/);
+ const android=fs.readFileSync(new URL('../public/app-2-22-1086/index.html',import.meta.url),'utf8');
+ assert.match(android,/zyro-invite-2166\.css\?v=2168/);
+ assert.match(android,/zyroInviteFloat2168/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
  const selectors=css.split('}').filter(x=>x.includes('{')).map(x=>x.slice(0,x.indexOf('{')).replace(/\/\*[\s\S]*?\*\//g,'').trim());
  assert.ok(selectors.length>15);
- for(const selector of selectors)for(const part of selector.split(','))assert.match(part,/#profileSettingsDrawer\[data-section="inviteFriend"\]/);
+ for(const selector of selectors.filter(x=>!/@keyframes|@media|^\d|^50%|^100%/.test(x)))for(const part of selector.split(','))assert.match(part,/#profileSettingsDrawer\[data-section="inviteFriend"\]/);
 });

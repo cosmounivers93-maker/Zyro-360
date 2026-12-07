@@ -29,3 +29,17 @@ html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2
 html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166>svg{width:23px;height:23px;color:#208577}
 html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166 strong{font-size:12px;color:#294a69}
 html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166 p,html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite-note2166 small{display:block;font-size:11px;line-height:1.5;color:#4a607d;margin:4px 0 0}
+
+/* 2168: contrast and compact animated friendship illustration. */
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-primary2166{background:linear-gradient(115deg,#5143A9,#285C9C 55%,#086B8D)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:800!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-primary2166 > span{color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 button.zyro-invite-primary2166 > svg{color:#fff!important;stroke:#fff!important;opacity:1!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-art2168{display:grid!important;place-items:center!important;width:100%!important;height:96px!important;margin:0 auto 7px!important;overflow:hidden!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-art2168 > svg{display:block!important;width:min(224px,100%)!important;height:96px!important;max-width:224px!important;max-height:96px!important;aspect-ratio:224/96!important;overflow:visible!important;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-friend2168{animation:zyroInviteFloat2168 4s ease-in-out infinite;transform-origin:center;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-friend-right2168{animation-delay:-2s;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-shield2168{animation:zyroInviteFloat2168 3.5s ease-in-out infinite;transform-origin:center;}
+html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-spark2168{animation:zyroInviteSpark2168 3s ease-in-out infinite;}
+@keyframes zyroInviteFloat2168{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes zyroInviteSpark2168{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){html body #profileSettingsDrawer[data-section="inviteFriend"] .zyro-invite2166 .zyro-invite-art2168 *{animation:none!important;}}

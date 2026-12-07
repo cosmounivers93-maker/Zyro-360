@@ -3407,7 +3407,6 @@ async function handleZyroPermission(type){
 }
 
 const zyroInvitePlay2164='https://play.google.com/store/apps/details?id=com.zyro360.app';
-const zyroInviteWeb2164='https://zyro-360.onrender.com/';
 function positionInviteFriend2164(){
  const menu=$('zyroSettingsMenu'),host=$('zyroSettingsPanels');
  if(!menu||!host)return false;
@@ -3428,7 +3427,7 @@ function positionInviteFriend2164(){
  return true;
 }
 function inviteFriendMessage2164(){
- return 'Scopri Zyro 360: resta in contatto con le persone a cui tieni e scopri le funzioni di sicurezza.\nGoogle Play: '+zyroInvitePlay2164+'\nOppure sul web: '+zyroInviteWeb2164;
+ return 'Scopri Zyro 360: resta in contatto con le persone a cui tieni e scopri le funzioni di sicurezza.\nGoogle Play: '+zyroInvitePlay2164;
 }
 async function shareInviteFriend2164(){
  const message=inviteFriendMessage2164();
@@ -3445,15 +3444,14 @@ function buildInviteFriend2164(pane){
   people:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M19 9v8m-4-4h8"/>',
   share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.5 6.6-4m-6.6 7 6.6 4"/>',
   copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/>',
-  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
   play:'<path d="M5 4v16l14-8Z"/>',
   shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/>'
  };
  const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
  const root=document.createElement('div');root.className='zyro-invite2166';
  const hero=document.createElement('section');hero.className='zyro-invite-hero2166';
- hero.innerHTML='<div class="zyro-invite-symbol2166">'+icon('people')+'</div><span class="zyro-invite-eyebrow2166">ZYRO 360</span><h2>Più vicini, più protetti.</h2><p>Invita le persone a cui tieni a scoprire Zyro 360.</p>';
- const share=document.createElement('button');share.type='button';share.className='zyro-invite-primary2166';share.innerHTML=icon('share')+'<span>Condividi invito</span><span class="zyro-invite-arrow2166" aria-hidden="true">›</span>';share.addEventListener('click',()=>void action(shareInviteFriend2164));hero.append(share);
+ hero.innerHTML='<div class="zyro-invite-art2168" aria-hidden="true"><svg width="224" height="96" viewBox="0 0 224 96" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="zyroInviteHalo2168" x1="20" y1="0" x2="204" y2="96" gradientUnits="userSpaceOnUse"><stop stop-color="#C9F0F6"/><stop offset="1" stop-color="#DCD4FF"/></linearGradient><linearGradient id="zyroInvitePerson2168" x1="28" y1="30" x2="192" y2="85" gradientUnits="userSpaceOnUse"><stop stop-color="#37A7C9"/><stop offset="1" stop-color="#7563CB"/></linearGradient><linearGradient id="zyroInviteShield2168" x1="90" y1="32" x2="136" y2="82" gradientUnits="userSpaceOnUse"><stop stop-color="#7064D4"/><stop offset="1" stop-color="#147C9F"/></linearGradient></defs><ellipse cx="112" cy="49" rx="91" ry="43" fill="url(#zyroInviteHalo2168)" opacity=".68"/><ellipse cx="112" cy="85" rx="70" ry="5" fill="#6F82BE" opacity=".12"/><g class="zyro-invite-friend2168"><circle cx="65" cy="30" r="13" fill="#F9FDFF" stroke="#4299BF" stroke-width="2.5"/><path d="M37 73V64C37 50 48 44 65 44S93 50 93 64V73Q65 83 37 73Z" fill="url(#zyroInvitePerson2168)" stroke="#fff" stroke-width="2"/><path d="M76 58L93 62" stroke="#F7FCFF" stroke-width="4" stroke-linecap="round"/></g><g class="zyro-invite-friend2168 zyro-invite-friend-right2168"><circle cx="159" cy="30" r="13" fill="#F9FDFF" stroke="#7766C5" stroke-width="2.5"/><path d="M131 73V64C131 50 142 44 159 44S187 50 187 64V73Q159 83 131 73Z" fill="url(#zyroInvitePerson2168)" stroke="#fff" stroke-width="2"/><path d="M148 58L131 62" stroke="#F7FCFF" stroke-width="4" stroke-linecap="round"/></g><g class="zyro-invite-shield2168"><path d="M112 32L137 41V57C137 71 124 80 112 86C100 80 87 71 87 57V41L112 32Z" fill="url(#zyroInviteShield2168)" stroke="#fff" stroke-width="2.5"/><path d="M101 58L109 66L124 50" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g><g class="zyro-invite-spark2168" stroke="#6F67C8" stroke-width="2" stroke-linecap="round"><path d="M108 12V24M102 18H114M28 34V42M24 38H32M195 18V28M190 23H200"/></g></svg></div><span class="zyro-invite-eyebrow2166">ZYRO 360</span><h2>Più vicini, più protetti.</h2><p>Invita le persone a cui tieni a scoprire Zyro 360.</p>';
+ const share=document.createElement('button');share.type='button';share.className='zyro-invite-primary2166';share.innerHTML=icon('share')+'<span>Condividi invito</span><span class="zyro-invite-arrow2166" aria-hidden="true">›</span>';for(const el of [share,...share.querySelectorAll('span,svg')]){el.style.setProperty('color','#ffffff','important');el.style.setProperty('-webkit-text-fill-color','#ffffff','important');}share.querySelector('svg')?.style.setProperty('stroke','#ffffff','important');share.addEventListener('click',()=>void action(shareInviteFriend2164));hero.append(share);
  const social=document.createElement('p');social.className='zyro-invite-social2166';social.textContent='WhatsApp · Telegram · Social · SMS';hero.append(social);
  const links=document.createElement('section');links.className='zyro-invite-links2166';
  const title=document.createElement('h3');title.textContent='Link da condividere';links.append(title);
@@ -3468,7 +3466,7 @@ function buildInviteFriend2164(pane){
   const copy=document.createElement('button');copy.type='button';copy.className='zyro-invite-copy2166';copy.setAttribute('aria-label',buttonLabel);copy.innerHTML=icon('copy')+'<span>Copia</span>';copy.addEventListener('click',()=>void action(()=>copyInvite(url,feedback)));
   row.append(glyph,info,copy);return row;
  }
- links.append(linkRow({kind:'play',label:'Google Play',url:zyroInvitePlay2164,subtitle:'Scarica l’app Android',buttonLabel:'Copia link',feedback:'Link Google Play copiato.'}),linkRow({kind:'globe',label:'Zyro 360 sul web',url:zyroInviteWeb2164,subtitle:'Accedi dal browser',buttonLabel:'Copia link web',feedback:'Link web di Zyro 360 copiato.'}));
+ links.append(linkRow({kind:'play',label:'Google Play',url:zyroInvitePlay2164,subtitle:'Scarica l’app Android',buttonLabel:'Copia link',feedback:'Link Google Play copiato.'}));
  const note=document.createElement('div');note.className='zyro-invite-note2166';note.innerHTML=icon('shield')+'<div><strong>La tua privacy è protetta</strong><p>Condividere l’invito non condivide la tua posizione e non aggiunge automaticamente contatti alla cerchia.</p><small>La disponibilità su Google Play dipende dalla pubblicazione dell’app.</small></div>';
  root.append(hero,links,note);pane.append(root);
 }
