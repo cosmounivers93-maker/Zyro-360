@@ -2585,13 +2585,13 @@ app.post('/api/sos/stop', requireAuth, (req,res) => {
 // The Android app fetches the command using the device owner's HttpOnly session;
 // a forged/replayed FCM payload is never sufficient to lock or ring a phone.
 const pickRemoteCooldown=new Map();
-// Recovery pilot remains off until the paired Android release and consent checks are verified.
+// Zyro Find is available to eligible accounts; emergency off switch: ZYRO_FIND_PUBLIC_ENABLED=false.
 installAnnouncements2147(app,{db,requireAuth,requireOwner,limit,verifyPassword,now,token,save,audit:recordAction,notify:(ids,title,body)=>sendEventPush(ids,title,body,'warning')});
 const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
  sessionKey:req=>hash(getCookie(req,'cs_session')||''),
  verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isAdmin,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,
- enabled:()=>process.env.ZYRO_RECOVERY2140_ENABLED==='true'&&process.env.ZYRO_FIND_PUBLIC_ENABLED==='true',
- previewOwner:u=>isOwner(u),readContactBattery,
+ enabled:()=>process.env.ZYRO_FIND_PUBLIC_ENABLED!=='false',
+ previewOwner:()=>false,readContactBattery,
  pilotOwner:u=>recoveryEntitled(u,isAdmin,premiumActive),
  notify:(id,body)=>sendEventPush([id],'ZYRO 360 • Recupero dispositivo',body,'recovery-consent'),
  push:async(deviceToken,id)=>{

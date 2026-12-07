@@ -16,8 +16,8 @@ export function installRecovery2140(app,d){
  const invitations=u=>(record(u)?.invitations||[]).filter(i=>i.expires>now()&&i.status==='pending');
  const notify=async(id,text)=>{try{const r=typeof d.notify==='function'?await d.notify(id,text):null;return {attempted:Number(r?.attempted)||0,accepted:Number(r?.accepted)||0};}catch{return {attempted:0,accepted:0};}};
  const device=u=>{const r=record(u);return r?.session&&r?.tokenHash&&safe(u)&&pilotOwner(u)&&enabledFor(u)?fcmEntriesFor(u.id).find(e=>e.session===r.session&&hash(e.token)===r.tokenHash):null;};
- const gate=(req,res,next)=>enabledFor(req.user)?next():res.status(503).json({error:'Zyro Find in verifica, non ancora disponibile.'});
- const publicGate=(req,res,next)=>enabled()?next():res.status(503).json({error:'I consensi tra contatti saranno disponibili dopo la verifica di Zyro Find.'});
+ const gate=(req,res,next)=>enabledFor(req.user)?next():res.status(503).json({error:'Zyro Find temporaneamente non disponibile.'});
+ const publicGate=(req,res,next)=>enabled()?next():res.status(503).json({error:'Zyro Find temporaneamente non disponibile.'});
  const password=(req,res)=>{const p=req.body?.password;let verified=false;try{verified=typeof p==='string'&&p.length>=1&&p.length<=256&&verifyPassword(p,req.user);}catch{}if(!verified){res.status(403).json({error:'Conferma la password del tuo account.'});return false;}return true;};
  const can=(owner,actor,action)=>!!device(owner)&&safe(actor)&&['ring','lock'].includes(action)&&(owner.id===actor.id?record(owner)[action]===true:peer(owner,actor)&&record(owner)[action]===true&&grants(owner).some(g=>g.id===actor.id&&g[action]===true));
  const publicFix=(u,viewer)=>{if(!device(u)||!u.sharing||!(viewer.id===u.id||(peer(u,viewer)&&grants(u).some(g=>g.id===viewer.id&&g.location)&&mayViewSharedGps(u,viewer.id))))return null;const r=record(u);const live=fixes.get(u.id);const stored=viewer.id===u.id&&r.keepLastFix===true?r.lastFix:null;const p=fresh(live)&&live.session===r.session?live:stored;return fresh(p)&&p.session===r.session?{lat:p.lat,lon:p.lon,accuracy:p.accuracy,updatedAt:p.updatedAt}:null;};

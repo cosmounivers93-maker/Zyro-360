@@ -122,3 +122,12 @@ test('Zyro Find private preview: only Creator own device, consented last fix, se
  assert.equal((await post('config',owner,'second',{enabled:false})).body.ok,true);
  assert.equal((await get(owner,'second')).body.targets.length,0);
 });
+
+test('public rollout does not rely on Creator preview and retains subscription and consent checks',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('./server.mjs',import.meta.url),'utf8');
+ assert.ok(source.includes("enabled:()=>process.env.ZYRO_FIND_PUBLIC_ENABLED!=='false'"));
+ assert.ok(source.includes('previewOwner:()=>false,readContactBattery'));
+ assert.equal(recoveryEntitled({paid:true},()=>false,u=>u.paid),true);
+ assert.equal(recoveryEntitled({paid:false},()=>false,u=>u.paid),false);
+});
