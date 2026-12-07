@@ -1,7 +1,7 @@
 name: Invite friend 2164 checks
 on:
   push:
-    branches: [feat/invite-friend-2164]
+    branches: [feat/invite-friend-2164, fix/invite-visible-2165]
   pull_request:
     paths:
       - public/app.js
