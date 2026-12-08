@@ -1592,17 +1592,38 @@ app.post('/api/presence/places/delete',requireAuth,presenceGuard,limit,(req,res)
  resetPlaceCandidates(u);save();res.json({ok:true});
 });
 const lastPos = new Map();
-app.post('/api/position', requireAuth, (req,res) => {
+// Temporary aggregate-only GPS diagnostics: no location, identifiers, cookies or request bodies.
+const gpsDiagUntil = Date.now()+20*60*1000;
+let gpsDiagCounts=Object.create(null);
+const gpsDiagTimer=setInterval(()=>{
+  if(Date.now()>gpsDiagUntil){clearInterval(gpsDiagTimer);gpsDiagCounts=Object.create(null);return;}
+  console.info('[GPS aggregate diagnostic]',JSON.stringify(gpsDiagCounts));
+  gpsDiagCounts=Object.create(null);
+},30000);
+gpsDiagTimer.unref();
+function gpsDiag(req,res,next){
+  if(Date.now()>gpsDiagUntil)return next();
+  const ua=String(req.headers['user-agent']||'');
+  const source=/Dalvik|okhttp|Java\//i.test(ua)?'native':/Mozilla\//i.test(ua)?'web':'other';
+  res.once('finish',()=>{
+    if(Date.now()>gpsDiagUntil)return;
+    const outcome=res.locals.gpsDiagOutcome||String(res.statusCode);
+    const key=source+':'+outcome;
+    gpsDiagCounts[key]=(gpsDiagCounts[key]||0)+1;
+  });
+  next();
+}
+app.post('/api/position', gpsDiag, requireAuth, (req,res) => {
   const alert=currentAlert(req.user.id);
   if (!req.user.sharing && !(alert?.recipients?.length)) return res.status(403).json({error:'Condivisione non attiva.'});
   const lat = Number(req.body.lat), lon = Number(req.body.lon), accuracy = Number(req.body.accuracy);
   if (![lat,lon,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lon)>180 || accuracy < 0 || accuracy>100000) return res.status(400).json({error:'Coordinate non valide.'});
   const t=now(),fixAt=journeyFixTime2160(req.body.fixAt,t);
-  if(fixAt===null)return res.json({ok:true,stale:true});
+  if(fixAt===null){res.locals.gpsDiagOutcome='stale_time';return res.json({ok:true,stale:true});}
   // LIVE GPS: accept fresh fixes at most once per 1.2 seconds per account.
-  if (t-(lastPos.get(req.user.id)||0)<1200) return res.json({ok:true});
+  if (t-(lastPos.get(req.user.id)||0)<1200){res.locals.gpsDiagOutcome='rate_limited';return res.json({ok:true});}
   const previousFix=locations.get(req.user.id);
-  if(previousFix&&fixAt<=previousFix.updatedAt)return res.json({ok:true,stale:true});
+  if(previousFix&&fixAt<=previousFix.updatedAt){res.locals.gpsDiagOutcome='stale_order';return res.json({ok:true,stale:true});}
   lastPos.set(req.user.id,t);
   locations.set(req.user.id,{lat,lon,accuracy,updatedAt:fixAt});
   recordSpeed(req.user,req.body,accuracy,fixAt);
@@ -1647,7 +1668,7 @@ app.post('/api/position', requireAuth, (req,res) => {
       j.nearCount=0;j.lastNearAt=null;save();
     }
   }
-    refreshRelated(req.user.id); res.json({ok:true});
+    refreshRelated(req.user.id); res.locals.gpsDiagOutcome='accepted'; res.json({ok:true});
 });
 
 const configuredPush = !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
