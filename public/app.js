@@ -1288,7 +1288,7 @@ function journeyChatCard2113(m){
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
   const oldHeight=node.scrollHeight,oldTop=node.scrollTop;
-  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}${recoveryChatCard2175(m)}</article>`).join('');
+  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}</article>`).join('');
   const markup=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
   if(node._zyro2121Markup===markup&&node._zyro2121Room===chatHistory.room&&node.children.length)return;
   node._zyro2121Markup=markup;node._zyro2121Room=chatHistory.room;
@@ -4202,7 +4202,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-find-chat-2175').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-2177-no-find').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
@@ -5219,52 +5219,3 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
  document.addEventListener('visibilitychange',()=>void inspectGestureAudio());
 })();
 
-/* 2175: server-authorized recovery consent in private chat. */
-function recoveryChatCard2175(m){
- const i=m.recoveryInvite;if(!i)return '';
- const who=current?.me?.id;
- if(![i.from,i.to].includes(who))return '';
- const status=i.status==='pending'&&Number(i.expires)<=Date.now()?'expired':i.status;
- const labels={pending:who===i.to?'Richiesta da confermare':'In attesa di risposta',accepted:'Richiesta accettata',declined:'Richiesta rifiutata',revoked:'Autorizzazione revocata',expired:'Richiesta scaduta',unavailable:'Richiesta non disponibile'};
- const permissions=[i.location?'Posizione già condivisa':null,i.ring?'Squillo remoto':null,i.lock?'Blocco schermo Android':null].filter(Boolean).join(' · ');
- const incoming=status==='pending'&&who===i.to;
- const controls=incoming?(i.canAccept?'<label class="zf2175-pw">Conferma la password del tuo account<input type="password" maxlength="256" autocomplete="current-password" aria-label="Password account Zyro"></label>':'<p>Per accettare occorre un abbonamento idoneo per entrambe le persone.</p>')+'<div class="zf2175-actions"><button type="button" class="zf2175-no" data-find-chat-decision="decline" data-find-chat-message="'+escapeHtml(m.id)+'">Rifiuta</button>'+(i.canAccept?'<button type="button" class="zf2175-yes" data-find-chat-decision="accept" data-find-chat-message="'+escapeHtml(m.id)+'">Accetta</button>':'')+'</div>':'';
- return '<section class="zf2175-card"><strong>◈ Zyro Find · Protezione dispositivo</strong><span class="zf2175-status">'+escapeHtml(labels[status]||labels.unavailable)+'</span><p>'+escapeHtml(permissions||'Nessun permesso attivo')+'</p>'+(!i.deviceReady&&['pending','accepted'].includes(status)?'<p>Il proprietario deve configurare il telefono prima che i comandi siano disponibili.</p>':'')+(incoming?'<p>Accettando confermi soltanto i permessi indicati. Puoi revocarli in Zyro Find.</p>':'')+controls+'</section>';
-}
-;(()=>{
- const style=document.createElement('style');style.textContent=`
- html[data-theme] body .zf2175-card{display:grid!important;gap:8px!important;min-width:0;background:linear-gradient(145deg,#fff,#edf0ff)!important;border:1px solid #c9d3ee!important;border-radius:16px!important;padding:12px!important;color:#374775!important}
- html[data-theme] body .zf2175-card :is(strong,p,span,label){color:#374775!important;-webkit-text-fill-color:#374775!important;text-align:left!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important}
- html[data-theme] body .zf2175-card strong{font-size:13px;font-weight:800}
- html[data-theme] body .zf2175-status{font-size:12px;font-weight:700}
- html[data-theme] body .zf2175-card p{font-size:12px!important;line-height:1.45!important}
- html[data-theme] body .zf2175-pw{display:grid;gap:5px;font-size:12px}
- html[data-theme] body .zf2175-pw input{box-sizing:border-box;width:100%;min-width:0;min-height:42px;border:1px solid #c9d3ee;border-radius:12px;background:white;color:#314575}
- html[data-theme] body .zf2175-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important}
- html[data-theme] body #appScreen .zf2175-actions button{width:100%!important;min-width:0!important;min-height:40px!important;padding:6px!important;font-size:12px!important;border-radius:12px!important}
- html[data-theme] body #appScreen .zf2175-actions .zf2175-yes{background:linear-gradient(135deg,#237ab7,#6652bd)!important;color:white!important;-webkit-text-fill-color:white!important;border:0!important}
- html[data-theme] body #appScreen .zf2175-actions .zf2175-no{background:#fff0f3!important;color:#a43451!important;-webkit-text-fill-color:#a43451!important;border:1px solid #edcbd6!important}
- `;document.head.append(style);
- const node=$('chatMessages');if(!node)return;
- node.addEventListener('click',e=>{
-  const b=e.target.closest('[data-find-chat-message]');if(!b||b.disabled)return;
-  const who=current?.me?.id,room=chatHistory.room,m=chatHistory.messages.find(x=>x.id===b.dataset.findChatMessage),i=m?.recoveryInvite;
-  const decision=b.dataset.findChatDecision,accept=decision==='accept';
-  if(!i||i.to!==who||i.status!=='pending'||!['accept','decline'].includes(decision)||Number(i.expires)<=Date.now())return;
-  const card=b.closest('.zf2175-card'),input=card?.querySelector('input[type=password]');
-  if(accept&&(!i.canAccept||!input?.value)){toast('Conferma la password del tuo account Zyro.',true);return;}
-  if(accept&&!confirm('Accetti le autorizzazioni Zyro Find indicate nella richiesta? Puoi revocarle in qualsiasi momento.'))return;
-  const password=accept?input.value:'';if(input)input.value='';
-  const buttons=[...card.querySelectorAll('button')];buttons.forEach(x=>x.disabled=true);
-  void action(async()=>{
-   try{
-    const r=await post('/api/recovery2140/respond',{ownerId:i.ownerId,id:i.id,decision,consent:accept,password});
-    if(!r?.ok)throw Error('Risposta non confermata.');
-    if(current?.me?.id!==who||chatHistory.room!==room)return;
-    i.status=accept?'accepted':'declined';renderChatHistory();
-    toast(accept?'Richiesta Zyro Find accettata.':'Richiesta Zyro Find rifiutata.');
-    await loadChat();
-   }finally{if(current?.me?.id===who&&chatHistory.room===room)buttons.forEach(x=>x.disabled=false);}
-  });
- });
-})();
