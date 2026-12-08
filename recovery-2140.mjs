@@ -12,6 +12,7 @@ export function installRecovery2140(app,d){
  const related=(u,v)=>!!u&&!!v&&!u.bannedAt&&!v.bannedAt&&u.id!==v.id&&sharedCircle(u.id,v.id)&&!privateContactBlocked(u,v);
  const peer=(u,v)=>enabled()&&safe(u)&&safe(v)&&related(u,v);
  const record=u=>u?.recovery2140;
+ const resolveUser=id=>typeof id==='string'&&id.length>0&&id.length<=120?(typeof d.resolveUser==='function'?d.resolveUser(id):(Object.hasOwn(db.users,id)?db.users[id]:null)):null;
  const grants=u=>(record(u)?.grants||[]).filter(g=>Number.isFinite(g.acceptedAt)&&g.acceptedAt>0);
  const invitations=u=>(record(u)?.invitations||[]).filter(i=>i.expires>now()&&i.status==='pending');
  const notify=async(id,text)=>{try{const r=typeof d.notify==='function'?await d.notify(id,text):null;return {attempted:Number(r?.attempted)||0,accepted:Number(r?.accepted)||0};}catch{return {attempted:0,accepted:0};}};
@@ -56,7 +57,7 @@ export function installRecovery2140(app,d){
  });
  // Mutual consent: either participant may request; the other must accept.
  app.post('/api/recovery2140/invite',requireAuth,publicGate,limit,async(req,res)=>{
-  const a=req.user,b=req.body||{},u=db.users[b.ownerId],h=db.users[b.helperId];
+  const a=req.user,b=req.body||{},u=resolveUser(b.ownerId),h=resolveUser(b.helperId);
   if(!related(u,h)||![u.id,h.id].includes(a.id))return res.status(403).json({error:'Il contatto non è più autorizzabile nella tua cerchia.'});
   if(!safe(a))return res.status(403).json({error:'Per usare il recupero serve l’abbonamento unico Zyro 360.'});
   if(!['location','ring','lock'].every(k=>typeof b[k]==='boolean')||!(b.location||b.ring||b.lock)||(device(u)&&((b.ring&&!record(u).ring)||(b.lock&&!record(u).lock))))return res.status(400).json({error:'Permessi cambiati. Riapri la modalità e riprova.'});
@@ -99,7 +100,7 @@ export function installRecovery2140(app,d){
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u),i=invitations(u).find(x=>x.id===b.id),h=db.users[i?.helper];
   if(!i||i.to!==a.id||!related(u,h)||!['accept','decline'].includes(b.decision))return res.status(403).json({error:'Richiesta non disponibile.'});
   if(b.decision==='accept'){
-   if(!peer(u,h))return res.status(403).json({error:'Per accettare e usare il recupero serve l’abbonamento unico Zyro 360, salvo Creator e Admin.'});
+   if(!peer(u,h))return res.status(403).json({error:'Per accettare e usare il recupero serve l’abbonamento unico Zyro 360, salvo il Creator.'});
    if(b.consent!==true)return res.status(403).json({error:'Conferma il consenso esplicito.'});
    if(!password(req,res))return;
    if(device(u)&&(i.ring&&!r.ring||i.lock&&!r.lock))return res.status(409).json({error:'Permessi modificati: invia una nuova richiesta.'});
@@ -121,7 +122,7 @@ export function installRecovery2140(app,d){
  });
  app.post('/api/recovery2140/request',requireAuth,gate,limit,async(req,res)=>{
   const a=req.user,b=req.body||{},action=b.action;
-  const u=typeof b.ownerId==='string'&&Object.hasOwn(db.users,b.ownerId)?db.users[b.ownerId]:null;
+  const u=resolveUser(b.ownerId);
   const fail=(code,error)=>res.status(403).json({code,error});
   if(!['ring','lock'].includes(action))return fail('INVALID_ACTION','Comando Zyro Find non valido.');
   if(!u||!safe(a)||!safe(u))return fail('NOT_ELIGIBLE','Verifica l’accesso a Zyro Find e l’abbonamento.');
