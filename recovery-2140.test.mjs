@@ -147,3 +147,21 @@ test('2175 authenticated invitation without password creates chat event; accepta
  assert.equal((await req('request',helper,{ownerId:'a',action:'ring',password:'correct'})).code,403);
  assert.equal((await req('revoke',owner,{ownerId:'a',helperId:'b'})).body.ok,true);assert.equal(svc.chatInviteView(inv,'b').status,'revoked');
 });
+
+test('2176: protected session remains distinct from controlling session; explicit rejection causes and chat retry',async()=>{
+ const routes=new Map(),app={get:(p,...h)=>routes.set('GET '+p,h),post:(p,...h)=>routes.set('POST '+p,h)};
+ const a={id:'a',sharing:true},b={id:'b'};const db={users:{a,b}};let time=1000000,seq=0,registered=true,pushes=[],events=0;
+ installRecovery2140(app,{db,requireAuth:(q,r,n)=>n(),limit:(q,r,n)=>n(),now:()=>time,hash:x=>'hash:'+x,token:()=>String(++seq),sessionKey:q=>q.sid,verifyPassword:p=>p==='correct',fcmEntriesFor:id=>id==='a'?[...(registered?[{token:'protected-phone',session:'phone'}]:[]),{token:'second-phone',session:'second'}]:[],familyActive:()=>true,sharedCircle:()=>true,privateContactBlocked:()=>false,mayViewSharedGps:()=>true,save(){},push:async(t,id)=>pushes.push([t,id]),enabled:()=>true,pilotOwner:()=>true,createChatInvite:(u,i)=>({i}),publishChatInvite:async()=>{events++;return {accepted:1};}});
+ async function req(method,route,user,sid,body={}){const q={user,sid,body};const r={code:200,headersSent:false,set(){return this;},status(c){this.code=c;return this;},json(x){this.body=x;this.headersSent=true;return this;}};const h=routes.get(method+' /api/recovery2140/'+route);let i=0;async function next(){if(h[i])return h[i++](q,r,next);}await next();return r;}
+ const post=(route,u,s,b)=>req('POST',route,u,s,b),get=(u,s)=>req('GET','state',u,s);
+ assert.equal((await post('config',a,'phone',{enabled:true,consent:true,password:'correct',ring:true,lock:true,message:'',grants:[]})).body.ok,true);
+ assert.equal((await get(a,'second')).body.targets[0].ring,true);
+ const cmd={ownerId:'a',action:'ring',password:'correct'};
+ assert.equal((await post('request',a,'phone',cmd)).body.code,'SAME_DEVICE');
+ assert.equal((await post('request',b,'b',cmd)).body.code,'CONSENT_REQUIRED');
+ assert.equal((await post('request',a,'second',cmd)).body.queued,true);assert.equal(pushes[0][0],'protected-phone');
+ registered=false;assert.equal((await post('request',a,'second',cmd)).body.code,'DEVICE_SESSION');registered=true;
+ const invite={ownerId:'a',helperId:'b',location:true,ring:true,lock:false};
+ assert.equal((await post('invite',a,'second',invite)).body.ok,true);assert.equal(events,1);
+ time+=61000;assert.equal((await post('invite',a,'second',invite)).body.alreadyPending,true);assert.equal(events,2);
+});

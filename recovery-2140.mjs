@@ -64,7 +64,19 @@ export function installRecovery2140(app,d){
   const to=a.id===u.id?h.id:u.id;
   const r=record(u)||{grants:[],invitations:[]};
   const pending=invitations(u);
-  if(pending.some(i=>i.helper===h.id)||grants(u).some(g=>g.id===h.id))return res.status(409).json({error:'Richiesta o autorizzazione già presente. Revocala prima di inviarne una nuova.'});
+  if(grants(u).some(g=>g.id===h.id))return res.status(409).json({error:'Consenso già accettato. Revocalo prima di modificare i permessi.'});
+  const existing=pending.find(i=>i.helper===h.id);
+  if(existing){
+   if(existing.from!==a.id)return res.status(409).json({error:'Hai già ricevuto una richiesta da questo contatto.'});
+   if(existing.location!==b.location||existing.ring!==b.ring||existing.lock!==b.lock)return res.status(409).json({error:'Richiesta in attesa con permessi diversi. Annullala prima di cambiarli.'});
+   if(typeof d.createChatInvite!=='function')return res.status(409).json({error:'Richiesta già in attesa. Usa Reinvia notifica.'});
+   if(now()-(existing.notifiedAt||existing.expires-86400000)<60000)return res.json({ok:true,alreadyPending:true,delivery:{attempted:0,accepted:0}});
+   const event=d.createChatInvite(u,existing);
+   if(!event)return res.status(403).json({error:'Chat privata non disponibile per questo contatto.'});
+   existing.notifiedAt=now();save();
+   const delivery=await d.publishChatInvite(event);
+   return res.json({ok:true,delivery,alreadyPending:true});
+  }
   if(pending.length>=30||now()-(r.lastInviteAt||0)<10000)return res.status(429).json({error:'Attendi prima di inviare un’altra richiesta.'});
   const i={id:token(16),helper:h.id,from:a.id,to,location:b.location,ring:b.ring,lock:b.lock,expires:now()+86400000,status:'pending'};
   const event=typeof d.createChatInvite==='function'?d.createChatInvite(u,i):null;
@@ -77,8 +89,10 @@ export function installRecovery2140(app,d){
   const a=req.user,b=req.body||{},u=db.users[b.ownerId],r=record(u),i=invitations(u).find(x=>x.id===b.id);
   if(!i||i.from!==a.id||!safe(a)||!related(u,db.users[i.helper]))return res.status(403).json({error:'Richiesta non disponibile.'});
   if(now()-(i.notifiedAt||i.expires-86400000)<60000)return res.status(429).json({error:'Attendi un minuto prima di reinviare la notifica.'});
+  const event=typeof d.createChatInvite==='function'?d.createChatInvite(u,i):null;
+  if(typeof d.createChatInvite==='function'&&!event)return res.status(403).json({error:'Chat privata non disponibile per questo contatto.'});
   i.notifiedAt=now();save();
-  const delivery=await notify(i.to,String(a.name||'Un contatto').slice(0,60)+' attende la tua risposta per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
+  const delivery=event?await d.publishChatInvite(event):await notify(i.to,String(a.name||'Un contatto').slice(0,60)+' attende la tua risposta per il recupero dispositivo. Apri Zyro 360 per accettare o rifiutare.');
   res.json({ok:true,delivery});
  });
  app.post('/api/recovery2140/respond',requireAuth,publicGate,limit,(req,res)=>{
@@ -106,8 +120,18 @@ export function installRecovery2140(app,d){
   if(r.pending?.by===b.helperId)delete r.pending;save();res.json({ok:true});
  });
  app.post('/api/recovery2140/request',requireAuth,gate,limit,async(req,res)=>{
-  const u=db.users[req.body?.ownerId],a=req.user,action=req.body?.action,r=record(u),e=device(u);
-  if(!u||!e||!can(u,a,action)||(u.id===a.id&&r.session===sessionKey(req)))return res.status(403).json({error:'Comando non autorizzato.'});
+  const a=req.user,b=req.body||{},action=b.action;
+  const u=typeof b.ownerId==='string'&&Object.hasOwn(db.users,b.ownerId)?db.users[b.ownerId]:null;
+  const fail=(code,error)=>res.status(403).json({code,error});
+  if(!['ring','lock'].includes(action))return fail('INVALID_ACTION','Comando Zyro Find non valido.');
+  if(!u||!safe(a)||!safe(u))return fail('NOT_ELIGIBLE','Verifica l’accesso a Zyro Find e l’abbonamento.');
+  if(u.id!==a.id&&(!peer(u,a)||!grants(u).some(g=>g.id===a.id&&g[action]===true)))return fail('CONSENT_REQUIRED','Il proprietario non ha autorizzato questa funzione o ha revocato il consenso.');
+  const r=record(u),e=device(u);
+  if(!r?.session||!r?.tokenHash)return fail('NOT_REGISTERED','Il telefono da proteggere non è più registrato in Zyro Find.');
+  if(u.id===a.id&&r.session===sessionKey(req))return fail('SAME_DEVICE','Usa un altro telefono, senza disconnettere quello protetto.');
+  if(r[action]!==true)return fail('ACTION_DISABLED','Questa funzione è disattivata sul telefono protetto.');
+  if(!e)return fail('DEVICE_SESSION','Collegamento del telefono protetto non valido. Riapri Zyro Find sul telefono protetto.');
+  if(!can(u,a,action))return fail('NOT_AUTHORIZED','Il comando non è autorizzato dalle impostazioni attuali.');
   if(!password(req,res))return;
   if(r.pending&&r.pending.expires>now()||now()-(r.lastAt||0)<60000)return res.status(429).json({error:'Attendi un minuto prima di ripetere il comando.'});
   const c={id:token(16),action,by:a.id,at:now(),expires:now()+90000,consumed:false};r.pending=c;r.lastAt=now();audit(r,c,'in attesa');save();

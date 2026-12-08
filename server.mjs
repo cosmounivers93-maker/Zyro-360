@@ -2595,6 +2595,8 @@ function recoveryChatEvent2175(event){
 function recoveryChatCreate2175(owner,i){
  const from=db.users[i.from],to=db.users[i.to];if(!from||!to||privateContactBlocked(from,to))return null;
  const room=chatAccess(from.id,'direct',to.id);if(!room)return null;
+ const existing=(db.messages?.[room.key]||[]).find(m=>m.recoveryInvite?.id===i.id&&m.recoveryInvite.ownerId===owner.id&&m.recoveryInvite.from===i.from&&m.recoveryInvite.to===i.to);
+ if(existing)return {message:existing,room,to:to.id,from};
  const message={id:token(9),from:from.id,name:from.name,text:from.id===owner.id?'Zyro Find · Ti chiedo di proteggere il mio dispositivo.':'Zyro Find · Ti chiedo il consenso per proteggere il tuo dispositivo.',image:null,at:now(),recoveryInvite:{id:i.id,ownerId:owner.id,helperId:i.helper,from:i.from,to:i.to,location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,outcome:'pending'}};
  db.messages||={};(db.messages[room.key] ||= []).push(message);
  return {message,room,to:to.id,from};
