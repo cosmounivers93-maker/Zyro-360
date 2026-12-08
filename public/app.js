@@ -2452,7 +2452,7 @@ function updateMapAvatar(pin,user,isSelf){
 }
 // Keep the original name bubble and avatar; speed is a separate, non-interactive badge.
 function updateContactSpeedBadge(pin,user,fixAt){
- const name=String(user.name||'Contatto').slice(0,22),tag=pin.querySelector('.zyro-atlas-contact-label');
+ const name=String(user.name||'Contatto').slice(0,22),tag=pin.querySelector('.zyro-atlas-contact-name');
  if(tag&&tag.textContent!==name)tag.textContent=name;
  let badge=pin.querySelector('.zyro-contact-speed-badge');
  if(user.speedAuthorized!==true){if(badge)badge.remove();return;}
@@ -2477,38 +2477,6 @@ function updateContactSpeedBadge(pin,user,fixAt){
   badge.setAttribute('aria-label',valid?value+' km/h':'Velocità non disponibile');
  }
 }
-// Battery comes only from the recipient-filtered server state. No new GPS or battery requests.
-function updateMapContactBattery(pin,user){
- const tag=pin.querySelector('.zyro-atlas-contact-name');if(!tag)return;
- let row=tag.querySelector('.zyro-map-battery-row');
- const b=user?.battery,now=Date.now();
- if(!b||!Number.isInteger(b.level)||b.level<0||b.level>100||
-    !Number.isFinite(b.updatedAt)||b.updatedAt>now||now-b.updatedAt>15*60000){
-  if(row)row.remove();return;
- }
- const color=b.level<=20?'#ff8b95':b.level<=50?'#ffd18a':'#83f5a6';
- const key=b.level+':'+(b.charging===true);
- if(row?.dataset.batteryKey===key)return;
- if(!row){
-  row=document.createElement('span');row.className='zyro-map-battery-row';
-  row.style.cssText='display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;margin-top:2px!important;font:800 11px/14px system-ui,sans-serif!important;min-height:14px!important;flex:none!important;white-space:nowrap!important;pointer-events:none!important;';
-  const icon=document.createElement('span');icon.className='zyro-map-battery-icon';
-  icon.style.cssText='display:inline-flex!important;align-items:center!important;position:relative!important;width:13px!important;height:7px!important;box-sizing:border-box!important;border:1px solid currentColor!important;border-radius:2px!important;padding:1px!important;margin-right:2px!important;flex:none!important;';
-  icon.setAttribute('aria-hidden','true');
-  const fill=document.createElement('span');fill.className='zyro-map-battery-fill';
-  fill.style.cssText='display:block!important;height:100%!important;border-radius:1px!important;background:currentColor!important;';
-  const tip=document.createElement('span');
-  tip.style.cssText='position:absolute!important;right:-3px!important;top:1px!important;width:2px!important;height:3px!important;border-radius:1px!important;background:currentColor!important;';
-  icon.append(fill,tip);
-  const number=document.createElement('span');number.className='zyro-map-battery-percent';
-  row.append(icon,number);tag.append(row);
- }
- row.dataset.batteryKey=key;
- row.style.setProperty('color',color,'important');
- row.querySelector('.zyro-map-battery-fill').style.setProperty('width',b.level+'%','important');
- row.querySelector('.zyro-map-battery-percent').textContent=(b.charging===true?'⚡ ':'')+b.level+'%';
- row.setAttribute('aria-label','Batteria '+b.level+'%'+(b.charging===true?', in carica':''));
-}
 function stableMarker(isSelf,heading,user,alert=false){
  const name=String(user?.name|| (isSelf?'Tu':'Contatto'));
  const el=document.createElement('div');el.className=isSelf?'zyro-gl-location':'zyro-gl-contact';
@@ -2530,14 +2498,7 @@ function stableMarker(isSelf,heading,user,alert=false){
  }else{
   const badge=document.createElement('span'),tag=document.createElement('span');
   badge.className='zyro-atlas-initial';tag.className='zyro-atlas-contact-name';
-  const label=document.createElement('span');label.className='zyro-atlas-contact-label';
-  label.style.cssText='display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-  // Keep the 44px GPS avatar and its anchor unchanged. The label is allowed to
-  // extend below the fixed-height pin instead of shrinking/clipping its second line.
-  el.style.setProperty('overflow','visible','important');
-  badge.style.setProperty('flex-shrink','0','important');
-  tag.style.cssText='flex:none!important;height:auto!important;max-height:none!important;min-width:48px!important;overflow:visible!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;';
-  label.textContent=name.slice(0,22);tag.append(label);el.append(badge,tag);
+  tag.textContent=name.slice(0,22);el.append(badge,tag);
  }
  updateMapAvatar(el,user,isSelf);
  return el;
@@ -2828,7 +2789,7 @@ class ZyroRasterMap{
    pin.style.display=(x< -70||x>w+70||y< -70||y>h+70)?'none':'';
    pin.classList.toggle('zyro-contact-alert',!!p.alert);
    updateMapAvatar(pin,p.user,p.own);
-   if(!p.own){updateContactSpeedBadge(pin,p.user,p.p.updatedAt);updateMapContactBattery(pin,p.user);}
+   if(!p.own)updateContactSpeedBadge(pin,p.user,p.p.updatedAt);
    if(p.own)updateGlassHeading(pin,p.p.heading);
   }
   for(const [id,pin]of this.pinNodes)if(!present.has(id)){pin.remove();this.pinNodes.delete(id);}
