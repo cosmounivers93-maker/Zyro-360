@@ -42,6 +42,13 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   assert.equal((await get('bob','/api/contact-profiles/alice')).profile.battery.level,23);
   const state=await get('bob','/api/state');assert.equal(state.circles[0].members.find(x=>x.id==='alice').battery.level,23);
   assert.equal((await get('bob',settings)).placesPremiumAvailable,false);
+  assert.equal((await get('bob','/api/premium/status')).features.batterySharing,true);
+  assert.equal((await get('bob','/api/premium/status')).features.gpsSharing,false);
+  assert.equal((await get('bob','/api/premium/status')).features.zyroFind,false);
+  assert.equal((await call('bob','/api/sharing',{enabled:true})).status,402);
+  await post('bob','/api/presence/battery/settings',{enabled:true,recipients:['alice']});
+  await post('bob','/api/presence/battery',{level:47,charging:false});
+  assert.equal((await get('alice','/api/contact-profiles/bob')).profile.battery.level,47);
   assert.equal((await get('eve',settings)).placesPremiumAvailable,true);
   assert.equal((await get('alice',settings)).placesPremiumAvailable,true);
   const payload={label:'Casa',point:{lat:45,lon:7},recipients:['alice']};
@@ -87,7 +94,10 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   assert.equal((await get('alice',settings)).arrivalSharingEnabled,false);
   assert.equal((await call('alice','/api/presence/places/toggle',{id:place.id,enabled:true})).status,402);
   assert.equal((await call('alice','/api/presence/arrivals/settings',{enabled:true})).status,402);
-  await fix(45.004);await fix(45.004);await fix(45);await fix(45);
+  for(const lat of [45.004,45.004,45,45]){assert.equal((await call('alice','/api/position',{lat,lon:7,accuracy:10})).status,402);t+=21000;}
+  assert.equal((await call('alice','/api/sharing',{enabled:true})).status,402);
+  assert.equal((await get('alice','/api/state')).me.sharing,false);
+  assert.equal((await get('alice','/api/premium/status')).features.batterySharing,true);
   assert.equal((await get('alice',settings)).places[0].lastArrivalAt,arrived.lastArrivalAt);
   await post('alice','/api/presence/places/toggle',{id:place.id,enabled:false});
   assert.equal((await get('alice',settings)).places[0].enabled,false);
