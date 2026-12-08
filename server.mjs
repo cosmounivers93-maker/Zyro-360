@@ -156,7 +156,7 @@ const premiumActive = user => premiumPlan(user)!=='free';
 // Transitional unified entitlement: an ACTIVE verified subscription unlocks all features.
 // The new Google Play product/price migration is deliberately a separate final step.
 const familyActive = user => premiumActive(user);
-const planFeatures = user => ({sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user)});
+const planFeatures = user => ({sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user),gpsSharing:premiumActive(user),speed:premiumActive(user),places:premiumActive(user),zyroFind:premiumActive(user),batterySharing:!!user&&!user.bannedAt});
 const isOwner = user => Boolean(ADMIN_ID && user && user.id === ADMIN_ID && !user.bannedAt);
 const isAdmin = user => Boolean(user && !user.bannedAt && (isOwner(user) || (ADMIN_ID && user.adminDelegated === true)));
 const adminRole = user => isOwner(user) ? 'owner' : isAdmin(user) ? 'delegate' : 'user';
@@ -330,7 +330,7 @@ function gpsRecipientsFor(owner) {
   return [...legacy];
 }
 function mayViewSharedGps(owner, viewerId) {
-  return !!owner?.sharing && gpsRecipientsFor(owner).includes(viewerId);
+  return !!owner?.sharing && premiumActive(owner) && gpsRecipientsFor(owner).includes(viewerId);
 }
 const speedReadings=new Map(),speedAlerts=new Map();
 function speedGrants(u){return Object.fromEntries(Object.entries(u.speedGrants||{}).filter(([id])=>canPresenceContact(u.id,id)&&gpsRecipientsFor(u).includes(id)));}
@@ -385,7 +385,7 @@ function stateFor(id) {
     direction:inv.to===id?'received':'sent',joinRequest:inv.joinRequest===true,
     peerName:db.users[inv.to===id?inv.from:inv.to]?.name||'Utente'
   })).filter(inv=>inv.status==='pending'||inv.direction==='sent').sort((a,b)=>b.createdAt-a.createdAt).slice(0,60);
-  return { me: { ...publicUser(me), email: me.email, sharing: !!me.sharing, sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), theftDelivery:currentAlert(id)?.kind==='pickpocket'?{recipients:currentAlert(id).recipients.length,push:currentAlert(id).pushResult||null}:null, sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
+  return { me: { ...publicUser(me), email: me.email, sharing: !!me.sharing&&(premiumActive(me)||['active','late'].includes(db.journeys[id]?.status)), sos: currentAlert(id)?.id || null, alertKind: currentAlert(id)?.kind || null, theftShare: !!(currentAlert(id)?.kind==='pickpocket' && currentAlert(id)?.recipients?.length), theftDelivery:currentAlert(id)?.kind==='pickpocket'?{recipients:currentAlert(id).recipients.length,push:currentAlert(id).pushResult||null}:null, sosRecipients: (me.sosRecipients || []).filter(x => sharedCircle(id,x)),
   sosAudioRecipients:(me.sosAudioRecipients||[]).filter(x=>sharedCircle(id,x)),
   pickRemoteContacts:familyActive(me)?(me.pickRemoteContacts||[]).filter(x=>sharedCircle(id,x)):[],
   pickRemoteRingContacts:familyActive(me)?(me.pickRemoteRingContacts??me.pickRemoteContacts??[]).filter(x=>sharedCircle(id,x)):[],
@@ -1293,6 +1293,7 @@ app.post('/api/circles/delete', requireAuth, (req,res) => {
 });
 app.post('/api/sharing', requireAuth, (req,res) => {
   const enabled = req.body.enabled === true;
+  if(enabled&&!premiumActive(req.user))return res.status(402).json({error:'Ultra Live GPS richiede l’abbonamento unico Zyro 360 da 2,99 €/mese.'});
   req.user.sharing = enabled;
   if(!enabled){speedReadings.delete(req.user.id);speedAlerts.delete(req.user.id);}
   if(!enabled)recovery2140.clear(req.user.id);
@@ -1334,7 +1335,7 @@ function placeChatMessage(from,to,text,invite){
 function publishPlaceChat(event){
  if(!event)return;
  const {message,room,to,from}=event;
- for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
+ for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:id===to?from.id:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
  void sendEventPush([to],message.placeInvite?'Invito I miei luoghi • Zyro 360':'Nuovo messaggio Zyro 360',message.placeInvite?cleanText(from.name,36)+' ti chiede di ricevere gli avvisi di un luogo. Apri la chat.':cleanText(from.name,36)+' ti ha inviato un messaggio.','chat',from).catch(e=>console.warn('[ZYRO place invite]',e.message));
 }
 function safePlaceChatPage(page,viewer){
@@ -1594,6 +1595,9 @@ app.post('/api/presence/places/delete',requireAuth,presenceGuard,limit,(req,res)
 const lastPos = new Map();
 app.post('/api/position', requireAuth, (req,res) => {
   const alert=currentAlert(req.user.id);
+  // Preserve already active safety alerts and journeys; do not allow new unpaid routine GPS sharing.
+  const activeJourney=['active','late'].includes(db.journeys[req.user.id]?.status);
+  if(!premiumActive(req.user)&&!alert?.recipients?.length&&!activeJourney)return res.status(402).json({error:'Ultra Live GPS richiede l’abbonamento unico Zyro 360.'});
   if (!req.user.sharing && !(alert?.recipients?.length)) return res.status(403).json({error:'Condivisione non attiva.'});
   const lat = Number(req.body.lat), lon = Number(req.body.lon), accuracy = Number(req.body.accuracy);
   if (![lat,lon,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lon)>180 || accuracy < 0 || accuracy>100000) return res.status(400).json({error:'Coordinate non valide.'});
@@ -2590,7 +2594,7 @@ const pickRemoteCooldown=new Map();
 installAnnouncements2147(app,{db,requireAuth,requireOwner,limit,verifyPassword,now,token,save,audit:recordAction,notify:(ids,title,body)=>sendEventPush(ids,title,body,'warning')});
 function recoveryChatEvent2175(event){
  const {message,room,to,from}=event;
- for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
+ for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:id===to?from.id:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
 }
 function recoveryChatCreate2175(owner,i){
  const from=db.users[i.from],to=db.users[i.to];if(!from||!to||privateContactBlocked(from,to))return null;
@@ -2615,10 +2619,11 @@ function recoveryChatChange2175(owner,i,status){
 const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
  createChatInvite:recoveryChatCreate2175,publishChatInvite:recoveryChatPublish2175,changeChatInvite:recoveryChatChange2175,
  sessionKey:req=>hash(getCookie(req,'cs_session')||''),
- verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isAdmin,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,
+ verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isOwner,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,
+ resolveUser:id=>{if(typeof id!=='string'||!id||id.length>120)return null;if(Object.hasOwn(db.users,id))return db.users[id];const matches=Object.values(db.users).filter(u=>publicProfileId(u)===id||legacyProfileId(u.id)===id);return matches.length===1?matches[0]:null;},
  enabled:()=>process.env.ZYRO_FIND_PUBLIC_ENABLED!=='false',
  previewOwner:()=>false,readContactBattery,
- pilotOwner:u=>recoveryEntitled(u,isAdmin,premiumActive),
+ pilotOwner:u=>recoveryEntitled(u,isOwner,premiumActive),
  notify:(id,body)=>sendEventPush([id],'ZYRO 360 • Recupero dispositivo',body,'recovery-consent'),
  push:async(deviceToken,id)=>{
   if(!fcmReady)throw Error('FCM non disponibile');
