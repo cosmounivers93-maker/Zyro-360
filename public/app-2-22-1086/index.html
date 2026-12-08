@@ -740,6 +740,24 @@ html[data-theme] body #appScreen #journeyPanel :is(#journeyViewMap,#journeySetTa
 html[data-theme] body #appScreen #journeyPanel #journeyTargetInfo{display:block!important;line-height:1.4!important;margin:8px 0!important;}
 html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-nav{display:none!important;visibility:hidden!important;pointer-events:none!important;}
 </style>
+<style id="zyro-journey-chat-contrast-2178">
+/* Android web presentation only: override outgoing bubble text on light journey cards. */
+html[data-theme="light"] body #appScreen #chatsView #chatConversation #chatMessages#chatMessages .chat-bubble .zp-invite.zp-invite-2110 .zp-invite-head strong,
+html[data-theme="light"] body #appScreen #chatsView #chatConversation #chatMessages#chatMessages .chat-bubble .zj2156-card .zj2156-title,
+html[data-theme="light"] body #appScreen #chatsView #chatConversation #chatMessages#chatMessages .chat-bubble .zj2156-card .zj2159-readonly {
+  color:#334679!important;-webkit-text-fill-color:#334679!important;text-shadow:none!important;opacity:1!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatConversation #chatMessages#chatMessages .chat-bubble .zj2156-card .zj2156-eta {
+  color:#3c438c!important;-webkit-text-fill-color:#3c438c!important;text-shadow:none!important;opacity:1!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatConversation #chatMessages#chatMessages .chat-bubble .zj2156-card :is(.zj2156-dest,.zj2156-caption,.zj2156-note,.zj2156-labels>span),
+html[data-theme="light"] body #appScreen #chatsView #chatConversation #chatMessages#chatMessages .chat-bubble .zp-invite.zp-invite-2110 :is(.zp-invite-state,p) {
+  color:#344963!important;-webkit-text-fill-color:#344963!important;text-shadow:none!important;opacity:1!important;
+}
+html[data-theme="light"] body #appScreen #chatsView #chatConversation #chatMessages#chatMessages .chat-bubble .zj2156-card[data-phase="arrived"] :is(.zj2156-title,.zj2159-readonly) {
+  color:#176447!important;-webkit-text-fill-color:#176447!important;
+}
+</style>
 </head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
