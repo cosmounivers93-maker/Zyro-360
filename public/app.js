@@ -2491,7 +2491,7 @@ function updateMapContactBattery(pin,user){
  if(row?.dataset.batteryKey===key)return;
  if(!row){
   row=document.createElement('span');row.className='zyro-map-battery-row';
-  row.style.cssText='display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;margin-top:2px!important;font:800 10px/12px system-ui,sans-serif!important;white-space:nowrap!important;pointer-events:none!important;';
+  row.style.cssText='display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;margin-top:2px!important;font:800 11px/14px system-ui,sans-serif!important;min-height:14px!important;flex:none!important;white-space:nowrap!important;pointer-events:none!important;';
   const icon=document.createElement('span');icon.className='zyro-map-battery-icon';
   icon.style.cssText='display:inline-flex!important;align-items:center!important;position:relative!important;width:13px!important;height:7px!important;box-sizing:border-box!important;border:1px solid currentColor!important;border-radius:2px!important;padding:1px!important;margin-right:2px!important;flex:none!important;';
   icon.setAttribute('aria-hidden','true');
@@ -2532,6 +2532,11 @@ function stableMarker(isSelf,heading,user,alert=false){
   badge.className='zyro-atlas-initial';tag.className='zyro-atlas-contact-name';
   const label=document.createElement('span');label.className='zyro-atlas-contact-label';
   label.style.cssText='display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+  // Keep the 44px GPS avatar and its anchor unchanged. The label is allowed to
+  // extend below the fixed-height pin instead of shrinking/clipping its second line.
+  el.style.setProperty('overflow','visible','important');
+  badge.style.setProperty('flex-shrink','0','important');
+  tag.style.cssText='flex:none!important;height:auto!important;max-height:none!important;min-width:48px!important;overflow:visible!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;';
   label.textContent=name.slice(0,22);tag.append(label);el.append(badge,tag);
  }
  updateMapAvatar(el,user,isSelf);
