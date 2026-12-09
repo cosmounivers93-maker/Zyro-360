@@ -1552,7 +1552,9 @@ function renderNativeDiagnostic(){
  $('zyroNativeCheck').disabled=false;
  $('zyroNativeBattery').disabled=!isZyroNativeAvailable();
 }
+let gpsNativeStatusOwner2199='',gpsNativeStatusReadAt2199=0;
 async function readNativeSafetyStatus(){
+ const statusOwner2199=current?.me?.id||'';
  let status;
  if(hasZyroNativeBridge()){
    const response=await zyroNativeRequest('status');
@@ -1570,7 +1572,9 @@ async function readNativeSafetyStatus(){
    $('zyroNativeMonitorText').textContent='⚠ '+error;
    throw Error(error);
  }
+ if(statusOwner2199!==current?.me?.id)throw Error('Sessione cambiata durante la verifica GPS.');
  window.ZyroNativeSafety=status;
+ gpsNativeStatusOwner2199=statusOwner2199;gpsNativeStatusReadAt2199=Date.now();
  renderNativeDiagnostic();renderPickControls();
  return status;
 }
@@ -1595,6 +1599,15 @@ function gpsNativeHealthy2198(status,now=Date.now()){
  if(status?.running!==true||status.sharing!==true)return false;
  const accepted=Number(status.lastServerAcceptedAt||0);
  return (accepted>0&&now-accepted<45000)||(gpsNativeStarted2198>0&&now-gpsNativeStarted2198<45000);
+}
+// The opted-in Android service owns publication while running. The WebView
+// still renders local GPS, but only publishes as a foreground fallback.
+function gpsNativeOwnsDelivery2199(now=Date.now()){
+ if(!hasZyroNativeBridge())return false;
+ if(ultraSharingPending)return true;
+ const state=window.ZyroNativeSafety;
+ return !!current?.me?.id&&gpsNativeStatusOwner2199===current.me.id&&
+   now-gpsNativeStatusReadAt2199<35000&&state?.running===true&&state.sharing===true;
 }
 function queueGpsBackgroundRecovery2181(){
  clearTimeout(gpsRecoveryTimer2181);
@@ -1692,7 +1705,7 @@ function updateGeo(oldOn,newOn){
        renderHome();
        const canShare=!!current?.me?.sharing || !!current?.me?.sos;
        const fixAt=Number(p.timestamp);
-       if(canShare && !ultraGeoPostPending && !gpsNativeHealthy2198(window.ZyroNativeSafety)
+       if(canShare && !ultraGeoPostPending && !gpsNativeOwnsDelivery2199()
            && Date.now()-sentAt >= 1800 && Number.isFinite(fixAt) && Date.now()-fixAt<=15000 && fixAt<=Date.now()+1000){
          sentAt=Date.now();ultraGeoPostPending=true;
          try{await post('/api/position',{...lastCoords,fixAt,speedMps:Object.keys(current?.me?.speedGrants||{}).length&&Number.isFinite(speed)?speed:null});}catch(e){if(e.message!=='Condivisione non attiva.')console.warn(e.message);}finally{ultraGeoPostPending=false;}

@@ -1621,7 +1621,7 @@ app.post('/api/position', gpsDiag, requireAuth, (req,res) => {
   const t=now(),fixAt=journeyFixTime2160(req.body.fixAt,t);
   if(fixAt===null){res.locals.gpsDiagOutcome='stale_time';return res.json({ok:true,stale:true});}
   // LIVE GPS: accept fresh fixes at most once per 1.2 seconds per account.
-  if (t-(lastPos.get(req.user.id)||0)<1200){res.locals.gpsDiagOutcome='rate_limited';return res.json({ok:true});}
+  if (t-(lastPos.get(req.user.id)||0)<1200){res.locals.gpsDiagOutcome='rate_limited';return res.json({ok:true,accepted:false});}
   const previousFix=locations.get(req.user.id);
   if(previousFix&&fixAt<=previousFix.updatedAt){res.locals.gpsDiagOutcome='stale_order';return res.json({ok:true,stale:true});}
   lastPos.set(req.user.id,t);
@@ -1668,7 +1668,7 @@ app.post('/api/position', gpsDiag, requireAuth, (req,res) => {
       j.nearCount=0;j.lastNearAt=null;save();
     }
   }
-    refreshRelated(req.user.id); res.locals.gpsDiagOutcome='accepted'; res.json({ok:true});
+    refreshRelated(req.user.id); res.locals.gpsDiagOutcome='accepted'; res.json({ok:true,accepted:true});
 });
 
 const configuredPush = !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
