@@ -3313,7 +3313,7 @@ function openProfileSettings(pane){
  $('profileSettingsBackdrop').classList.add('is-open');$('profileMore').setAttribute('aria-expanded','true');
  document.body.classList.add('zyro-settings-open');
  if(pane)showProfileSettingsPane(pane);else showProfileSettingsMenu();
- $('profileSettingsClose').focus();
+ $('profileSettingsClose').focus(pane==='premium'?{preventScroll:true}:undefined);
 }
 function showProfileSettingsMenu(){
  positionInviteFriend2164();
@@ -3549,37 +3549,91 @@ function buildInviteFriend2164(pane){
 // Single subscription entry: the installed Android app owns the Play purchase UI.
 function prepareSubscriptionView2195(){
  const panel=$('premiumPanel');if(!panel||panel.dataset.single2195)return;
+ const details=$('zyroPlanOptions'),button=panel.querySelector('[data-billing-open]'),status=$('premiumStatus'),help=$('premiumDetails'),helpBody=$('zyroPlanHelp'),emergency=panel.querySelector('a[href="tel:112"]');
+ if(!details||!button||!status||!help||!helpBody||!emergency)return;
  panel.dataset.single2195='1';
- const details=$('zyroPlanOptions');if(details)details.open=true;
- const card=panel.querySelector('.zyro-plan-card');if(!card)return;
- const hero=document.createElement('div');hero.className='zyro-sub-hero2195';
- hero.innerHTML='<span aria-hidden="true">✦</span><div><small>PROTEZIONE PREMIUM</small><strong>Vivi più libero.<br>Sentiti più protetto.</strong></div>';
- card.prepend(hero);
- const list=card.querySelector('ul');if(list)list.innerHTML='<li><span class="sub-icon2195 sos2195" aria-hidden="true">!</span><div><b>Protezione SOS</b><small>SOS manuale, rapido, Shake in background, Back Tap compatibile, navigazione e audio con consenso.</small></div></li><li><span class="sub-icon2195 theft2195" aria-hidden="true">◇</span><div><b>Pick Pocket avanzata</b><small>Antifurto, blocco locale, squillo e blocco remoto autorizzato.</small></div></li><li><span class="sub-icon2195 places2195" aria-hidden="true">⌖</span><div><b>I miei luoghi</b><small>Avvisi di entrata e uscita dai luoghi salvati.</small></div></li><li><span class="sub-icon2195 journey2195" aria-hidden="true">↗</span><div><b>Accompagnami</b><small>Condividi il viaggio e gli avvisi di arrivo.</small></div></li><li><span class="sub-icon2195 check2195" aria-hidden="true">✓</span><div><b>Check-in</b><small>Conferma di stare bene; SOS in caso di mancata conferma.</small></div></li>';
- const style=document.createElement('style');style.textContent=`
- #premiumPanel[data-single2195] #zyroPlanOptions>summary{display:none!important}
- #premiumPanel[data-single2195] .zyro-plan-card{background:linear-gradient(145deg,#f9fcff,#eeeaff)!important;color:#293d70!important;border:1px solid #c0c6ed!important;padding:15px!important;box-shadow:none!important}
- #premiumPanel[data-single2195] .zyro-plan-top{display:none!important}
- #premiumPanel[data-single2195] .zyro-sub-hero2195{display:flex;align-items:center;gap:12px;padding:15px;border-radius:20px;margin-bottom:16px;background:linear-gradient(125deg,#d7f2ff,#ddd5ff);color:#293e77}
- #premiumPanel[data-single2195] .zyro-sub-hero2195>span{display:grid;place-items:center;flex:none;width:49px;height:49px;border-radius:16px;background:linear-gradient(135deg,#29a9e2,#8d70e7);color:white;font-size:30px}
- #premiumPanel[data-single2195] .zyro-sub-hero2195 small{display:block;font-size:10px;letter-spacing:1px;margin-bottom:5px;color:#526ca3}
- #premiumPanel[data-single2195] .zyro-sub-hero2195 strong{font-size:19px;line-height:1.2}
- #premiumPanel[data-single2195] .zyro-plan-card h3,#premiumPanel[data-single2195] .zyro-plan-price{color:#293d70!important}
- #premiumPanel[data-single2195] .zyro-plan-caption,#premiumPanel[data-single2195] .zyro-plan-price>span{color:#526789!important}
- #premiumPanel[data-single2195] .zyro-plan-card ul{display:grid!important;gap:13px!important}
- #premiumPanel[data-single2195] .zyro-plan-card li{display:flex!important;align-items:center;gap:11px;padding:0!important;color:#293d70!important}
- #premiumPanel[data-single2195] .zyro-plan-card li:before{display:none!important}
- #premiumPanel[data-single2195] .zyro-plan-card li b{font-size:14px;display:block}
- #premiumPanel[data-single2195] .zyro-plan-card li small{display:block;font-size:12px;line-height:1.4;color:#53688b;margin-top:3px}
- #premiumPanel[data-single2195] .sub-icon2195{width:37px;height:37px;display:grid;place-items:center;flex:none;border-radius:12px;font-size:21px;font-weight:bold}
- #premiumPanel[data-single2195] .sos2195{background:#fce5ee;color:#c64165}
- #premiumPanel[data-single2195] .theft2195{background:#dceeff;color:#1875b8}
- #premiumPanel[data-single2195] .places2195{background:#e8e0ff;color:#7655c6}
- #premiumPanel[data-single2195] .journey2195{background:#d9f3f1;color:#147d83}
- #premiumPanel[data-single2195] .check2195{background:#e1f4e9;color:#28784e}
- #premiumPanel[data-single2195] button[data-billing-open]{background:linear-gradient(110deg,#168ee0,#8267df)!important;color:white!important;border:0!important;border-radius:15px!important;min-height:48px!important;font-weight:700!important;margin-top:20px!important}
- #premiumPanel[data-single2195] button[data-billing-open][data-creator2195]{background:linear-gradient(120deg,#f9e8af,#fff2ce)!important;color:#795711!important;opacity:1!important}
- #premiumPanel[data-single2195] #premiumStatus{color:#344c78!important;background:#e6eefb!important;border-color:#c8d8ef!important}
+ panel.classList.remove('zyro-v15-panel','zyro-plans');
+ details.className='zyro-sub-content2196';details.open=true;
+ const summary=details.querySelector('summary');summary.hidden=true;
+ // Retain original purchase, help and status nodes and their event handlers.
+ button.className='zyro-sub-action2196';status.className='zyro-sub-status2196';
+ help.className='zyro-sub-help2196';help.replaceChildren(document.createTextNode('Informazioni sul piano '));
+ const sign=document.createElement('span');sign.setAttribute('aria-hidden','true');sign.textContent='＋';help.append(sign);
+ helpBody.className='zyro-sub-helpbody2196';helpBody.textContent='Un unico piano mensile include tutte le modalità indicate. Gli acquisti e i rinnovi sono gestiti da Google Play; puoi annullare il rinnovo in qualsiasi momento. Le protezioni richiedono i permessi Android e il consenso previsti. L’audio SOS richiede il permesso microfono. Zyro 360 non sostituisce i servizi di emergenza.';
+ emergency.className='zyro-sub-emergency2196';emergency.textContent='Emergenza? Chiama il 112';
+ const hero=document.createElement('div');hero.className='zyro-sub-hero2196';
+ hero.innerHTML='<div class="zyro-sub-herohead2196"><div><small>PIANO UNICO · TUTTO INCLUSO</small><h2>Proteggi chi ami.</h2><p>Più sicurezza per te e la tua cerchia.</p></div><div class="zyro-sub-shield2196" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 21 7v5c0 5-5 8-9 10-4-2-9-5-9-10V7l9-4Z"/><path d="m8 12 3 3 5-6"/></svg></div></div><div class="zyro-sub-price2196"><strong>2,99 €</strong><span> / mese</span></div>';
+ const title=document.createElement('h3');title.className='zyro-sub-heading2196';title.textContent='Tutto quello che include';
+ const rows=[
+ ['sos','<path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/>','Protezione SOS','Manuale, rapido, Shake in background, Back Tap compatibile, navigazione e audio con consenso.'],
+ ['theft','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 18h4m-5-8 2 2 4-4"/>','Pick Pocket avanzata','Antifurto, blocco locale, squillo e blocco remoto autorizzato.'],
+ ['places','<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>','I miei luoghi','Avvisi di entrata e uscita dai luoghi salvati.'],
+ ['journey','<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8a4 4 0 0 0 0-8H9a3 3 0 0 1 0-6h8"/>','Accompagnami','Condividi il viaggio e gli avvisi di arrivo.'],
+ ['check','<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>','Check-in','Conferma di stare bene; SOS in caso di mancata conferma.']
+ ];
+ const list=document.createElement('div');list.className='zyro-sub-list2196';
+ for(const [kind,svg,name,desc] of rows){
+   const row=document.createElement('div');row.className='zyro-sub-row2196';
+   row.innerHTML='<span class="zyro-sub-icon2196 zyro-sub-'+kind+'2196" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+svg+'</svg></span><div class="zyro-sub-copy2196"><strong>'+name+'</strong><p>'+desc+'</p></div>';
+   list.append(row);
+ }
+ const free=document.createElement('div');free.className='zyro-sub-free2196';free.innerHTML='<strong>✓ Sempre gratuite</strong><p>Mappa, posizione condivisa, cerchie e chat.</p>';
+ const footer=document.createElement('div');footer.className='zyro-sub-footer2196';
+ const payment=document.createElement('p');payment.className='zyro-sub-payment2196';payment.textContent='Pagamento tramite Google Play · Rinnovo automatico fino alla disdetta.';
+ footer.append(button,payment,help,helpBody,emergency);
+ details.replaceChildren(summary,hero,status,title,list,free,footer);
+ panel.replaceChildren(details);
+ const style=document.createElement('style');style.id='zyro-subscription-flat2196';style.textContent=`
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"]{background:linear-gradient(155deg,#f9fcff,#f0edff)!important;padding:14px!important;box-sizing:border-box!important;overflow-y:auto!important}
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"] :is(#zyroSettingsDetail,#zyroSettingsPanels,.zyro-settings-pane[data-pane="premium"]){padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;width:100%!important;max-width:none!important;min-width:0!important}
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"] .zyro-drawer-top{margin:0 0 6px!important;padding:0!important;background:transparent!important}
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"] #zyroSettingsTitle{font-size:20px!important;color:#293d70!important}
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"] #settingsDrawerBack{padding:7px 0!important;margin:0!important;color:#42669c!important;background:transparent!important;border:0!important;box-shadow:none!important;font-size:12px!important}
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"] #settingsDrawerHeading{font-size:18px!important;line-height:1.2!important;margin:9px 0 13px!important;color:#293d70!important}
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"] #premiumPanel[data-single2195],
+ html[data-theme] body #profileSettingsDrawer[data-section="premium"] #premiumPanel[data-single2195] #zyroPlanOptions{display:block!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;color:#263c70!important}
+ html body #premiumPanel[data-single2195] #zyroPlanOptions>summary{display:none!important}
+ #premiumPanel[data-single2195] *{box-sizing:border-box}
+ html[data-theme] body #premiumPanel[data-single2195] .zyro-sub-hero2196{padding:16px!important;margin:0 0 12px!important;border-radius:20px!important;border:1px solid #c8d9f4!important;background:linear-gradient(125deg,#d9f3ff 0%,#e0dbff 100%)!important;box-shadow:none!important;color:#293e77!important}
+ #premiumPanel[data-single2195] .zyro-sub-herohead2196{display:flex;align-items:center;gap:8px;justify-content:space-between}
+ #premiumPanel[data-single2195] .zyro-sub-herohead2196>div:first-child{min-width:0;flex:1}
+ #premiumPanel[data-single2195] .zyro-sub-herohead2196 small{display:block;font-size:9px!important;letter-spacing:.8px;font-weight:700;color:#4d66a1!important;margin-bottom:6px}
+ #premiumPanel[data-single2195] .zyro-sub-herohead2196 h2{font-size:21px!important;line-height:1.16!important;font-weight:750!important;letter-spacing:-.5px;margin:0!important;color:#263d77!important}
+ #premiumPanel[data-single2195] .zyro-sub-herohead2196 p{font-size:12px!important;line-height:1.4!important;margin:5px 0 0!important;color:#50658f!important}
+ #premiumPanel[data-single2195] .zyro-sub-shield2196{flex:0 0 49px;width:49px;height:49px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#2aa3e0,#8d70e7);color:white;box-shadow:0 4px 12px #647bd330}
+ #premiumPanel[data-single2195] .zyro-sub-shield2196 svg{width:29px;height:29px}
+ #premiumPanel[data-single2195] .zyro-sub-price2196{display:flex;align-items:baseline;gap:5px;border-top:1px solid #b5c8e8;margin-top:12px;padding-top:10px;color:#263d77!important}
+ #premiumPanel[data-single2195] .zyro-sub-price2196 strong{font-size:32px!important;line-height:1.05;font-weight:800!important;letter-spacing:-1px;color:#263d77!important}
+ #premiumPanel[data-single2195] .zyro-sub-price2196 span{font-size:13px!important;color:#4d638f!important}
+ html[data-theme] body #premiumPanel[data-single2195] #premiumStatus{display:block!important;background:#e8f4ec!important;border:1px solid #bedbc9!important;border-radius:13px!important;color:#24633f!important;-webkit-text-fill-color:#24633f!important;padding:10px 12px!important;margin:0 0 15px!important;font-size:12px!important;line-height:1.4!important;font-weight:650!important;box-shadow:none!important}
+ html[data-theme] body #premiumPanel[data-single2195][data-sub-role2196="creator"] #premiumStatus{background:linear-gradient(110deg,#fff1ce,#fff9e8)!important;border-color:#e4c47f!important;color:#76500c!important;-webkit-text-fill-color:#76500c!important}
+ html[data-theme] body #premiumPanel[data-single2195][data-sub-role2196="regular"] #premiumStatus{background:#e8effb!important;border-color:#c8d7ef!important;color:#3e5886!important;-webkit-text-fill-color:#3e5886!important}
+ #premiumPanel[data-single2195] .zyro-sub-heading2196{font-size:15px!important;font-weight:750!important;margin:0 0 5px!important;color:#293e75!important}
+ #premiumPanel[data-single2195] .zyro-sub-list2196{display:block!important;margin:0!important;padding:0!important;background:none!important;border:0!important}
+ #premiumPanel[data-single2195] .zyro-sub-row2196{display:flex!important;align-items:flex-start!important;gap:11px;padding:10px 0!important;border-bottom:1px solid #d5def0!important;margin:0!important;background:none!important;box-shadow:none!important}
+ #premiumPanel[data-single2195] .zyro-sub-row2196:last-child{border-bottom:0!important}
+ #premiumPanel[data-single2195] .zyro-sub-icon2196{flex:0 0 36px;width:36px;height:36px;border-radius:11px;display:grid;place-items:center}
+ #premiumPanel[data-single2195] .zyro-sub-icon2196 svg{width:21px;height:21px}
+ #premiumPanel[data-single2195] .zyro-sub-sos2196{background:#fce5ee;color:#ba365b}
+ #premiumPanel[data-single2195] .zyro-sub-theft2196{background:#dceeff;color:#166bb0}
+ #premiumPanel[data-single2195] .zyro-sub-places2196{background:#e8e0ff;color:#6b4bbd}
+ #premiumPanel[data-single2195] .zyro-sub-journey2196{background:#d9f3f1;color:#147d83}
+ #premiumPanel[data-single2195] .zyro-sub-check2196{background:#e1f4e9;color:#28784e}
+ #premiumPanel[data-single2195] .zyro-sub-copy2196{flex:1;min-width:0}
+ #premiumPanel[data-single2195] .zyro-sub-copy2196 strong{display:block;font-size:14px!important;line-height:1.3!important;font-weight:700!important;color:#293e75!important}
+ #premiumPanel[data-single2195] .zyro-sub-copy2196 p{font-size:12px!important;line-height:1.4!important;margin:3px 0 0!important;color:#526789!important}
+ #premiumPanel[data-single2195] .zyro-sub-free2196{background:#e5f1fc!important;border:1px solid #c8ddf3!important;border-radius:13px!important;padding:10px 12px!important;margin:10px 0 0!important;color:#345888!important}
+ #premiumPanel[data-single2195] .zyro-sub-free2196 strong{font-size:12px!important;color:#345888!important}
+ #premiumPanel[data-single2195] .zyro-sub-free2196 p{font-size:12px!important;line-height:1.4!important;color:#526789!important;margin:3px 0 0!important}
+ #premiumPanel[data-single2195] .zyro-sub-footer2196{margin-top:12px!important}
+ html[data-theme] body #premiumPanel[data-single2195] button[data-billing-open]{display:block!important;width:100%!important;background:linear-gradient(110deg,#168ee0,#8267df)!important;color:white!important;-webkit-text-fill-color:white!important;border:0!important;border-radius:14px!important;min-height:48px!important;font-weight:700!important;font-size:14px!important;margin:0!important;padding:12px!important}
+ html[data-theme] body #premiumPanel[data-single2195] button[data-billing-open][hidden],
+ html[data-theme] body #premiumPanel[data-single2195]:is([data-sub-role2196="creator"],[data-sub-role2196="gift"]) .zyro-sub-payment2196{display:none!important}
+ #premiumPanel[data-single2195] .zyro-sub-payment2196{font-size:10px!important;line-height:1.4!important;text-align:center;margin:8px 0!important;color:#526789!important}
+ html[data-theme] body #premiumPanel[data-single2195] #premiumDetails{display:flex!important;justify-content:space-between;align-items:center;width:100%!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important;font-size:12px!important;color:#42669c!important;-webkit-text-fill-color:#42669c!important}
+ #premiumPanel[data-single2195] #zyroPlanHelp{font-size:12px!important;line-height:1.5!important;color:#526789!important;padding:6px 0!important}
+ #premiumPanel[data-single2195] #zyroPlanHelp[hidden]{display:none!important}
+ #premiumPanel[data-single2195] .zyro-sub-emergency2196{display:block!important;text-align:center;font-size:11px!important;color:#92515d!important;margin:5px 0 0!important;padding:8px 0!important;background:none!important;border:0!important;text-decoration:none}
  `;document.head.append(style);
 }
 function showProfileSettingsPane(name){
@@ -3601,6 +3655,7 @@ function showProfileSettingsPane(name){
  const selected=document.querySelector('[data-settings-target="'+name+'"]');
  $('settingsDrawerHeading').textContent=selected?.querySelector('span:nth-child(2)')?.firstChild?.textContent?.trim()||'Impostazioni';
  $('profileSettingsDrawer').scrollTop=0;
+ if(name==='premium')requestAnimationFrame(()=>{if(activeSettingsPane==='premium'){$('profileSettingsDrawer').scrollTop=0;$('zyroSettingsDetail').scrollTop=0;const p=$('premiumPanel');if(p)p.scrollTop=0;}});
  if(name==='permissions'){
     void refreshPermissionStates();
     // Refresh the FCM token on opening this pane only if it is missing.
@@ -4359,6 +4414,8 @@ function renderBillingActions(){
  document.querySelectorAll('[data-billing-open]').forEach(b=>{
   const creator=!!current?.me?.creatorPremium,gift=!!current?.me?.premiumGiftLifetime;
   b.toggleAttribute('data-creator2195',creator);
+  const panel=b.closest('#premiumPanel[data-single2195]');
+  if(panel){panel.dataset.subRole2196=creator?'creator':gift?'gift':current?.me?.premiumActive?'active':'regular';b.hidden=creator||gift;}
   b.disabled=creator||gift||!(android&&ready);
   b.textContent=creator?'👑 Zyro Creator · Accesso completo':gift?'✓ Accesso completo a vita':!ready?'Acquisti non disponibili':android?(current.me.premiumActive?'Gestisci abbonamento':'Attiva ZYRO 360 · 2,99 €/mese'):'Acquista dall’app Android';
  });
