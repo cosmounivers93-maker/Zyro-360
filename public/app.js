@@ -1497,9 +1497,17 @@ async function setGpsSharingUltra(enabled){
    // Server authorization must succeed before starting background sharing.
    await post('/api/sharing',{enabled});
    if(enabled)sentAt=0;
-   const native=isZyroNativeAvailable()?nativeBackgroundSync({sharing:enabled||!!current?.me?.sos}).catch(err=>toast('GPS Android: '+err.message,true)):Promise.resolve();
-   await Promise.all([native,refresh()]);
- }finally{ultraSharingPending=false;if(toggle)toggle.disabled=false;}
+   // A successful HTTP sharing preference is not proof of a running Android service.
+   try{
+     if(isZyroNativeAvailable()){
+       await nativeBackgroundSync({sharing:enabled||!!current?.me?.sos});
+       if(enabled&&hasZyroNativeBridge())await verifyGpsNativeStarted2198();
+     }
+   }finally{await refresh();}
+ }finally{
+   ultraSharingPending=false;if(toggle)toggle.disabled=false;
+   if(enabled)queueGpsBackgroundRecovery2181();
+ }
 }
 
 function zyroNativeAge(ms){
@@ -1570,9 +1578,27 @@ async function readNativeSafetyStatus(){
 // the visible app and only after explicit confirmation by the account owner.
 // Server sharing alone is never sufficient to silently restart a stopped phone.
 let gpsRecoveryTimer2181=null,gpsRecoveryBusy2181=false,gpsRecoveryAsked2181='';
+let gpsNativeStarted2198=0,gpsNativeCheck2198=0;
+async function verifyGpsNativeStarted2198(){
+ const id=current?.me?.id;
+ for(let attempt=0;attempt<3;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,700));
+  if(!id||current?.me?.id!==id||document.hidden)throw Error('Riapri Zyro per verificare il servizio GPS Android.');
+  const status=await readNativeSafetyStatus();
+  if(status?.running===true&&status.sharing===true){
+   gpsNativeStarted2198=Date.now();gpsRecoveryAsked2181='';return status;
+  }
+ }
+ throw Error('GPS Android non avviato: controlla posizione e autorizzazioni. Non lasciare ancora l’app.');
+}
+function gpsNativeHealthy2198(status,now=Date.now()){
+ if(status?.running!==true||status.sharing!==true)return false;
+ const accepted=Number(status.lastServerAcceptedAt||0);
+ return (accepted>0&&now-accepted<45000)||(gpsNativeStarted2198>0&&now-gpsNativeStarted2198<45000);
+}
 function queueGpsBackgroundRecovery2181(){
  clearTimeout(gpsRecoveryTimer2181);
- if(current?.me?.sharing!==true){gpsRecoveryAsked2181='';return;}
+ if(current?.me?.sharing!==true){gpsRecoveryAsked2181='';gpsNativeStarted2198=0;return;}
  if(document.hidden||!hasZyroNativeBridge())return;
  gpsRecoveryTimer2181=setTimeout(()=>void checkGpsBackgroundRecovery2181(),1800);
 }
@@ -1584,31 +1610,36 @@ async function checkGpsBackgroundRecovery2181(){
  try{
   const status=await readNativeSafetyStatus();
   if(!valid())return;
-  if(status?.running&&status.sharing){gpsRecoveryAsked2181='';return;}
+  if(gpsNativeHealthy2198(status)){gpsRecoveryAsked2181='';return;}
   if(gpsRecoveryAsked2181===owner)return;
   // Do not open a second dialog over an SOS, onboarding or another decision.
   if(document.querySelector('[aria-modal="true"]:not([hidden])')&&Array.from(document.querySelectorAll('[aria-modal="true"]:not([hidden])')).some(e=>e.getClientRects().length)){gpsRecoveryTimer2181=setTimeout(()=>void checkGpsBackgroundRecovery2181(),4000);return;}
   const fresh=await api('/api/state');
   if(!valid()||fresh?.me?.id!==owner||fresh.me.sharing!==true)return;
   gpsRecoveryAsked2181=owner;
-  const accepted=await zyroOwnerDialog({title:'Ripristina GPS Ultra Live',description:'La condivisione è attiva, ma il servizio GPS Android non è in esecuzione. Riattivalo su questo telefono per aggiornare la posizione e Accompagnami anche con lo schermo spento.',submitLabel:'Riattiva GPS LIVE'});
+  const accepted=await zyroOwnerDialog({title:'Ripristina GPS Ultra Live',description:'La condivisione è attiva, ma il servizio Android non ha confermato aggiornamenti GPS recenti. Riattivalo su questo telefono per aggiornare posizione, velocità e Accompagnami anche con lo schermo spento.',submitLabel:'Riattiva GPS LIVE'});
   if(!accepted||!valid())return;
   const latest=await api('/api/state');
   if(!valid()||latest?.me?.id!==owner||latest.me.sharing!==true)return;
   const before=await readNativeSafetyStatus();
   if(!valid())return;
-  if(before?.running&&before.sharing)return;
+  if(gpsNativeHealthy2198(before))return;
   // Preserve Pick Pocket exactly as reported by Android, not a stale web flag.
   await nativeBackgroundSync({sharing:true,pick:before?.running===true&&before?.pick===true});
-  await new Promise(resolve=>setTimeout(resolve,900));
+  await verifyGpsNativeStarted2198();
   if(!valid())return;
-  const after=await readNativeSafetyStatus();
-  if(!after?.running||!after.sharing)throw Error('Servizio GPS Android non avviato.');
-  toast('GPS Ultra Live ripristinato. Verifica gli aggiornamenti anche a schermo spento.');
+  toast('Servizio GPS Android avviato. Verifica la ricezione della posizione a schermo spento.');
  }catch(error){if(valid())toast('GPS in background: '+error.message,true);}
  finally{gpsRecoveryBusy2181=false;}
 }
 window.addEventListener('zyro:android-resume',queueGpsBackgroundRecovery2181);
+// Check only the foreground app, never silently rearm an explicitly stopped monitor.
+setInterval(()=>{
+ if(document.hidden||current?.me?.sharing!==true||current?.me?.sos||!hasZyroNativeBridge()||ultraSharingPending||gpsRecoveryBusy2181)return;
+ if(Date.now()-gpsNativeCheck2198<15000)return;
+ gpsNativeCheck2198=Date.now();
+ void checkGpsBackgroundRecovery2181();
+},15000);
 async function openNativeBatterySettings(){
  if(hasZyroNativeBridge())await zyroNativeRequest('settings');
  else if(window.ZyroAndroidSafetyBuild===23){
@@ -1661,7 +1692,7 @@ function updateGeo(oldOn,newOn){
        renderHome();
        const canShare=!!current?.me?.sharing || !!current?.me?.sos;
        const fixAt=Number(p.timestamp);
-       if(canShare && !ultraGeoPostPending && !(window.ZyroNativeSafety?.running && window.ZyroNativeSafety?.sharing)
+       if(canShare && !ultraGeoPostPending && !gpsNativeHealthy2198(window.ZyroNativeSafety)
            && Date.now()-sentAt >= 1800 && Number.isFinite(fixAt) && Date.now()-fixAt<=15000 && fixAt<=Date.now()+1000){
          sentAt=Date.now();ultraGeoPostPending=true;
          try{await post('/api/position',{...lastCoords,fixAt,speedMps:Object.keys(current?.me?.speedGrants||{}).length&&Number.isFinite(speed)?speed:null});}catch(e){if(e.message!=='Condivisione non attiva.')console.warn(e.message);}finally{ultraGeoPostPending=false;}
