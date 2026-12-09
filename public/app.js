@@ -3018,7 +3018,7 @@ function v15ContactsHtml(selected,tag){const contacts=uniqueContacts();
 function v15Time(time){return Number.isFinite(time)?new Date(time).toLocaleString('it-IT',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—';}
 function renderV15(){if(!current)return;
  const me=current.me;
- $('premiumStatus').textContent=me.creatorPremium?'Il tuo account creatore include tutte le funzioni di ZYRO 360, compreso SOS rapido e navigazione SOS.':me.premiumActive?(me.premiumGiftLifetime?'Accesso gratuito a vita: tutte le funzioni ZYRO 360 attive.':`ZYRO 360 attivo fino al ${v15Time(me.premiumUntil)} · le notifiche richiedono anche i permessi dei destinatari.`):(current.billingReady?'Piano unico ZYRO 360 a 2,99 €/mese, con SOS rapido e navigazione. Verifica prezzo e disponibilità effettivi in Google Play prima dell’acquisto.':'Nessun piano attivo. Ti avviseremo qui quando gli abbonamenti saranno disponibili.');
+ $('premiumStatus').textContent=me.creatorPremium?'👑 Zyro Creator · Accesso completo a tutte le funzioni.':me.premiumActive?(me.premiumGiftLifetime?'Accesso gratuito a vita · tutte le funzioni attive.':`Abbonamento attivo fino al ${v15Time(me.premiumUntil)}.`):(current.billingReady?'Pagamento e rinnovo gestiti da Google Play.':'Acquisti al momento non disponibili.');
  $('premiumStatus').classList.toggle('ok',!!me.premiumActive);
  renderBillingActions();
  for(const [container,selected,tag] of [['journeyRecipients',journeySelected,'journey-to'],['checkinRecipients',checkinSelected,'checkin-to']]){
@@ -3546,7 +3546,52 @@ function buildInviteFriend2164(pane){
  const note=document.createElement('div');note.className='zyro-invite-note2166';note.innerHTML=icon('shield')+'<div><strong>La tua privacy è protetta</strong><p>Condividere l’invito non condivide la tua posizione e non aggiunge automaticamente contatti alla cerchia.</p><small>La disponibilità su Google Play dipende dalla pubblicazione dell’app.</small></div>';
  root.append(hero,links,note);pane.append(root);
 }
+// Single subscription entry: the installed Android app owns the Play purchase UI.
+function prepareSubscriptionView2195(){
+ const panel=$('premiumPanel');if(!panel||panel.dataset.single2195)return;
+ panel.dataset.single2195='1';
+ const details=$('zyroPlanOptions');if(details)details.open=true;
+ const card=panel.querySelector('.zyro-plan-card');if(!card)return;
+ const hero=document.createElement('div');hero.className='zyro-sub-hero2195';
+ hero.innerHTML='<span aria-hidden="true">✦</span><div><small>PROTEZIONE PREMIUM</small><strong>Vivi più libero.<br>Sentiti più protetto.</strong></div>';
+ card.prepend(hero);
+ const list=card.querySelector('ul');if(list)list.innerHTML='<li><span class="sub-icon2195 sos2195" aria-hidden="true">!</span><div><b>Protezione SOS</b><small>SOS manuale, rapido, Shake in background, Back Tap compatibile, navigazione e audio con consenso.</small></div></li><li><span class="sub-icon2195 theft2195" aria-hidden="true">◇</span><div><b>Pick Pocket avanzata</b><small>Antifurto, blocco locale, squillo e blocco remoto autorizzato.</small></div></li><li><span class="sub-icon2195 places2195" aria-hidden="true">⌖</span><div><b>I miei luoghi</b><small>Avvisi di entrata e uscita dai luoghi salvati.</small></div></li><li><span class="sub-icon2195 journey2195" aria-hidden="true">↗</span><div><b>Accompagnami</b><small>Condividi il viaggio e gli avvisi di arrivo.</small></div></li><li><span class="sub-icon2195 check2195" aria-hidden="true">✓</span><div><b>Check-in</b><small>Conferma di stare bene; SOS in caso di mancata conferma.</small></div></li>';
+ const style=document.createElement('style');style.textContent=`
+ #premiumPanel[data-single2195] #zyroPlanOptions>summary{display:none!important}
+ #premiumPanel[data-single2195] .zyro-plan-card{background:linear-gradient(145deg,#f9fcff,#eeeaff)!important;color:#293d70!important;border:1px solid #c0c6ed!important;padding:15px!important;box-shadow:none!important}
+ #premiumPanel[data-single2195] .zyro-plan-top{display:none!important}
+ #premiumPanel[data-single2195] .zyro-sub-hero2195{display:flex;align-items:center;gap:12px;padding:15px;border-radius:20px;margin-bottom:16px;background:linear-gradient(125deg,#d7f2ff,#ddd5ff);color:#293e77}
+ #premiumPanel[data-single2195] .zyro-sub-hero2195>span{display:grid;place-items:center;flex:none;width:49px;height:49px;border-radius:16px;background:linear-gradient(135deg,#29a9e2,#8d70e7);color:white;font-size:30px}
+ #premiumPanel[data-single2195] .zyro-sub-hero2195 small{display:block;font-size:10px;letter-spacing:1px;margin-bottom:5px;color:#526ca3}
+ #premiumPanel[data-single2195] .zyro-sub-hero2195 strong{font-size:19px;line-height:1.2}
+ #premiumPanel[data-single2195] .zyro-plan-card h3,#premiumPanel[data-single2195] .zyro-plan-price{color:#293d70!important}
+ #premiumPanel[data-single2195] .zyro-plan-caption,#premiumPanel[data-single2195] .zyro-plan-price>span{color:#526789!important}
+ #premiumPanel[data-single2195] .zyro-plan-card ul{display:grid!important;gap:13px!important}
+ #premiumPanel[data-single2195] .zyro-plan-card li{display:flex!important;align-items:center;gap:11px;padding:0!important;color:#293d70!important}
+ #premiumPanel[data-single2195] .zyro-plan-card li:before{display:none!important}
+ #premiumPanel[data-single2195] .zyro-plan-card li b{font-size:14px;display:block}
+ #premiumPanel[data-single2195] .zyro-plan-card li small{display:block;font-size:12px;line-height:1.4;color:#53688b;margin-top:3px}
+ #premiumPanel[data-single2195] .sub-icon2195{width:37px;height:37px;display:grid;place-items:center;flex:none;border-radius:12px;font-size:21px;font-weight:bold}
+ #premiumPanel[data-single2195] .sos2195{background:#fce5ee;color:#c64165}
+ #premiumPanel[data-single2195] .theft2195{background:#dceeff;color:#1875b8}
+ #premiumPanel[data-single2195] .places2195{background:#e8e0ff;color:#7655c6}
+ #premiumPanel[data-single2195] .journey2195{background:#d9f3f1;color:#147d83}
+ #premiumPanel[data-single2195] .check2195{background:#e1f4e9;color:#28784e}
+ #premiumPanel[data-single2195] button[data-billing-open]{background:linear-gradient(110deg,#168ee0,#8267df)!important;color:white!important;border:0!important;border-radius:15px!important;min-height:48px!important;font-weight:700!important;margin-top:20px!important}
+ #premiumPanel[data-single2195] button[data-billing-open][data-creator2195]{background:linear-gradient(120deg,#f9e8af,#fff2ce)!important;color:#795711!important;opacity:1!important}
+ #premiumPanel[data-single2195] #premiumStatus{color:#344c78!important;background:#e6eefb!important;border-color:#c8d8ef!important}
+ `;document.head.append(style);
+}
 function showProfileSettingsPane(name){
+ if(name==='premium'){
+   const me=current?.me;
+   // A creator/gift account is already entitled by the server, not a Play customer.
+   // Android users with a regular account go straight to the existing native purchase sheet.
+   if(me&&!me.creatorPremium&&!me.premiumGiftLifetime&&current.billingReady&&window.ZyroBillingSupported===true&&hasZyroNativeBridge()){
+     closeProfileSettings();void action(openPlayBilling);return;
+   }
+   prepareSubscriptionView2195();renderBillingActions();
+ }
  if(name==='admin' && !current?.me?.isAdmin)return;
  if(name==='reports' && current?.me?.isAdmin)name='admin';
  if(name==='admin'){adminArchivedView=false;showAdminTab('reports');renderAdminLists();void action(adminLoad);}
@@ -4312,8 +4357,10 @@ function renderBillingActions(){
  const android=window.ZyroBillingSupported===true&&hasZyroNativeBridge();
  const ready=!!current?.billingReady;
  document.querySelectorAll('[data-billing-open]').forEach(b=>{
-  b.disabled=!(android&&ready);
-  b.textContent=!ready?'Abbonamenti non ancora disponibili':android?(current.me.premiumActive?'Gestisci abbonamento':'Abbonati a 2,99 €/mese'):'Acquista dall’app Android aggiornata';
+  const creator=!!current?.me?.creatorPremium,gift=!!current?.me?.premiumGiftLifetime;
+  b.toggleAttribute('data-creator2195',creator);
+  b.disabled=creator||gift||!(android&&ready);
+  b.textContent=creator?'👑 Zyro Creator · Accesso completo':gift?'✓ Accesso completo a vita':!ready?'Acquisti non disponibili':android?(current.me.premiumActive?'Gestisci abbonamento':'Attiva ZYRO 360 · 2,99 €/mese'):'Acquista dall’app Android';
  });
 }
 async function openPlayBilling(){
