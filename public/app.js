@@ -446,6 +446,7 @@ function setState(data){
     pickArmed=true;
   if($('appScreen').classList.contains('hidden')) { $('authScreen').classList.add('hidden');$('appScreen').classList.remove('hidden'); }
   updateGeo(null, data.me.sharing || !!data.me.sos || mapTracking || pickArmed);
+  if(prev?.me?.id!==data.me.id || prev?.me?.sharing!==data.me.sharing)queueGpsBackgroundRecovery2181();
   queueMicrotask(showZyroTour2079);
  queueMicrotask(showSubscriptionThanks2095);
   renderHome();renderCircles();renderProfileInvites();renderSettings();renderQuickSOSSettings();renderPickControls();renderSOSRecipients();renderChatRooms();renderV15();renderAdminAccess();renderReportContacts();renderInvitedPeople();window.ZyroModeration?.onState(data.me);window.dispatchEvent(new Event('zyro:presence-state'));
@@ -1565,6 +1566,49 @@ async function readNativeSafetyStatus(){
  renderNativeDiagnostic();renderPickControls();
  return status;
 }
+// Restore the native service after an APK upgrade or process loss, only from
+// the visible app and only after explicit confirmation by the account owner.
+// Server sharing alone is never sufficient to silently restart a stopped phone.
+let gpsRecoveryTimer2181=null,gpsRecoveryBusy2181=false,gpsRecoveryAsked2181='';
+function queueGpsBackgroundRecovery2181(){
+ clearTimeout(gpsRecoveryTimer2181);
+ if(current?.me?.sharing!==true){gpsRecoveryAsked2181='';return;}
+ if(document.hidden||!hasZyroNativeBridge())return;
+ gpsRecoveryTimer2181=setTimeout(()=>void checkGpsBackgroundRecovery2181(),1800);
+}
+async function checkGpsBackgroundRecovery2181(){
+ if(gpsRecoveryBusy2181||document.hidden||!hasZyroNativeBridge()||current?.me?.sharing!==true||ultraSharingPending)return;
+ const owner=current.me.id;
+ const valid=()=>!document.hidden&&current?.me?.id===owner&&current.me.sharing===true&&!ultraSharingPending;
+ gpsRecoveryBusy2181=true;
+ try{
+  const status=await readNativeSafetyStatus();
+  if(!valid())return;
+  if(status?.running&&status.sharing){gpsRecoveryAsked2181='';return;}
+  if(gpsRecoveryAsked2181===owner)return;
+  // Do not open a second dialog over an SOS, onboarding or another decision.
+  if(document.querySelector('[aria-modal="true"]:not([hidden])')&&Array.from(document.querySelectorAll('[aria-modal="true"]:not([hidden])')).some(e=>e.getClientRects().length)){gpsRecoveryTimer2181=setTimeout(()=>void checkGpsBackgroundRecovery2181(),4000);return;}
+  const fresh=await api('/api/state');
+  if(!valid()||fresh?.me?.id!==owner||fresh.me.sharing!==true)return;
+  gpsRecoveryAsked2181=owner;
+  const accepted=await zyroOwnerDialog({title:'Ripristina GPS Ultra Live',description:'La condivisione è attiva, ma il servizio GPS Android non è in esecuzione. Riattivalo su questo telefono per aggiornare la posizione e Accompagnami anche con lo schermo spento.',submitLabel:'Riattiva GPS LIVE'});
+  if(!accepted||!valid())return;
+  const latest=await api('/api/state');
+  if(!valid()||latest?.me?.id!==owner||latest.me.sharing!==true)return;
+  const before=await readNativeSafetyStatus();
+  if(!valid())return;
+  if(before?.running&&before.sharing)return;
+  // Preserve Pick Pocket exactly as reported by Android, not a stale web flag.
+  await nativeBackgroundSync({sharing:true,pick:before?.running===true&&before?.pick===true});
+  await new Promise(resolve=>setTimeout(resolve,900));
+  if(!valid())return;
+  const after=await readNativeSafetyStatus();
+  if(!after?.running||!after.sharing)throw Error('Servizio GPS Android non avviato.');
+  toast('GPS Ultra Live ripristinato. Verifica gli aggiornamenti anche a schermo spento.');
+ }catch(error){if(valid())toast('GPS in background: '+error.message,true);}
+ finally{gpsRecoveryBusy2181=false;}
+}
+window.addEventListener('zyro:android-resume',queueGpsBackgroundRecovery2181);
 async function openNativeBatterySettings(){
  if(hasZyroNativeBridge())await zyroNativeRequest('settings');
  else if(window.ZyroAndroidSafetyBuild===23){
@@ -4087,6 +4131,7 @@ async function init(){
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='visible'){
       verifySocketPresence();
+      queueGpsBackgroundRecovery2181();
       if(current&&!geoPermissionBlocked){if(geoTrackingWanted())updateGeo(null,true);else requestHomeMapLocationOnce();}
       if(isZyroNativeAvailable())
         void readNativeSafetyStatus().catch(e=>console.warn('Android monitor:',e.message));
