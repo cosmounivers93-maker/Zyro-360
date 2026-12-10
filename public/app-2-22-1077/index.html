@@ -714,15 +714,12 @@ html,body{overscroll-behavior-x:none}
       </section>
       <section id="zyroAdminPanel" class="zyro-admin-panel hidden" aria-label="Gestione riservata amministratore">
         <div class="zyro-admin-head"><span class="zyro-admin-lock">🔐</span><div><span class="mini-overline">ACCESSO ESCLUSIVO</span><h2>Centro amministratore</h2><p>Segnalazioni, messaggi ufficiali e gestione account. Accesso esclusivo del proprietario.</p></div></div>
-        <span id="zyroAdminRole" class="zyro-role-chip" hidden>ADMIN</span><p id="zyroAdminAccess" class="setting-description"></p>
         <div id="zyroAdminOverview" class="zyro-admin-overview" aria-label="Riepilogo servizi e utenti"></div>
-        <div class="zyro-admin-tabs" aria-label="Aree amministrazione"><button type="button" data-admin-tab="reports" aria-pressed="true" aria-controls="adminReportsSection">Segnalazioni <b id="adminReportCount">0</b></button><button type="button" data-admin-tab="users" aria-pressed="false" aria-controls="adminUsersSection">Utenti registrati <b id="adminUserCount">0</b></button><button type="button" data-admin-tab="recovery" aria-pressed="false" aria-controls="adminRecoveryRequests">🔐 Recupero credenziali <b id="adminRecoveryCount">0</b></button></div>
+        <div class="zyro-admin-tabs" aria-label="Aree amministrazione"><button type="button" data-admin-tab="reports" aria-pressed="true" aria-controls="adminReportsSection">Segnalazioni <b id="adminReportCount">0</b></button><button type="button" data-admin-tab="users" aria-pressed="false" aria-controls="adminUsersSection">Utenti registrati <b id="adminUserCount">0</b></button></div>
         <div class="zyro-admin-toolbar"><button id="adminLoad" class="btn btn-dark" type="button">Aggiorna elenco</button><button id="adminArchiveToggle" class="btn btn-outline" type="button" aria-pressed="false">Mostra archiviate</button></div>
-        <h3 id="adminListHeading" class="zyro-admin-list-heading">Da esaminare</h3><button id="adminArchiveAll" class="zyro-admin-archive" type="button" disabled>Archivia tutte le schede</button>
         <p id="adminStatus" class="setting-description" role="status">Caricamento gestione riservata…</p>
         <section id="adminReportsSection" aria-label="Segnalazioni ricevute"><div id="adminReports" class="zyro-admin-reports"></div></section>
         <section id="adminUsersSection" aria-label="Utenti registrati" hidden><input id="adminFilter" type="search" aria-label="Cerca un account" placeholder="Cerca nome, email, ID, IP o modello"><div id="adminUsers" class="zyro-admin-users"></div></section>
-        <section id="adminRecoveryRequests" class="zyro-admin-reports" aria-label="Richieste recupero credenziali" hidden></section>
         <details class="zyro-admin-logs"><summary>Registro attività amministrative</summary><div id="adminAudit"></div></details>
         <p class="setting-description">IP di registrazione e ultimo accesso conservati al massimo 30 giorni. Un IP condiviso non prova che due account appartengano alla stessa persona.</p>
       </section>
@@ -934,8 +931,6 @@ html,body{overscroll-behavior-x:none}
 <script src="/zyro-circle-picker-v3.js?v=3" defer></script>
 <script src="/zyro-chat-notifications-v1.js?v=2" defer></script>
 <script src="/zyro-remove-appearance-2-22-1077.js?v=1" defer></script>
-<link rel="stylesheet" href="/zyro-language-it-en.css?v=1">
-<script src="/zyro-language-it-en.js?v=2" defer></script>
 </body>
 </html>
 
