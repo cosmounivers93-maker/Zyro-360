@@ -50,8 +50,8 @@ test('single subscription help covers local lock, remote consent and Google Play
  assert.match(section,/blocco schermo locale autorizzato/);
  assert.match(section,/squillo\/blocco remoto/);
  assert.match(section,/Google Play/);
- assert.match(html,/Come funziona l'app<small>Guida a cerchie, SOS e protezioni remote/);
- assert.match(html,/Persone invitate<small>GPS, SOS, microfono e controllo remoto/);
+ assert.match(html,/Come funziona l'app<small[^>]*>Guida a cerchie, SOS e protezioni remote/);
+ assert.match(html,/Persone invitate<small[^>]*>GPS, SOS, microfono e controllo remoto/);
 });
 
 test('accordion uses matching summary/detail structure',()=>{
