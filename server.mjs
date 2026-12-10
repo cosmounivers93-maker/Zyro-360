@@ -1686,6 +1686,7 @@ function fcmEntriesFor(id) {
 function eventPushTtl(kind){return kind==='sos'?300000:kind==='pickpocket'?120000:kind==='journey'?600000:kind==='places'?900000:3600000;}
 // Store only the language of this authenticated device session.
 app.post('/api/settings/notification-language',requireAuth,limit,(req,res)=>{
+ if(!isOwner(req.user))return res.sendStatus(403);
  const language=req.body?.language;
  if(!notificationLanguages.has(language)||req.body?.userId!==req.user.id)return res.status(400).json({error:'Lingua o account non valido.'});
  const sid=getCookie(req,'cs_session'),session=sid&&db.sessions[hash(sid)];
