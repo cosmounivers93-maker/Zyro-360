@@ -2207,5 +2207,119 @@ window.ZyroLanguageCatalogV2={
     "Every feature explained step by step.",
     "Cada función explicada paso a paso.",
     "Chaque fonction expliquée étape par étape."
+  ],
+  "copy369": [
+    "Protezione antifurto attiva",
+    "Anti-theft protection active",
+    "Protección antirrobo activa",
+    "Protection antivol active"
+  ],
+  "copy370": [
+    "SOS attivo · allarme registrato",
+    "SOS active · alarm registered",
+    "SOS activo · alarma registrada",
+    "SOS actif · alarme enregistrée"
+  ],
+  "copy371": [
+    "Hai bisogno di aiuto?",
+    "Need help?",
+    "¿Necesitas ayuda?",
+    "Besoin d’aide ?"
+  ],
+  "copy372": [
+    "La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.",
+    "Pick Pocket has triggered. You can stop it with your password on the anti-theft screen.",
+    "Pick Pocket se ha activado. Puedes detenerlo con tu contraseña en la pantalla antirrobo.",
+    "Pick Pocket s’est déclenché. Vous pouvez l’arrêter avec votre mot de passe sur l’écran antivol."
+  ],
+  "copy373": [
+    "Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.",
+    "SOS alarm registered. The app initiates sending alerts to authorized recipients; check delivery on their devices, as network and permissions may affect it.",
+    "Alarma SOS registrada. La app inicia el envío de avisos a los destinatarios autorizados; verifica la recepción en sus dispositivos, ya que la red y los permisos pueden influir.",
+    "Alarme SOS enregistrée. L’application lance l’envoi des alertes aux destinataires autorisés ; vérifiez la réception sur leurs appareils, car le réseau et les autorisations peuvent l’affecter."
+  ],
+  "copy374": [
+    "Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.",
+    "No authorized SOS recipients: the alert will not reach other phones. In an emergency, call 112 where available.",
+    "No hay destinatarios SOS autorizados: el aviso no llegará a otros teléfonos. En una emergencia, llama al 112 donde esté disponible.",
+    "Aucun destinataire SOS autorisé : l’alerte n’atteindra pas d’autres téléphones. En cas d’urgence, appelez le 112 là où il est disponible."
+  ],
+  "copy375": [
+    "SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.",
+    "Quick SOS is available with the single ZYRO 360 plan at €2.99/month; free access for the authorized creator account. In an emergency, call 112 where available.",
+    "SOS rápido disponible con el plan único ZYRO 360 de 2,99 €/mes; acceso gratuito para la cuenta creadora autorizada. En una emergencia, llama al 112 donde esté disponible.",
+    "SOS rapide disponible avec l’offre unique ZYRO 360 à 2,99 €/mois ; accès gratuit pour le compte créateur autorisé. En cas d’urgence, appelez le 112 là où il est disponible."
+  ],
+  "copy376": [
+    "Richiesta accettata · puoi partire",
+    "Request accepted · you can leave",
+    "Solicitud aceptada · puedes salir",
+    "Demande acceptée · vous pouvez partir"
+  ],
+  "copy377": [
+    "Nessun destinatario ha accettato · annulla e riprova",
+    "No recipient accepted · cancel and retry",
+    "Ningún destinatario ha aceptado · cancela y reintenta",
+    "Aucun destinataire n’a accepté · annulez et réessayez"
+  ],
+  "copy378": [
+    "Orario scaduto · SOS creato",
+    "Deadline passed · SOS created",
+    "Hora vencida · SOS creado",
+    "Heure dépassée · SOS créé"
+  ],
+  "copy379": [
+    "Orario scaduto · SOS non attivato",
+    "Deadline passed · SOS not activated",
+    "Hora vencida · SOS no activado",
+    "Heure dépassée · SOS non activé"
+  ],
+  "copy380": [
+    "Accompagnami attivo",
+    "Accompany me active",
+    "Acompáñame activo",
+    "Accompagnez-moi actif"
+  ],
+  "copy381": [
+    "Chat di gruppo · accesso riservato",
+    "Group chat · restricted access",
+    "Chat de grupo · acceso restringido",
+    "Discussion de groupe · accès réservé"
+  ],
+  "copy382": [
+    "Chat riservata ai partecipanti",
+    "Chat restricted to participants",
+    "Chat reservado a los participantes",
+    "Discussion réservée aux participants"
+  ],
+  "copy383": [
+    "🚨 Movimento sospetto rilevato. Inserisci la password nella schermata di allarme.",
+    "🚨 Suspicious movement detected. Enter your password on the alarm screen.",
+    "🚨 Movimiento sospechoso detectado. Introduce tu contraseña en la pantalla de alarma.",
+    "🚨 Mouvement suspect détecté. Saisissez votre mot de passe sur l’écran d’alarme."
+  ],
+  "copy384": [
+    "Protezione attiva anche in background e a schermo spento. Monitoraggio Android in esecuzione.",
+    "Protection active in background and with screen off. Android monitoring running.",
+    "Protección activa en segundo plano y con la pantalla apagada. Supervisión Android en ejecución.",
+    "Protection active en arrière-plan et écran éteint. Surveillance Android en cours."
+  ],
+  "copy385": [
+    "Attivazione non confermata. Controlla le autorizzazioni e le impostazioni batteria.",
+    "Activation not confirmed. Check permissions and battery settings.",
+    "Activación no confirmada. Comprueba los permisos y los ajustes de batería.",
+    "Activation non confirmée. Vérifiez les autorisations et les paramètres de batterie."
+  ],
+  "copy386": [
+    "Protezione attiva con l’app aperta. Il monitoraggio può interrompersi quando l’app è in background.",
+    "Protection active while the app is open. Monitoring may stop when the app is in background.",
+    "Protección activa con la app abierta. La supervisión puede detenerse cuando la app está en segundo plano.",
+    "Protection active lorsque l’application est ouverte. La surveillance peut s’arrêter en arrière-plan."
+  ],
+  "copy387": [
+    "Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.",
+    "Protection disabled. Enable only when needed: monitoring uses battery and sensors.",
+    "Protección desactivada. Actívala solo cuando sea necesario: la supervisión usa batería y sensores.",
+    "Protection désactivée. Activez-la seulement si nécessaire : la surveillance utilise la batterie et les capteurs."
   ]
 };
