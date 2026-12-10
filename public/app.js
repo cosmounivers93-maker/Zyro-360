@@ -644,27 +644,26 @@ function renderAdminArchiveControls(){
  const count=(items,archived)=>items.filter(x=>Boolean(x.adminArchivedAt)===archived).length;
  setZyroTextIfChanged($('adminReportCount'),count(adminReportsCache,false));
  setZyroTextIfChanged($('adminUserCount'),count(adminUsersCache,false));
- $('adminRecoveryCount').textContent=String(adminRecoveryRequests.filter(r=>r.status==='pending').length);
+ setZyroTextIfChanged($('adminRecoveryCount'),adminRecoveryRequests.filter(r=>r.status==='pending').length);
  const recovery=adminTab==='recovery',support=adminTab==='support';
  const supportSection=$('zyroSupportStaff2100'),supportList=$('zyroSupportStaffList2100');
  if(supportSection)supportSection.hidden=!support;if(supportList)supportList.hidden=!support;
- if(support){$('adminArchiveToggle').hidden=false;$('adminArchiveToggle').setAttribute('aria-pressed',String(adminArchivedView));$('adminArchiveToggle').textContent=adminArchivedView?'Torna alle richieste aperte':'Assistenza archiviata ('+ZyroSupport2100.archiveCount()+')';$('adminArchiveAll').hidden=true;$('adminArchiveAll').disabled=true;$('adminReportsSection').hidden=true;$('adminUsersSection').hidden=true;$('adminRecoveryRequests').hidden=true;$('adminListHeading').textContent=adminArchivedView?'Assistenza · Casi conclusi':'Assistenza · Richieste aperte';return;}
- $('adminRecoveryCount').textContent=String(adminRecoveryRequests.filter(r=>r.status==='pending').length);
+ if(support){$('adminArchiveToggle').hidden=false;$('adminArchiveToggle').setAttribute('aria-pressed',String(adminArchivedView));setZyroTextIfChanged($('adminArchiveToggle'),adminArchivedView?'Torna alle richieste aperte':'Assistenza archiviata ('+ZyroSupport2100.archiveCount()+')');$('adminArchiveAll').hidden=true;$('adminArchiveAll').disabled=true;$('adminReportsSection').hidden=true;$('adminUsersSection').hidden=true;$('adminRecoveryRequests').hidden=true;setZyroTextIfChanged($('adminListHeading'),adminArchivedView?'Assistenza · Casi conclusi':'Assistenza · Richieste aperte');return;}
  $('adminReportsSection').hidden=adminTab!=='reports';$('adminUsersSection').hidden=adminTab!=='users';
  $('adminArchiveToggle').hidden=recovery;
  $('adminArchiveAll').hidden=recovery||adminArchivedView;
  if(recovery){
-  $('adminListHeading').textContent='Richieste di recupero credenziali';
+  setZyroTextIfChanged($('adminListHeading'),'Richieste di recupero credenziali');
   $('adminArchiveAll').disabled=true;
   return;
  }
  const selected=adminTab==='reports'?adminReportsCache:adminUsersCache;
  $('adminArchiveToggle').setAttribute('aria-pressed',String(adminArchivedView));
- $('adminArchiveToggle').textContent=adminArchivedView?'Torna ai casi aperti':'Casi archiviati ('+count(selected,true)+')';
- $('adminListHeading').textContent=(adminArchivedView?'Casi archiviati':'Da esaminare')+' · '+(adminTab==='reports'?'Segnalazioni':'Account registrati');
+ setZyroTextIfChanged($('adminArchiveToggle'),adminArchivedView?'Torna ai casi aperti':'Casi archiviati ('+count(selected,true)+')');
+ setZyroTextIfChanged($('adminListHeading'),(adminArchivedView?'Casi archiviati':'Da esaminare')+' · '+(adminTab==='reports'?'Segnalazioni':'Account registrati'));
  $('adminArchiveAll').hidden=adminArchivedView;
  $('adminArchiveAll').disabled=!adminLoaded||count(selected,false)===0;
- $('adminArchiveAll').textContent=adminTab==='reports'?'Chiudi e archivia tutte le segnalazioni':'Archivia tutte le schede account';
+ setZyroTextIfChanged($('adminArchiveAll'),adminTab==='reports'?'Chiudi e archivia tutte le segnalazioni':'Archivia tutte le schede account');
 }
 function renderAdminReports(){
  if(!current?.me?.isAdmin)return;
@@ -685,12 +684,15 @@ function renderAdminReports(){
 }
 function renderAdminRecoveryRequests(){
  const panel=$('adminRecoveryRequests');if(!panel)return;
- if(!current?.me?.isAdmin){panel.replaceChildren();panel.hidden=true;return;}
+ if(!current?.me?.isAdmin){if(panel.hasChildNodes())panel.replaceChildren();panel._zyroRecoveryRenderKey=null;panel.hidden=true;return;}
  panel.hidden=adminTab!=='recovery';
- if(panel.hidden){panel.replaceChildren();return;}
+ if(panel.hidden){if(panel.hasChildNodes())panel.replaceChildren();panel._zyroRecoveryRenderKey=null;return;}
  const list=adminRecoveryRequests;
+ const renderKey=JSON.stringify([current.me.id,current.me.isOwner,list]);
+ if(panel._zyroRecoveryRenderKey===renderKey&&panel.childElementCount)return;
  panel.innerHTML='<p class="setting-description">Richieste non verificate. Contatta esclusivamente il recapito registrato e verifica l’identità prima di generare un codice. Non chiedere mai password o PIN.</p>'+
  (list.length?list.map(r=>'<article class="zyro-admin-report"><div class="zyro-admin-report-top"><b>'+escapeHtml(r.name)+'</b><span>'+ (r.status==='code-issued'?'Codice emesso':'Da verificare')+'</span></div><p>'+escapeHtml(r.email)+'</p><p><strong>'+ (r.kind==='pin'?'Reimpostazione PIN':'Reimpostazione password')+'</strong> · '+escapeHtml(fmtAdminDate(r.at))+'</p>'+(r.status==='code-issued'?'<p>Scadenza codice: '+escapeHtml(fmtAdminDate(r.expiresAt))+'</p>':'<button type="button" class="btn btn-outline" data-recovery-user="'+escapeHtml(r.userId)+'" data-recovery-kind="'+escapeHtml(r.kind)+'">Verifica identità e genera codice</button>')+'</article>').join(''):'<p class="setting-description">Nessuna richiesta di recupero.</p>');
+ panel._zyroRecoveryRenderKey=renderKey;
  panel.querySelectorAll('[data-recovery-user]').forEach(b=>b.addEventListener('click',()=>action(async()=>{await adminRecoverCredential(b.dataset.recoveryUser,b.dataset.recoveryKind);await adminLoad();})));
 }
 function renderAdminLists(){renderAdminArchiveControls();renderAdminRecoveryRequests();if(adminTab==='reports')renderAdminReports();else if(adminTab==='users')renderAdminUsers();else if(adminTab==='support')ZyroSupport2100.renderStaff();}
@@ -1242,7 +1244,15 @@ function renderChatRooms(){
   // A direct circle has a 1:1 chat only; group circles and dedicated chat groups share a multi-member room.
   const circles=current.circles||[], contacts=uniqueContacts();
   const confirmed=verifiedChatOwner===current.me.id?(verifiedChatRooms||[]):[];
-  const hiddenRoom=(type,id)=>confirmed.some(room=>room.type===type&&room.id===id&&room.hidden===true);
+  // Index once per render rather than scanning the entire directory for each contact.
+  const roomKey=(type,id)=>type+':'+id;
+  const summariesByKey=new Map(),hiddenRooms=new Set();
+  for(const room of confirmed){
+    const key=roomKey(room.type,room.id);
+    if(!summariesByKey.has(key))summariesByKey.set(key,room);
+    if(room.hidden===true)hiddenRooms.add(key);
+  }
+  const hiddenRoom=(type,id)=>hiddenRooms.has(roomKey(type,id));
   const groups=circles.filter(c=>c.kind!=='direct'&&!hiddenRoom('circle',c.id));
   const directUsers=[...contacts].filter(u=>!hiddenRoom('direct',u.id));
   const knownGroups=new Set(groups.map(c=>c.id)), knownContacts=new Set(contacts.map(u=>u.id));
@@ -1262,10 +1272,11 @@ function renderChatRooms(){
   const sig=JSON.stringify([chatCategory,chatSearch,groups.map(c=>[c.id,c.name,c.kind,c.mine,c.members.length]),directUsers.map(u=>[u.id,u.name,u.avatar||'']),confirmed.map(r=>[r.type,r.id,r.hidden,r.preview,r.lastAt,r.unread])]);
   if(list._zyroSig===sig&&list.children.length)return;
   list._zyroSig=sig;
-  const matching=(name)=>String(name).toLocaleLowerCase('it').includes(chatSearch.toLocaleLowerCase('it'));
+  const normalizedSearch=chatSearch.toLocaleLowerCase('it');
+  const matching=(name)=>String(name).toLocaleLowerCase('it').includes(normalizedSearch);
   const rooms=[];
   const showCircle=(group)=>group.kind!=='direct'&&(chatCategory==='all'||chatCategory==='group'||chatCategory==='circle');
-  const summaryFor=(type,id)=>confirmed.find(room=>room.type===type&&room.id===id);
+  const summaryFor=(type,id)=>summariesByKey.get(roomKey(type,id));
   const roomCard=(type,id,name,icon,fallback)=>{
     const summary=summaryFor(type,id);
     const at=summary?.lastAt?new Date(summary.lastAt):null;
@@ -1367,7 +1378,7 @@ function voiceBubble2119(m){
  return '<div class="zv2119-bubble zv2121-player zv2122-player"><button type="button" class="zv2121-play" aria-label="Riproduci vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l12-7z" fill="currentColor"/></svg></button><div class="zv2121-track"><div class="zv2122-wave"><div class="zv2122-bars" aria-hidden="true">'+bars+'</div><input class="zv2121-seek" type="range" min="0" max="1000" value="0" aria-label="Posizione riproduzione" disabled></div><div class="zv2121-time"><span>0:00</span><span>—</span></div></div><audio preload="metadata" src="'+escapeHtml(src)+'"></audio></div>';
 }
 
-function renderSettings(){if(!current)return;const profileName=$('profileName');const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';const nameIcon=profileName.firstElementChild;if(profileName.textContent!==current.me.name||profileName.childElementCount!==(nameRole?1:0)||(nameRole&&!nameIcon?.classList.contains('zyro-name-role-'+nameRole))){profileName.textContent=current.me.name;if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}}setZyroTextIfChanged($('profileEmail'),current.me.email);const accessLabel=$('profileAccessLabel'),accessText=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale',accessRole=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(accessLabel.textContent!==accessText||accessLabel.dataset.role!==accessRole||accessLabel.childElementCount!==(current.me.isAdmin===true?1:0)){accessLabel.textContent=accessText;if(current.me.isAdmin===true){accessLabel.insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}}accessLabel.classList.toggle('zyro-role-chip',current.me.isAdmin===true);accessLabel.dataset.role=accessRole;$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;setZyroTextIfChanged($('pushButton'),current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate');const status=$('profileStorageStatus');if(status){setZyroTextIfChanged(status,current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.');status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
+function renderSettings(){if(!current)return;const profileName=$('profileName');const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';const nameIcon=profileName.firstElementChild;if(profileName.textContent!==current.me.name||profileName.childElementCount!==(nameRole?1:0)||(nameRole&&!nameIcon?.classList.contains('zyro-name-role-'+nameRole))){profileName.textContent=current.me.name;if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}}setZyroTextIfChanged($('profileEmail'),current.me.email);const accessLabel=$('profileAccessLabel'),accessText=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale',accessRole=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(accessLabel.textContent!==accessText||accessLabel.dataset.role!==accessRole||accessLabel.childElementCount!==(current.me.isAdmin===true?1:0)){accessLabel.textContent=accessText;if(current.me.isAdmin===true){accessLabel.insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}}accessLabel.classList.toggle('zyro-role-chip',current.me.isAdmin===true);if(accessLabel.dataset.role!==accessRole)accessLabel.dataset.role=accessRole;$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;setZyroTextIfChanged($('pushButton'),current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate');const status=$('profileStorageStatus');if(status){setZyroTextIfChanged(status,current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.');status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
 function renderPushTestContacts(){
   const select=$('pushTestRecipient'), button=$('pushTestButton');
   if(!select||!button)return;
@@ -5302,7 +5313,7 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
  async function poll(){render();if(!me()?.id||document.hidden||busy||Date.now()-last<20000)return;const account=me().id,e=epoch;last=Date.now();busy=true;try{const r=await api('/api/announcements2147');if(me()?.id===account&&e===epoch){data=Array.isArray(r.notices)?r.notices:[];render();}}catch{}finally{busy=false;}}
  const style=el('style');style.textContent='.zr2147-home-notice:not([hidden]){position:fixed;z-index:140;top:calc(100px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:480px;margin:auto;background:#f7f9ff;color:#293d68;border:1px solid #aebfe8;border-radius:20px;padding:14px;box-shadow:0 6px 25px #344c7533;box-sizing:border-box;max-height:42dvh;overflow:auto;pointer-events:auto}.zr2147-home-notice h3{margin:8px 0;color:#293d68}.zr2147-home-notice p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;color:#33496f}.zr2147-eyebrow{font-size:11px;letter-spacing:.08em;color:#5266a9}.zr2147-compose{display:grid;gap:12px}.zr2147-compose textarea{width:100%;box-sizing:border-box;resize:vertical}.zr2147-owner-menu[hidden],.zr2147-home-notice[hidden]{display:none!important}';
  document.head.append(style);
- setInterval(()=>{render();void poll();},1500);document.addEventListener('visibilitychange',()=>{last=0;void poll();});window.addEventListener('zyro:android-resume',()=>{last=0;void poll();});void poll();
+ setInterval(()=>{void poll();},1500);document.addEventListener('visibilitychange',()=>{last=0;void poll();});window.addEventListener('zyro:android-resume',()=>{last=0;void poll();});void poll();
 })();
 
 // Quick SOS copy only: the installed Android client injects this card after loading the web app.
