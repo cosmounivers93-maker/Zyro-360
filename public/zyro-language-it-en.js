@@ -118,7 +118,7 @@
  // Display-only source localization for new native renderers. No global prototype patches.
  function translatePhrase(value){
   const exact=dictionary.get(value);if(exact)return exact;
-  const count=/^(Inviti ricevuti|Collegamenti precedenti) · (\\d+)$/.exec(value);
+  const count=/^(Inviti ricevuti|Collegamenti precedenti) · (\d+)$/.exec(value);
   return count?dictionary.get(count[1])+' · '+count[2]:undefined;
  }
  // Read the canonical source only for legacy native label-based guards.
