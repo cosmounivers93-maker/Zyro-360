@@ -638,6 +638,223 @@ const rows={
     "Discover ZYRO 360",
     "Descubre ZYRO 360",
     "Découvrez ZYRO 360"
+  ],
+
+  "pick.enable": [
+    "Attiva Pick Pocket",
+    "Enable Pick Pocket",
+    "Activar Pick Pocket",
+    "Activer Pick Pocket"
+  ],
+  "pick.disable": [
+    "Disattiva Pick Pocket",
+    "Disable Pick Pocket",
+    "Desactivar Pick Pocket",
+    "Désactiver Pick Pocket"
+  ],
+  "pick.alarm": [
+    "🚨 Movimento sospetto rilevato. Inserisci la password nella schermata di allarme.",
+    "🚨 Suspicious movement detected. Enter your password on the alarm screen.",
+    "🚨 Movimiento sospechoso detectado. Introduce la contraseña en la pantalla de alarma.",
+    "🚨 Mouvement suspect détecté. Saisissez votre mot de passe sur l’écran d’alarme."
+  ],
+  "pick.background": [
+    "Protezione attiva anche in background e a schermo spento. Monitoraggio Android in esecuzione.",
+    "Protection active in the background and with the screen off. Android monitoring is running.",
+    "Protección activa en segundo plano y con la pantalla apagada. Monitorización de Android en ejecución.",
+    "Protection active en arrière-plan et écran éteint. Surveillance Android en cours."
+  ],
+  "pick.unconfirmed": [
+    "Attivazione non confermata. Controlla le autorizzazioni e le impostazioni batteria.",
+    "Activation not confirmed. Check permissions and battery settings.",
+    "Activación no confirmada. Comprueba los permisos y los ajustes de batería.",
+    "Activation non confirmée. Vérifiez les autorisations et les paramètres de batterie."
+  ],
+  "pick.foreground": [
+    "Protezione attiva con l’app aperta. Il monitoraggio può interrompersi quando l’app è in background.",
+    "Protection active while the app is open. Monitoring may stop when the app is in the background.",
+    "Protección activa con la aplicación abierta. La monitorización puede interrumpirse en segundo plano.",
+    "Protection active lorsque l’application est ouverte. La surveillance peut s’interrompre en arrière-plan."
+  ],
+  "pick.off": [
+    "Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.",
+    "Protection disabled. Enable only when needed: monitoring uses battery and sensors.",
+    "Protección desactivada. Actívala solo cuando sea necesario: la monitorización utiliza batería y sensores.",
+    "Protection désactivée. Activez-la uniquement si nécessaire : la surveillance utilise la batterie et les capteurs."
+  ],
+  "journey.accepted": [
+    "Richiesta accettata · puoi partire",
+    "Request accepted · you can leave",
+    "Solicitud aceptada · puedes salir",
+    "Demande acceptée · vous pouvez partir"
+  ],
+  "request.pending": [
+    "Richiesta inviata · in attesa di risposta",
+    "Request sent · awaiting response",
+    "Solicitud enviada · esperando respuesta",
+    "Demande envoyée · en attente de réponse"
+  ],
+  "journey.rejected": [
+    "Nessun destinatario ha accettato · annulla e riprova",
+    "No recipient accepted · cancel and try again",
+    "Ningún destinatario ha aceptado · cancela y vuelve a intentarlo",
+    "Aucun destinataire n’a accepté · annulez et réessayez"
+  ],
+  "journey.late.sos": [
+    "Orario scaduto · SOS creato",
+    "Deadline passed · SOS created",
+    "Plazo vencido · SOS creado",
+    "Délai dépassé · SOS créé"
+  ],
+  "journey.late.noSOS": [
+    "Orario scaduto · SOS non attivato",
+    "Deadline passed · SOS not activated",
+    "Plazo vencido · SOS no activado",
+    "Délai dépassé · SOS non activé"
+  ],
+  "journey.active": [
+    "Accompagnami attivo",
+    "Accompany Me active",
+    "Acompáñame activo",
+    "Accompagnez-moi actif"
+  ],
+  "checkin.late.sos": [
+    "Check-in scaduto · SOS automatico attivato",
+    "Check-in expired · automatic SOS activated",
+    "Check-in vencido · SOS automático activado",
+    "Check-in expiré · SOS automatique activé"
+  ],
+  "checkin.late.noSOS": [
+    "Check-in scaduto · SOS non attivato",
+    "Check-in expired · SOS not activated",
+    "Check-in vencido · SOS no activado",
+    "Check-in expiré · SOS non activé"
+  ],
+  "checkin.active": [
+    "Check-in attivo",
+    "Check-in active",
+    "Check-in activo",
+    "Check-in actif"
+  ],
+  "toast.sos.already": [
+    "SOS già attivo.",
+    "SOS already active.",
+    "SOS ya activo.",
+    "SOS déjà actif."
+  ],
+  "toast.sos.ended": [
+    "Allarme SOS terminato.",
+    "SOS alarm ended.",
+    "Alarma SOS finalizada.",
+    "Alarme SOS terminée."
+  ],
+  "toast.sos.noPush": [
+    "SOS registrato, ma il servizio notifiche non è disponibile. In emergenza chiama il 112.",
+    "SOS recorded, but the notification service is unavailable. In an emergency, call 112.",
+    "SOS registrado, pero el servicio de notificaciones no está disponible. En caso de emergencia, llama al 112.",
+    "SOS enregistré, mais le service de notification est indisponible. En cas d’urgence, appelez le 112."
+  ],
+  "toast.sos.noRecipients": [
+    "SOS attivo, ma non hai selezionato destinatari. Apri Persone invitate.",
+    "SOS active, but you have not selected recipients. Open Invited people.",
+    "SOS activo, pero no has seleccionado destinatarios. Abre Personas invitadas.",
+    "SOS actif, mais vous n’avez sélectionné aucun destinataire. Ouvrez Personnes invitées."
+  ],
+  "toast.sos.pushFailed": [
+    "SOS registrato, ma il servizio notifiche non ha accettato l’invio.",
+    "SOS recorded, but the notification service did not accept the send request.",
+    "SOS registrado, pero el servicio de notificaciones no ha aceptado el envío.",
+    "SOS enregistré, mais le service de notification n’a pas accepté l’envoi."
+  ],
+  "toast.pick.off": [
+    "Pick Pocket disattivata.",
+    "Pick Pocket disabled.",
+    "Pick Pocket desactivado.",
+    "Pick Pocket désactivé."
+  ],
+  "toast.pick.on": [
+    "Pick Pocket attivata. Muovi il telefono con prudenza: può generare falsi allarmi.",
+    "Pick Pocket enabled. Move the phone carefully: false alarms are possible.",
+    "Pick Pocket activado. Mueve el teléfono con cuidado: puede generar falsas alarmas.",
+    "Pick Pocket activé. Manipulez le téléphone avec prudence : de fausses alertes sont possibles."
+  ],
+  "toast.pick.ended": [
+    "Allarme antifurto terminato dal proprietario.",
+    "Anti-theft alarm ended by the owner.",
+    "Alarma antirrobo finalizada por el propietario.",
+    "Alarme antivol arrêtée par le propriétaire."
+  ],
+  "toast.siren": [
+    "Sirena attiva per 2 secondi. Nessun avviso inviato.",
+    "Siren active for 2 seconds. No alert sent.",
+    "Sirena activa durante 2 segundos. No se ha enviado ninguna alerta.",
+    "Sirène active pendant 2 secondes. Aucune alerte envoyée."
+  ],
+  "toast.photo": [
+    "Foto profilo aggiornata.",
+    "Profile photo updated.",
+    "Foto de perfil actualizada.",
+    "Photo de profil mise à jour."
+  ],
+  "toast.name": [
+    "Nome aggiornato.",
+    "Name updated.",
+    "Nombre actualizado.",
+    "Nom mis à jour."
+  ],
+  "toast.circle.left": [
+    "Hai lasciato la cerchia.",
+    "You left the circle.",
+    "Has salido del círculo.",
+    "Vous avez quitté le cercle."
+  ],
+  "toast.circle.deleted": [
+    "Cerchia eliminata.",
+    "Circle deleted.",
+    "Círculo eliminado.",
+    "Cercle supprimé."
+  ],
+  "toast.request.cancelled": [
+    "Richiesta annullata.",
+    "Request cancelled.",
+    "Solicitud cancelada.",
+    "Demande annulée."
+  ],
+  "sos.description": [
+    "Prepara la lista dei destinatari. L’invio SOS rapido richiede l’abbonamento unico ZYRO 360 attivo; il GPS può essere condiviso solo con i destinatari durante l’allarme.",
+    "Prepare your recipient list. Quick SOS requires an active ZYRO 360 subscription; GPS may be shared only with recipients during the alarm.",
+    "Prepara la lista de destinatarios. El SOS rápido requiere una suscripción ZYRO 360 activa; el GPS solo puede compartirse con los destinatarios durante la alarma.",
+    "Préparez la liste des destinataires. Le SOS rapide nécessite un abonnement ZYRO 360 actif ; le GPS ne peut être partagé qu’avec les destinataires pendant l’alarme."
+  ],
+  "checkin.description": [
+    "Imposta un orario entro cui premere «Tutto bene». Se non confermi entro la scadenza, il server tenta un SOS automatico ai contatti selezionati e autorizzati. Dopo la conferma ogni destinatario può rimuovere la scheda conclusa con la X accanto al nickname. La mancata risposta non dimostra da sola un’emergenza.",
+    "Set a time by which to press “I'm OK”. If you do not confirm by the deadline, the server attempts an automatic SOS to selected and authorized contacts. After confirmation each recipient can remove the completed card with the X next to the nickname. Failure to respond alone does not establish an emergency.",
+    "Establece una hora límite para pulsar «Todo bien». Si no confirmas a tiempo, el servidor intenta enviar un SOS automático a los contactos seleccionados y autorizados. Tras confirmar, cada destinatario puede quitar la tarjeta finalizada con la X junto al nombre. La falta de respuesta por sí sola no demuestra una emergencia.",
+    "Fixez une heure limite pour appuyer sur « Tout va bien ». Sans confirmation avant l’échéance, le serveur tente d’envoyer un SOS automatique aux contacts sélectionnés et autorisés. Après confirmation, chaque destinataire peut retirer la fiche terminée avec le X à côté du pseudo. L’absence de réponse ne prouve pas à elle seule une urgence."
+  ],
+  "checkin.recipients": [
+    "Chi deve ricevere il SOS se non confermi?",
+    "Who should receive the SOS if you don't confirm?",
+    "¿Quién debe recibir el SOS si no confirmas?",
+    "Qui doit recevoir le SOS si vous ne confirmez pas ?"
+  ],
+  "checkin.note": [
+    "Prima abilita questi contatti alla ricezione SOS in Profilo → Persone invitate. La protezione automatica richiede notifiche configurate e un server sempre attivo.",
+    "First authorize these contacts to receive SOS in Profile → Invited people. Automatic protection requires configured notifications and an always-on server.",
+    "Primero autoriza a estos contactos a recibir SOS en Perfil → Personas invitadas. La protección automática requiere notificaciones configuradas y un servidor siempre activo.",
+    "Autorisez d’abord ces contacts à recevoir les SOS dans Profil → Personnes invitées. La protection automatique nécessite des notifications configurées et un serveur toujours actif."
+  ],
+  "journey.recipients": [
+    "Chi può seguire il tuo percorso?",
+    "Who can follow your journey?",
+    "¿Quién puede seguir tu trayecto?",
+    "Qui peut suivre votre trajet ?"
+  ],
+  "journey.deadline": [
+    "Per il controllo alla scadenza scegli data e ora (almeno 5 minuti da adesso, anche nei mesi successivi). Se l’arrivo non è stato confermato o rilevato dal GPS, il server tenterà un SOS automatico. Servono database persistente, notifiche configurate e server sempre attivo. Il GPS può non funzionare in background; l’avviso non sostituisce il 112.",
+    "For the deadline check, choose a date and time (at least 5 minutes from now, including future months). If arrival has not been confirmed or detected by GPS, the server will attempt an automatic SOS. A persistent database, configured notifications and an always-on server are required. GPS may not work in the background; the alert does not replace 112.",
+    "Para el control al vencimiento, elige fecha y hora (al menos 5 minutos desde ahora, incluso en meses posteriores). Si la llegada no se ha confirmado ni detectado por GPS, el servidor intentará un SOS automático. Se necesitan una base de datos persistente, notificaciones configuradas y un servidor siempre activo. El GPS puede no funcionar en segundo plano; el aviso no sustituye al 112.",
+    "Pour le contrôle à l’échéance, choisissez une date et une heure (au moins 5 minutes à partir de maintenant, y compris les mois suivants). Si l’arrivée n’a pas été confirmée ni détectée par GPS, le serveur tentera un SOS automatique. Une base de données persistante, des notifications configurées et un serveur toujours actif sont nécessaires. Le GPS peut ne pas fonctionner en arrière-plan ; l’alerte ne remplace pas le 112."
   ]
 };
 export function translate(key,locale='it'){
