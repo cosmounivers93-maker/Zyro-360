@@ -14,6 +14,8 @@ test('language choices keep existing controls, classes, photos and messages inta
  w.showProfileSettingsPane=name=>{d.getElementById('profileSettingsDrawer').dataset.section=name;};
  const nav=d.querySelector('.bottom-nav'),avatar=d.querySelector('#profileAvatar'),profileMore=d.querySelector('#profileMore');
  let clicks=0;profileMore.addEventListener('click',()=>clicks++);
+ const originalAvatarBackground=avatar.style.backgroundImage;
+ assert.match(originalAvatarBackground,/photo\.jpg/);
  w.eval(source);
  d.querySelector('[data-settings-target="language"]').click();
  for(const [code,label,circle,connected] of [['en','Additional settings','Circles','Connected'],['es','Ajustes adicionales','Círculos','Conectado'],['fr','Paramètres supplémentaires','Cercles','Connecté'],['it','Impostazioni aggiuntive','Cerchie','Collegato']]){
@@ -25,7 +27,7 @@ test('language choices keep existing controls, classes, photos and messages inta
    assert.equal(d.documentElement.lang,'it');
    assert.equal(d.documentElement.dataset.theme,'dark');
    assert.equal(d.querySelector('#profileAvatar'),avatar);
-   assert.equal(avatar.style.backgroundImage,'url(photo.jpg)');
+   assert.equal(avatar.style.backgroundImage,originalAvatarBackground);
    assert.equal(d.querySelector('#chatMessages p').textContent,'Lingua');
    assert.equal(nav.children[0].className,'nav-item active');
    profileMore.click();
