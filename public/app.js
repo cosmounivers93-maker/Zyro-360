@@ -477,10 +477,10 @@ function setState(data){
 // Admin UI is only an interface. Every admin endpoint separately verifies the owner's server-side user ID.
 function renderAdminAccess(){
  const admin=Boolean(current?.me?.isAdmin), owner=current?.me?.isOwner===true || current?.me?.creatorPremium===true;
- const panel=$('zyroAdminPanel');panel.dataset.adminRole=owner?'owner':admin?'delegate':'user';
+ const panel=$('zyroAdminPanel'),adminRole=owner?'owner':admin?'delegate':'user';if(panel.dataset.adminRole!==adminRole)panel.dataset.adminRole=adminRole;
  if(current?.me?.isOwner!==true||zyroSubscriptionOwner2095&&zyroSubscriptionOwner2095!==current.me.id)clearCreatorSubscriptions2095();
- const role=$('zyroAdminRole');if(role){role.textContent=owner?'CREATORE · ADMIN':'ADMIN DELEGATO';role.hidden=!admin;}
- const access=$('zyroAdminAccess');if(access)access.textContent=owner?'Gestione completa · nomina e revoca ADMIN · regali Premium':'Moderazione e dati account · ruoli e regali Premium riservati al creatore';
+ const role=$('zyroAdminRole');if(role){setZyroTextIfChanged(role,owner?'CREATORE · ADMIN':'ADMIN DELEGATO');if(role.hidden===admin)role.hidden=!admin;}
+ const access=$('zyroAdminAccess');setZyroTextIfChanged(access,owner?'Gestione completa · nomina e revoca ADMIN · regali Premium':'Moderazione e dati account · ruoli e regali Premium riservati al creatore');
  $('zyroAdminPanel').classList.toggle('hidden',!admin);
  setZyroTextIfChanged($('myAccountId'),current?.me?.profileId||'');
  const adminMenu=$('reportMenuItem');
@@ -575,6 +575,10 @@ function renderCreatorSubscriptions2095(){
  let section=$('zyroCreatorSubscriptions2095');
  if(!section){section=document.createElement('section');section.id='zyroCreatorSubscriptions2095';section.className='zyro-creator-subs';root.append(section);}
  const data=zyroSubscriptionList2095;
+ // Keep the existing buttons, IP status and layout when the displayed data has not changed.
+ const renderKey=JSON.stringify([me.id,zyroSubscriptionOpen2095,zyroSubscriptionOpen2095?data:data?.count??null]);
+ if(section._zyroAdminRenderKey===renderKey&&section.childElementCount)return;
+ section._zyroAdminRenderKey=renderKey;
  section.replaceChildren();
  const button=document.createElement('button');button.type='button';button.className='zyro-creator-subs-toggle';
  button.setAttribute('aria-expanded',String(zyroSubscriptionOpen2095));
@@ -624,17 +628,22 @@ function renderAdminOverview(data){
   ['Segnalazioni aperte',data.reportsToReview],['Account sospesi',data.suspended],
   ['Accesso a vita',data.lifetimeGifts]
  ];
- root.innerHTML='<h3>Centro di controllo</h3><div class="zyro-admin-overview-grid">'+
-  metrics.map(([label,value])=>'<div class="zyro-admin-stat"><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(label)+'</small></div>').join('')+
-  '</div>';
+ // Keep the dashboard DOM stable during live refreshes and scrolling.
+ let grid=root.querySelector(':scope > .zyro-admin-overview-grid');
+ if(!grid||grid.children.length!==metrics.length){
+  root.innerHTML='<h3>Centro di controllo</h3><div class="zyro-admin-overview-grid">'+
+   metrics.map(([label,value])=>'<div class="zyro-admin-stat"><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(label)+'</small></div>').join('')+'</div>';
+ }else{
+  metrics.forEach(([label,value],i)=>{const card=grid.children[i];setZyroTextIfChanged(card.querySelector('strong'),value??'');setZyroTextIfChanged(card.querySelector('small'),label);});
+ }
  renderCreatorSubscriptions2095();
  if(current.me.isOwner===true)void loadCreatorSubscriptions2095();
 }
 function renderAdminArchiveControls(){
  if(!current?.me?.isAdmin)return;
  const count=(items,archived)=>items.filter(x=>Boolean(x.adminArchivedAt)===archived).length;
- $('adminReportCount').textContent=String(count(adminReportsCache,false));
- $('adminUserCount').textContent=String(count(adminUsersCache,false));
+ setZyroTextIfChanged($('adminReportCount'),count(adminReportsCache,false));
+ setZyroTextIfChanged($('adminUserCount'),count(adminUsersCache,false));
  $('adminRecoveryCount').textContent=String(adminRecoveryRequests.filter(r=>r.status==='pending').length);
  const recovery=adminTab==='recovery',support=adminTab==='support';
  const supportSection=$('zyroSupportStaff2100'),supportList=$('zyroSupportStaffList2100');
@@ -704,7 +713,8 @@ async function adminLoadOnce(){
   creatorIpBans2161=current.me.isOwner===true?(data.registrationIpBans||[]):[];
   adminUsersCache=data.users||[];adminReportsCache=data.reports||[];adminRecoveryRequests=data.recoveryRequests||[];adminLoaded=true;
   renderAdminLists();
-  $('adminAudit').innerHTML=(data.audit||[]).map(a=>`<p><b>${escapeHtml(a.kind)}</b> · ${escapeHtml(a.for||'')} · ${escapeHtml(fmtAdminDate(a.at))}</p>`).join('')||'<p>Nessuna azione registrata.</p>';
+  const auditMarkup=(data.audit||[]).map(a=>`<p><b>${escapeHtml(a.kind)}</b> · ${escapeHtml(a.for||'')} · ${escapeHtml(fmtAdminDate(a.at))}</p>`).join('')||'<p>Nessuna azione registrata.</p>';
+  const audit=$('adminAudit');if(audit.innerHTML!==auditMarkup)audit.innerHTML=auditMarkup;
   $('adminStatus').textContent=`${adminUsersCache.length} account registrati. Dati aggiornati alle ${new Date().toLocaleTimeString('it-IT')}. Accesso riservato agli amministratori autorizzati.`;
   try{
    const summary=await api('/api/admin/overview',{signal:controller.signal});
