@@ -247,6 +247,397 @@ const rows={
     "Open additional settings",
     "Abrir ajustes adicionales",
     "Ouvrir les paramètres supplémentaires"
+  ],
+
+  "circles.heading": [
+    "Le tue cerchie",
+    "Your circles",
+    "Tus círculos",
+    "Vos cercles"
+  ],
+  "circles.eyebrow": [
+    "LE PERSONE DI CUI TI FIDI",
+    "PEOPLE YOU TRUST",
+    "PERSONAS DE CONFIANZA",
+    "VOS PERSONNES DE CONFIANCE"
+  ],
+  "circles.description": [
+    "Crea un gruppo privato, invita amici e familiari e decidi con chi condividere la posizione.",
+    "Create a private group, invite friends and family and choose who can see your location.",
+    "Crea un grupo privado, invita a amigos y familiares y decide con quién compartir tu ubicación.",
+    "Créez un groupe privé, invitez vos proches et choisissez avec qui partager votre position."
+  ],
+  "circles.create": [
+    "Crea una cerchia di gruppo",
+    "Create a group circle",
+    "Crea un círculo de grupo",
+    "Créer un cercle de groupe"
+  ],
+  "circles.create.detail": [
+    "Uno spazio comune per famiglia e amici: mappa, chat e autorizzazioni condivise.",
+    "A shared space for family and friends: map, chat and shared permissions.",
+    "Un espacio común para familiares y amigos: mapa, chat y permisos compartidos.",
+    "Un espace commun pour vos proches : carte, discussions et autorisations partagées."
+  ],
+  "circles.name": [
+    "Nome della cerchia di gruppo",
+    "Group circle name",
+    "Nombre del círculo de grupo",
+    "Nom du cercle de groupe"
+  ],
+  "circles.create.button": [
+    "Crea",
+    "Create",
+    "Crear",
+    "Créer"
+  ],
+  "circles.mode": [
+    "Come vuoi collegarti?",
+    "How do you want to connect?",
+    "¿Cómo quieres conectar?",
+    "Comment souhaitez-vous vous connecter ?"
+  ],
+  "circles.destination": [
+    "Cerchia di destinazione",
+    "Destination circle",
+    "Círculo de destino",
+    "Cercle de destination"
+  ],
+  "circles.recipient": [
+    "ID pubblico del destinatario",
+    "Recipient's public ID",
+    "ID público del destinatario",
+    "Identifiant public du destinataire"
+  ],
+  "circles.send": [
+    "Invia richiesta",
+    "Send request",
+    "Enviar solicitud",
+    "Envoyer la demande"
+  ],
+  "circles.join": [
+    "Entra in una cerchia di gruppo",
+    "Join a group circle",
+    "Únete a un círculo de grupo",
+    "Rejoindre un cercle de groupe"
+  ],
+  "circles.code": [
+    "Codice della cerchia ricevuto",
+    "Received circle code",
+    "Código del círculo recibido",
+    "Code de cercle reçu"
+  ],
+  "circles.copy": [
+    "Copia codice",
+    "Copy code",
+    "Copiar código",
+    "Copier le code"
+  ],
+  "circles.share": [
+    "Condividi",
+    "Share",
+    "Compartir",
+    "Partager"
+  ],
+  "circles.revoke": [
+    "Revoca codice",
+    "Revoke code",
+    "Revocar código",
+    "Révoquer le code"
+  ],
+  "modes.title": [
+    "Modalità",
+    "Modes",
+    "Modos",
+    "Modes"
+  ],
+  "modes.eyebrow": [
+    "PROTEZIONE PERSONALIZZATA",
+    "PERSONALIZED PROTECTION",
+    "PROTECCIÓN PERSONALIZADA",
+    "PROTECTION PERSONNALISÉE"
+  ],
+  "modes.description": [
+    "Tutte le protezioni e i contatti d'emergenza in un unico posto.",
+    "All protections and emergency contacts in one place.",
+    "Todas las protecciones y contactos de emergencia en un solo lugar.",
+    "Toutes les protections et les contacts d’urgence au même endroit."
+  ],
+  "modes.sos.contacts": [
+    "Contatti",
+    "Contacts",
+    "Contactos",
+    "Contacts"
+  ],
+  "modes.pick.detail": [
+    "Antifurto",
+    "Anti-theft",
+    "Antirrobo",
+    "Antivol"
+  ],
+  "modes.journey": [
+    "Accompagnami",
+    "Accompany me",
+    "Acompáñame",
+    "Accompagnez-moi"
+  ],
+  "modes.journey.detail": [
+    "Percorso",
+    "Journey",
+    "Trayecto",
+    "Trajet"
+  ],
+  "modes.checkin.detail": [
+    "Conferma",
+    "Confirm",
+    "Confirmar",
+    "Confirmation"
+  ],
+  "sos.recipients": [
+    "Destinatari SOS",
+    "SOS recipients",
+    "Destinatarios SOS",
+    "Destinataires SOS"
+  ],
+  "sos.save": [
+    "Salva destinatari SOS",
+    "Save SOS recipients",
+    "Guardar destinatarios SOS",
+    "Enregistrer les destinataires SOS"
+  ],
+  "pick.heading": [
+    "Modalità Pick Pocket",
+    "Pick Pocket mode",
+    "Modo Pick Pocket",
+    "Mode Pick Pocket"
+  ],
+  "pick.description": [
+    "Rileva uno strappo brusco con i sensori del telefono e prova ad avviare una sirena.",
+    "Detects a sudden movement using phone sensors and attempts to sound a siren.",
+    "Detecta un tirón brusco mediante los sensores del teléfono e intenta activar una sirena.",
+    "Détecte un mouvement brusque grâce aux capteurs du téléphone et tente de déclencher une sirène."
+  ],
+  "pick.test": [
+    "Ascolta la sirena",
+    "Listen to the siren",
+    "Escuchar la sirena",
+    "Écouter la sirène"
+  ],
+  "pick.sensitivity": [
+    "Sensibilità ai movimenti",
+    "Motion sensitivity",
+    "Sensibilidad al movimiento",
+    "Sensibilité aux mouvements"
+  ],
+  "pick.normal": [
+    "Normale (consigliata)",
+    "Normal (recommended)",
+    "Normal (recomendada)",
+    "Normale (recommandée)"
+  ],
+  "pick.high": [
+    "Alta · più falsi allarmi",
+    "High · more false alarms",
+    "Alta · más falsas alarmas",
+    "Élevée · plus de fausses alertes"
+  ],
+  "pick.ultra": [
+    "Molto alta · può aumentare i falsi allarmi",
+    "Very high · may increase false alarms",
+    "Muy alta · puede aumentar las falsas alarmas",
+    "Très élevée · peut augmenter les fausses alertes"
+  ],
+  "journey.heading": [
+    "Accompagnami",
+    "Accompany me",
+    "Acompáñame",
+    "Accompagnez-moi"
+  ],
+  "journey.description": [
+    "Invia una richiesta in chat. Quando almeno un contatto accetta, avvia Accompagnami. Puoi confermare l’arrivo o annullare in qualsiasi momento.",
+    "Send a request in chat. When at least one contact accepts, start Accompany Me. You can confirm arrival or cancel at any time.",
+    "Envía una solicitud en el chat. Cuando al menos un contacto acepte, inicia Acompáñame. Puedes confirmar la llegada o cancelar en cualquier momento.",
+    "Envoyez une demande dans la discussion. Lorsqu’au moins un contact accepte, lancez Accompagnez-moi. Vous pouvez confirmer l’arrivée ou annuler à tout moment."
+  ],
+  "journey.arrived": [
+    "Destinazione raggiunta",
+    "Destination reached",
+    "Destino alcanzado",
+    "Destination atteinte"
+  ],
+  "journey.cancel": [
+    "Annulla",
+    "Cancel",
+    "Cancelar",
+    "Annuler"
+  ],
+  "journey.confirm": [
+    "Conferma percorso",
+    "Confirm route",
+    "Confirmar ruta",
+    "Confirmer le trajet"
+  ],
+  "journey.gpsconfirm": [
+    "Conferma posizione attuale",
+    "Confirm current location",
+    "Confirmar ubicación actual",
+    "Confirmer la position actuelle"
+  ],
+  "journey.map": [
+    "Verifica sulla mappa",
+    "Check on map",
+    "Verificar en el mapa",
+    "Vérifier sur la carte"
+  ],
+  "journey.send": [
+    "Manda richiesta",
+    "Send request",
+    "Enviar solicitud",
+    "Envoyer la demande"
+  ],
+  "checkin.heading": [
+    "Check-in intelligente",
+    "Smart check-in",
+    "Check-in inteligente",
+    "Check-in intelligent"
+  ],
+  "checkin.start": [
+    "Imposta check-in",
+    "Set check-in",
+    "Configurar check-in",
+    "Configurer le check-in"
+  ],
+  "checkin.confirm": [
+    "✓ Tutto bene",
+    "✓ I'm OK",
+    "✓ Todo bien",
+    "✓ Tout va bien"
+  ],
+  "checkin.cancel": [
+    "Annulla",
+    "Cancel",
+    "Cancelar",
+    "Annuler"
+  ],
+  "chat.eyebrow": [
+    "I TUOI MESSAGGI",
+    "YOUR MESSAGES",
+    "TUS MENSAJES",
+    "VOS MESSAGES"
+  ],
+  "chat.title": [
+    "Conversazioni",
+    "Conversations",
+    "Conversaciones",
+    "Conversations"
+  ],
+  "chat.all": [
+    "Tutte",
+    "All",
+    "Todas",
+    "Toutes"
+  ],
+  "chat.direct": [
+    "Chat singole",
+    "Private chats",
+    "Chats individuales",
+    "Discussions privées"
+  ],
+  "chat.group": [
+    "Chat di gruppo",
+    "Group chats",
+    "Chats de grupo",
+    "Discussions de groupe"
+  ],
+  "chat.description": [
+    "Le chat private e di gruppo compaiono quando entri in una cerchia.",
+    "Private and group chats appear when you join a circle.",
+    "Los chats privados y de grupo aparecen al unirte a un círculo.",
+    "Les discussions privées et de groupe apparaissent lorsque vous rejoignez un cercle."
+  ],
+  "chat.footnote": [
+    "Le tue chat private e di gruppo, sempre qui.",
+    "Your private and group chats, always here.",
+    "Tus chats privados y de grupo, siempre aquí.",
+    "Vos discussions privées et de groupe, toujours ici."
+  ],
+  "profile.heading": [
+    "Il tuo profilo",
+    "Your profile",
+    "Tu perfil",
+    "Votre profil"
+  ],
+  "profile.eyebrow": [
+    "IL TUO ACCOUNT",
+    "YOUR ACCOUNT",
+    "TU CUENTA",
+    "VOTRE COMPTE"
+  ],
+  "profile.description": [
+    "La tua identità, protetta e riconoscibile da chi ami.",
+    "Your identity, protected and recognizable to your loved ones.",
+    "Tu identidad, protegida y reconocible para tus seres queridos.",
+    "Votre identité, protégée et reconnaissable par vos proches."
+  ],
+  "profile.photo": [
+    "La tua immagine",
+    "Your picture",
+    "Tu imagen",
+    "Votre photo"
+  ],
+  "profile.photo.detail": [
+    "Un volto familiare per chi fa parte della tua cerchia.",
+    "A familiar face for the people in your circle.",
+    "Un rostro familiar para las personas de tu círculo.",
+    "Un visage familier pour les membres de votre cercle."
+  ],
+  "profile.gallery": [
+    "Scegli dalla galleria",
+    "Choose from gallery",
+    "Elegir de la galería",
+    "Choisir dans la galerie"
+  ],
+  "profile.gallery.detail": [
+    "Le tue foto preferite",
+    "Your favorite photos",
+    "Tus fotos favoritas",
+    "Vos photos préférées"
+  ],
+  "profile.remove": [
+    "Rimuovi la foto attuale",
+    "Remove current picture",
+    "Eliminar foto actual",
+    "Supprimer la photo actuelle"
+  ],
+  "profile.photo.privacy": [
+    "Solo le persone delle tue cerchie vedranno questa foto.",
+    "Only people in your circles can see this photo.",
+    "Solo las personas de tus círculos verán esta foto.",
+    "Seules les personnes de vos cercles verront cette photo."
+  ],
+  "profile.copy": [
+    "Copia ID profilo",
+    "Copy profile ID",
+    "Copiar ID de perfil",
+    "Copier l’identifiant du profil"
+  ],
+  "profile.report": [
+    "Invia segnalazione",
+    "Submit report",
+    "Enviar denuncia",
+    "Envoyer le signalement"
+  ],
+  "profile.logout": [
+    "Esci dal mio account",
+    "Sign out of my account",
+    "Cerrar sesión en mi cuenta",
+    "Me déconnecter"
+  ],
+  "profile.guide": [
+    "Scopri ZYRO 360",
+    "Discover ZYRO 360",
+    "Descubre ZYRO 360",
+    "Découvrez ZYRO 360"
   ]
 };
 export function translate(key,locale='it'){
