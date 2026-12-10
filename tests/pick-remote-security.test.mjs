@@ -20,7 +20,7 @@ test('only explicit alert recipients with consent can request a command',()=>{
  assert.match(p,/req\.user\.id===ownerId/);
  assert.match(p,/!sharedCircle\(ownerId,req\.user\.id\)/);
  assert.match(p,/owner\.pickRemoteEnabled!==true/);
- assert.match(p,/remoteAccessFor\(owner,req\.user\.id\)\[action\]/);
+ assert.match(p,/remoteAccessFor\(owner,req\.user\.id,alert\)\[action\]/);
  assert.match(p,/alert\.kind!=='pickpocket'/);
  assert.match(p,/alert\.recipients\?\.includes\(req\.user\.id\)/);
  assert.match(p,/entries\.length!==1/);
@@ -37,7 +37,7 @@ test('server verifies commands on consumption and prevents replay',()=>{
  assert.match(p,/command\.expiresAt>now\(\)/);
  assert.match(p,/alert\.id===command\.alertId/);
  assert.match(p,/familyActive\(req\.user\)/);
- assert.match(p,/remoteAccessFor\(req\.user,command\.by\)\[command\.action\]/);
+ assert.match(p,/remoteAccessFor\(req\.user,command\.by,alert\)\[command\.action\]/);
  assert.match(p,/alert\.recipients\?\.includes\(command\.by\)/);
 });
 test('alarm closure revokes pending remote commands',()=>{
