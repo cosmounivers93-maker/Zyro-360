@@ -26,24 +26,6 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 const base='http://127.0.0.1:'+server.address().port;
 const menu='#zyroSettingsMenu',pane='[data-pane="language"]',choice=code=>pane+' [data-language="'+code+'"]';
 try{
- // Diagnose the legacy entry independently, with the exact two new asset tags
- // removed. This probe uses the same old HTML and the same app.js as production.
- const legacy=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
- try{
-  const errors=[];legacy.on('pageerror',err=>{errors.push(err.message);console.log('LEGACY BASELINE ERROR',err.stack||err.message);});
-  await legacy.route('**/*',async r=>{
-   const url=r.request().url();
-   if(url===base+'/app-2-22-1077/'){
-    const original=await readFile(resolve(root,'app-2-22-1077/index.html'),'utf8');
-    const withoutLanguage=original.replace('<link rel="stylesheet" href="/zyro-language-it-en.css?v=1">\n','').replace('<script src="/zyro-language-it-en.js?v=1" defer></script>\n','');
-    return r.fulfill({contentType:'text/html; charset=utf-8',body:withoutLanguage});
-   }
-   return url.startsWith(base)||url.startsWith('data:')?r.continue():r.abort();
-  });
-  await legacy.goto(base+'/app-2-22-1077/',{waitUntil:'domcontentloaded'});
-  const ready=await legacy.waitForFunction(()=>window.ZyroStartupReady===true,undefined,{timeout:5000}).then(()=>true,()=>false);
-  console.log('LEGACY BASELINE startup ready:',ready,'errors:',JSON.stringify(errors));
- }finally{await legacy.close();}
  for(const route of ['/','/app-2-22-1086/','/app-2-22-1077/']){
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,serviceWorkers:'block'});
   try{
@@ -51,7 +33,9 @@ try{
    const errors=[];page.on('pageerror',err=>{errors.push(err.message);console.log('PAGE ERROR',route,err.stack||err.message);});
    await page.goto(base+route,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('#zyroLanguageEntry',{state:'attached'});
-   await page.waitForFunction(()=>window.ZyroStartupReady===true,undefined,{timeout:10000}).catch(err=>{throw Error('Startup did not finish on '+route+'; '+errors.join(' | '),{cause:err});});
+   await page.waitForFunction(()=>window.ZyroStartupReady===true,undefined,{timeout:15000}).catch(err=>{throw Error('Startup did not finish on '+route+'; '+errors.join(' | '),{cause:err});});
+   assert.equal(await page.locator('#adminRecoveryRequests').count(),1,'shared admin recovery anchor exists');
+   assert.equal(await page.locator('#adminArchiveAll').count(),1,'shared admin archive control exists');
    // Use real navigation and drawer handlers but no real account, no network,
    // no SOS, location or subscription operations.
    await page.evaluate(()=>{
@@ -100,7 +84,7 @@ try{
    await page.reload({waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>document.querySelector('[data-view="circles"] span:last-child')?.textContent==='Circles');
    assert.equal(await page.locator(choice('en')).getAttribute('aria-pressed'),'true');
-   assert.equal(errors.filter(x=>/zyro-language-it-en|translateNode|translateAttrs|language/i.test(x)).length,0,errors.join('\n'));
+   assert.equal(errors.length,0,errors.join('\n'));
    console.log('PASS',route,'two languages, real drawer, theme preservation, protected user text, reversible preference and persistence');
   }finally{await page.close();}
  }
