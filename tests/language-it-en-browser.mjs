@@ -44,6 +44,13 @@ try{
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('profileName').textContent='Cerchie';
     document.getElementById('chatMessages').innerHTML='<p id="languageTestMessage">Cerchie</p>';
+    // Replicate actual Android-generated presentation classes from release assets.
+    const add=(parent,html)=>document.querySelector(parent).insertAdjacentHTML('beforeend',html);
+    add('#circlesView','<div class="zyro1104-quick" id="localeNativeCircle"><button><span>Crea gruppo</span></button><button><span>Invita persona</span></button></div><h2 class="zyro1104-title">Le tue cerchie attive</h2><details class="zyro1104-disclosure"><summary>Inviti ricevuti · 3</summary></details>');
+    add('#circlesList','<article class="circle-card" id="localeNativeContact"><strong class="zyro1116-name">Chat privata</strong><small class="zyro1116-private-label">Collegamento privato</small><span class="status-chip">Attiva</span><div class="zyro1104-card-controls"><button>Chat privata</button></div></article>');
+    add('#liveMap','<button class="zyro-trip-trigger" id="localeNativeRoute"><strong>Calcola percorso</strong><small>Distanza e tempo di arrivo</small></button>');
+    add('#settingsView','<button id="zyroAskProfile1112"><strong>Parla con Zyro</strong><small>Domande e segnalazioni · per tutti</small></button>');
+    add('#modesView','<span data-zyro-i18n-native="1" id="localeNativeOwned">SOS e destinatari</span>');
     showView('settings');
    });
    await page.locator('#profileMore').click();
@@ -61,6 +68,20 @@ try{
    assert.equal(await page.locator('#settingsDrawerHeading').textContent(),'Language settings');
    assert.equal(await page.locator('#profileName').textContent(),'Cerchie','user name unchanged');
    assert.equal(await page.locator('#languageTestMessage').textContent(),'Cerchie','chat text unchanged');
+   assert.equal(await page.locator('#localeNativeCircle button').first().textContent(),'Create group');
+   assert.equal(await page.locator('#localeNativeContact .zyro1116-name').textContent(),'Chat privata','contact name must not be translated');
+   assert.equal(await page.locator('#localeNativeContact .zyro1116-private-label').textContent(),'Private connection');
+   assert.equal(await page.locator('#localeNativeContact .zyro1104-card-controls button').textContent(),'Private chat');
+   assert.equal(await page.locator('#localeNativeRoute strong').textContent(),'Plan route');
+   assert.equal(await page.locator('#zyroAskProfile1112 strong').textContent(),'Talk to Zyro');
+   assert.equal(await page.evaluate(()=>window.ZyroUiLanguage.text('SOS e destinatari')),'SOS and recipients');
+   assert.equal(await page.evaluate(()=>window.ZyroUiLanguage.text('Inviti ricevuti · 3')),'Received invitations · 3');
+   assert.equal(await page.evaluate(()=>window.ZyroUiLanguage.text('dicembre 2026')),'December 2026');
+   assert.equal(await page.locator('#localeNativeOwned').textContent(),'SOS e destinatari','native-owned labels must not compete with source renderers');
+   // The original text is available for the native compatibility guard.
+   assert.equal(await page.evaluate(()=>window.ZyroUiLanguage.originalText(document.querySelector('#localeNativeRoute strong'))),'Calcola percorso');
+   await page.evaluate(()=>document.querySelector('#localeNativeCircle button span').textContent='Invita persona');
+   await page.waitForFunction(()=>document.querySelector('#localeNativeCircle button span')?.textContent==='Invite person');
    assert.equal(await page.evaluate(()=>localStorage.getItem('zyro.ui.language.it-en.v1')),'en');
    const english=await page.evaluate(()=>{
     const nav=document.querySelector('.bottom-nav'),drawer=document.getElementById('profileSettingsDrawer');
@@ -77,6 +98,9 @@ try{
    await page.locator(choice('it')).click();
    assert.equal(await page.locator('[data-view="circles"] span:last-child').textContent(),'Cerchie');
    assert.equal(await page.locator('#settingsDrawerHeading').textContent(),'Impostazioni lingua');
+   assert.equal(await page.locator('#localeNativeRoute strong').textContent(),'Calcola percorso');
+   assert.equal(await page.locator('#zyroAskProfile1112 strong').textContent(),'Parla con Zyro');
+   assert.equal(await page.locator('#localeNativeContact .zyro1116-name').textContent(),'Chat privata');
    await page.locator('#profileSettingsClose').click();
    await page.locator('#profileMore').click();
    await page.locator('#zyroLanguageEntry').click();
