@@ -1,7 +1,9 @@
 import {locales,translate,renderLabel} from './labels.mjs';
+import {sectionSlots} from './section-slots.mjs';
 
 // Explicit component slots. Never translate containers, user data or a live map.
 const slots=[
+ ...sectionSlots,
  ...[['home','home'],['circles','circles'],['modes','modes'],['chats','chats'],['settings','profile']].map(([view,key])=>['.bottom-nav [data-view="'+view+'"] > span:last-child','nav.'+key]),
  ['#zyroSettingsTitle','settings.title'],['#profileMore .zyro-profile-more-label','settings.more'],['#settingsDrawerBack','settings.back'],
  ...['help','quickSos','premium','emergency','invitees','permissions','notifications','privacy','deletion','logout'].flatMap(key=>[
@@ -18,8 +20,13 @@ export function mountMenu({doc=document,getAccount,openPane,storage=localStorage
  function paint(el,key){
   const node=el?.firstChild;if(!node||node.nodeType!==3)return;
   // Only the Italian source text or our previously rendered label is eligible.
-  if(node.data!==translate(key,'it')&&node.data!==records.get(node))return;
-  renderLabel(node,key,locale);records.set(node,node.data);
+  if(node.data.trim()!==translate(key,'it')&&node.data!==records.get(node)?.last)return;
+  const prior=records.get(node);
+  const lead=prior?.last===node.data?prior.lead:node.data.match(/^\s*/)[0];
+  const tail=prior?.last===node.data?prior.tail:node.data.match(/\s*$/)[0];
+  const next=lead+translate(key,locale)+tail;
+  if(node.data!==next)node.data=next;
+  records.set(node,{last:next,lead,tail});
  }
  function attr(el,name,key){
   if(el)el.setAttribute(name,translate(key,locale));
