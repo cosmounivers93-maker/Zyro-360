@@ -4,7 +4,9 @@
  'use strict';
  const languages = [['it','Italiano'],['en','English'],['es','Español'],['fr','Français']];
  const supported = new Set(languages.map(([code]) => code));
- const key = 'zyro.ui.language.v1';
+ const creatorPilot=document.currentScript?.dataset.creatorPilot==='1';
+ const key = creatorPilot?'zyro.ui.language.creator.v1':'zyro.ui.language.v1';
+ let pilotOwner=null,pilotButton=null;
  const rows = [
  ["Lingua","Language","Idioma","Langue"],
  ["Scegli la lingua dell’app","Choose the app language","Elige el idioma de la aplicación","Choisissez la langue de l’application"],
@@ -1249,8 +1251,8 @@
 ]);
  const table = new Map(rows.map(([it,en,es,fr]) => [it,{it,en,es,fr}]));
  function detected(){ const locale = (navigator.language || 'it').toLowerCase().split('-')[0];return supported.has(locale)?locale:'en'; }
- function read(){try{const v=localStorage.getItem(key);if(supported.has(v))return v;}catch{}return detected();}
- let locale=read();
+ function read(){try{const v=localStorage.getItem(key);if(supported.has(v))return v;}catch{}return creatorPilot?'it':detected();}
+ let locale=creatorPilot?'it':read();
  const t=(value)=>table.get(value)?.[locale] ?? value;
  const records=[];
  const seen=new WeakSet();
@@ -1346,7 +1348,22 @@
  }
  // Each signed-in device session advertises only its own language.
  let notificationSync=null,lastNotificationSync=null;
+ function resetPilot(){
+   if(!creatorPilot)return;
+   if(pilotOwner){locale='it';apply();}
+   pilotOwner=null;
+   if(pilotButton){pilotButton.hidden=true;pilotButton.style.display='none';}
+ }
+ function syncPilot(){
+   if(!creatorPilot)return true;
+   const owner=typeof current!=='undefined'&&current?.me?.isOwner===true?current.me.id:null;
+   if(!owner){resetPilot();return false;}
+   if(pilotOwner!==owner){resetPilot();pilotOwner=owner;locale=read();apply();}
+   if(pilotButton){pilotButton.hidden=false;pilotButton.style.display='';}
+   return true;
+ }
  function syncNotificationLanguage(userId,force=false){
+   if(!syncPilot())return;
    if(typeof current==='undefined'||current?.me?.id!==userId||!userId||typeof post!=='function')return;
    const desired=locale;
    if(notificationSync)return;
@@ -1362,6 +1379,7 @@
    });
  }
  function change(value){
+   if(creatorPilot&&(!pilotOwner||!syncPilot()))return;
    if(!supported.has(value))return;
    locale=value;try{localStorage.setItem(key,value);}catch{}
    apply();
@@ -1384,16 +1402,17 @@
    label.append(title,makeSelect());
    const info=document.createElement('p');info.className='setting-description';info.textContent='Funzione in anteprima: alcuni testi, avvisi e schermate sono ancora in italiano.';
    panel.append(label,info);host.append(panel);menu.prepend(button);
-   button.addEventListener('click',()=>{if(typeof showProfileSettingsPane==='function')showProfileSettingsPane('language');});
+   if(creatorPilot){pilotButton=button;button.hidden=true;button.style.display='none';}
+   button.addEventListener('click',()=>{if(creatorPilot&&!syncPilot())return;if(typeof showProfileSettingsPane==='function')showProfileSettingsPane('language');});
    const auth=document.querySelector('#authScreen .auth-card');
-   if(auth){const field=document.createElement('label');field.className='field';const title=document.createElement('span');title.textContent='Lingua';field.append(title,makeSelect());auth.append(field);capture(field);}
+   if(auth&&!creatorPilot){const field=document.createElement('label');field.className='field';const title=document.createElement('span');title.textContent='Lingua';field.append(title,makeSelect());auth.append(field);capture(field);}
    // Capture only after app setup so its Italian text-based setup lookups remain intact.
    for(const selector of scopes)for(const element of document.querySelectorAll(selector))capture(element);
    capture(panel);
    document.querySelector('.auth-tabs')?.addEventListener('click',()=>queueMicrotask(syncAuth));
    apply();
    watchDynamic();
-   if(typeof window!=='undefined')window.ZyroLanguagePreview={syncNotificationLanguage,translateMessage(value){
+   if(typeof window!=='undefined')window.ZyroLanguagePreview={syncNotificationLanguage,resetPilot,translateMessage(value){
      if(typeof value!=='string')return value;
      const m=/^SOS attivato\. (\d+) invii accettati dal provider; ricezione non garantita\.$/.exec(value);
      if(m){const n=m[1];return ({en:`SOS activated. ${n} sends accepted by the provider; receipt not guaranteed.`,es:`SOS activado. ${n} envíos aceptados por el proveedor; recepción no garantizada.`,fr:`SOS activé. ${n} envois acceptés par le fournisseur ; réception non garantie.`})[locale]||value;}
