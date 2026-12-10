@@ -1,7 +1,7 @@
 name: Zyro language isolated UI checks
 on:
   push:
-    branches: ['fix/language-isolated-ui']
+    branches: ['fix/language-isolated-ui', 'main']
   workflow_dispatch:
 jobs:
   locale-ui:
