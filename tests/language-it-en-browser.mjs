@@ -30,9 +30,10 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,serviceWorkers:'block'});
   try{
    await page.route('**/*',r=>r.request().url().startsWith(base)||r.request().url().startsWith('data:')?r.continue():r.abort());
-   const errors=[];page.on('pageerror',err=>errors.push(err.message));
+   const errors=[];page.on('pageerror',err=>{errors.push(err.message);console.log('PAGE ERROR',route,err.stack||err.message);});
    await page.goto(base+route,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('#zyroLanguageEntry',{state:'attached'});
+   await page.waitForFunction(()=>window.ZyroStartupReady===true,undefined,{timeout:10000}).catch(err=>{throw Error('Startup did not finish on '+route+'; '+errors.join(' | '),{cause:err});});
    // Use real navigation and drawer handlers but no real account, no network,
    // no SOS, location or subscription operations.
    await page.evaluate(()=>{
