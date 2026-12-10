@@ -45,6 +45,20 @@ test('language choices keep existing controls, classes, photos and messages inta
  await new Promise(resolve=>w.setTimeout(resolve,0));
  dom.window.close();
 });
+test('secondary controls translate after rendering without changing member names or permissions',async()=>{
+ const dom=new JSDOM(`<!doctype html><html lang="it"><body><div id="authScreen" class="hidden"></div><nav id="zyroSettingsMenu"></nav><div id="zyroSettingsPanels"><section data-pane="invitees"><p class="setting-description">Da qui puoi decidere chi e cosa vuoi abilitare della tua cerchia.</p><div id="savedInvitees"><div class="zyro-access-name"><strong>Lingua</strong></div><button class="zyro-invitee-expand">Nascondi opzioni</button><label class="zyro-access-toggle"><span><strong>Può vedere il mio GPS</strong><small>Solo quando attivo la posizione LIVE.</small></span><input type="checkbox" checked></label></div></section></div><div id="circlesList"><div class="circle-card"><div class="circle-top"><strong>Lingua</strong></div><div class="circle-actions"><button>💬 Chat privata</button></div></div></div><div id="chatMessages">Lingua</div></body></html>`,{url:'https://test.invalid',runScripts:'outside-only'});
+ const w=dom.window,d=w.document;await new Promise(r=>w.addEventListener('load',r,{once:true}));w.current={me:{id:'creator',isOwner:true}};w.eval(source);
+ const checkbox=d.querySelector('input'),action=d.querySelector('.circle-actions button');let clicks=0;action.addEventListener('click',()=>clicks++);
+ for(const [code,expected] of [['en','Can see my GPS'],['es','Puede ver mi GPS'],['fr','Peut voir mon GPS'],['it','Può vedere il mio GPS']]){
+   d.querySelector('[data-language="'+code+'"]').click();assert.equal(d.querySelector('.zyro-access-toggle strong').textContent,expected);
+   assert.equal(d.querySelector('.zyro-access-name strong').textContent,'Lingua');assert.equal(d.querySelector('.circle-top strong').textContent,'Lingua');assert.equal(d.querySelector('#chatMessages').textContent,'Lingua');
+   assert.equal(d.querySelector('input'),checkbox);assert.equal(checkbox.checked,true);assert.equal(d.querySelector('.circle-actions button'),action);action.click();
+ }
+ assert.equal(clicks,4);
+ d.querySelector('[data-language="en"]').click();d.querySelector('.zyro-invitee-expand').textContent='Abilita tutte le opzioni';
+ await new Promise(r=>w.setTimeout(r,0));assert.equal(d.querySelector('.zyro-invitee-expand').textContent,'Enable all options');
+ await new Promise(r=>w.setTimeout(r,0));dom.window.close();
+});
 test('language code does not change global layout or call safety APIs',()=>{
  assert.doesNotMatch(source,/document\.documentElement\.(?:lang|style|className)\s*=/);
  assert.doesNotMatch(source,/\b(?:fetch|post|api)\s*\(/);
