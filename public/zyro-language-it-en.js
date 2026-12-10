@@ -20,7 +20,7 @@
  const excluded='svg,script,style,code,textarea:not([placeholder]),#profileName,#profileEmail,#profileAvatar,#myAccountId,#chatTitle,#chatMessages,#chatRooms,#chatGroupInviteCode,#circlesList,#contactsList,#profileIncomingInvites,#profileOutgoingInvites,#profileInviteCircle,#zyroGroupCodeIssuedName,#zyroGroupCodeIssuedValue,#journeyRecipients,#checkinRecipients,#journeyAddressResults,#journeyContactsStatus,#checkinContactsStatus,#pickRecipientsList,#sosRecipientList,#pushTestRecipient,#reportUser,#savedInvitees,#adminUsers,#adminReports,#adminAudit,#adminRecoveryRequests,#zyroMyReportsList';
  const names=['aria-label','title','placeholder'];
  const textRecords=new Map(),attributeRecords=new Map();
- let locale='it',observer=null,frame=0,dirty=new Set(),choiceButtons=[];
+ let locale='it',observer=null,frame=0,observed=[],dirty=new Set(),fullRefresh=false,choiceButtons=[];
  function getRoots(){const roots=[...new Set(selectors.flatMap(s=>Array.from(document.querySelectorAll(s))))];return roots.filter(el=>!roots.some(other=>other!==el&&other.contains(el)));}
  function allowed(el){return !!el&&!el.closest(excluded);}
  function translateNode(node){
@@ -68,29 +68,39 @@
   if(title&&heading.textContent!==title)heading.textContent=title;
  }
  function refreshChoices(){for(const b of choiceButtons){const selected=b.dataset.language===locale;b.setAttribute('aria-pressed',String(selected));b.lastElementChild.textContent=selected?'✓':'';}}
- function stop(){if(observer)observer.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;dirty.clear();}
+ function stop(){observer?.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;dirty.clear();fullRefresh=false;observed=[];}
+ function queue(){if(!frame)frame=requestAnimationFrame(flush);}
  function watch(roots){
-  // Recreate observer so its callback closes over the current set of roots.
-  observer?.disconnect();
+  observer?.disconnect();observed=roots;
   observer=new MutationObserver(records=>{
    if(locale!=='en')return;
-   for(const record of records){const el=record.target.nodeType===3?record.target.parentElement:record.target;if(!allowed(el))continue;for(const root of roots)if(root===el||root.contains(el))dirty.add(root);}
-   if(dirty.size&&!frame)frame=requestAnimationFrame(flush);
+   for(const record of records){
+    const target=record.target.nodeType===3?record.target.parentElement:record.target;
+    if(!allowed(target))continue;
+    if(record.type==='childList'){
+     for(const node of record.addedNodes)if(node.nodeType===3||node.nodeType===1)dirty.add(node);
+    }else dirty.add(record.target);
+   }
+   if(dirty.size)queue();
   });
   for(const root of roots)observer.observe(root,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:names});
  }
+ function activeRoot(root){return !root.closest('.view.hidden,#authScreen.hidden,#appScreen.hidden,[data-pane][hidden]');}
  function flush(){
   frame=0;if(locale!=='en'){dirty.clear();return;}
   observer?.disconnect();
-  const roots=getRoots(),pending=[...dirty];dirty.clear();
-  for(const root of pending)translate(root);
-  prune();updateHeading();watch(roots);
+  const pending=[...dirty];dirty.clear();
+  // Ordinary live updates touch only changed nodes, not all screens. Re-scan
+  // visible UI only after navigation, where new settings panels may exist.
+  if(fullRefresh){fullRefresh=false;observed=getRoots();for(const root of observed)if(activeRoot(root))translate(root);updateHeading();}
+  for(const node of pending){
+   if(!node.isConnected)continue;
+   if(node.nodeType===3)translateNode(node);
+   else if(node.nodeType===1)translate(node);
+  }
+  prune();watch(observed.filter(root=>root.isConnected));
  }
- function refresh(){
-  if(locale!=='en')return;
-  for(const root of getRoots())dirty.add(root);
-  if(!frame)frame=requestAnimationFrame(flush);
- }
+ function refresh(){if(locale!=='en')return;fullRefresh=true;queue();}
  function select(code){
   if(code!=='it'&&code!=='en')return;
   if(code===locale){refreshChoices();return;}
