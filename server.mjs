@@ -2818,7 +2818,7 @@ const voiceHttp=createHttpCalls({
   const receipts=new Set();callNoticeReceipts.set(c.id,receipts);
   let accepted=0,modern=0;
   const send=async(entry,fallback)=>{
-   try{await firebaseAdmin.messaging().send(callPushPayload(entry,c,body,now(),fallback));return true;}
+   try{await firebaseAdmin.messaging().send(callPushPayload(entry,c,body,now(),fallback,db.sessions[entry.session]?.notificationLanguage));return true;}
    catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));return false;}
   };
   await Promise.allSettled(entries.map(async entry=>{
