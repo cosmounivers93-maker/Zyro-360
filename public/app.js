@@ -182,7 +182,7 @@ function runRequestedQuickSOS(){
    showView('settings');openProfileSettings('premium');
    toast('Serve l’abbonamento ZYRO 360 da 2,99 €/mese per inviare SOS.',true);return;
  }
- if(current.me.sos){showView('home');toast('SOS già attivo.');return;}
+ if(current.me.sos){showView('home');toast(zyroLocalizedText('toast.sos.already','SOS già attivo.'));return;}
  showView('home'); // Immediately expose the SOS status and stop control.
  void action(()=>startSOS({quick:true}));
 }
@@ -315,6 +315,10 @@ let sirenContext=null, sirenOscillator=null, sirenGain=null, sirenTimer=null, th
 
 function escapeHtml(t) { return String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])); }
 function initials(s) {return String(s||'?').trim().charAt(0).toUpperCase();}
+// Optional display-only localization. A missing or failing preview module leaves Italian intact.
+function zyroLocalizedText(key,fallback,target){
+  try{return window.ZyroI18nDisplay?.(key,fallback,target)??fallback;}catch{return fallback;}
+}
 function toast(message,error=false) {const el=$('toast');el.textContent=message;el.classList.toggle('error',error);el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),5200);}
 async function api(route, options={}) {
   let res;
@@ -1075,11 +1079,11 @@ function renderCircles(){
  list.querySelectorAll('[data-chatdirect]').forEach(b=>b.addEventListener('click',()=>openChat('direct',b.dataset.chatdirect)));
  list.querySelectorAll('[data-leave]').forEach(b=>b.addEventListener('click',()=>action(async()=>{
   if(!confirm('Vuoi davvero uscire da questa cerchia?'))return;
-  await post('/api/circles/leave',{circleId:b.dataset.leave});await refresh();toast('Hai lasciato la cerchia.');
+  await post('/api/circles/leave',{circleId:b.dataset.leave});await refresh();toast(zyroLocalizedText('toast.circle.left','Hai lasciato la cerchia.'));
  })));
  list.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>action(async()=>{
   if(!confirm('Eliminare definitivamente questa cerchia per tutti i membri?'))return;
-  await post('/api/circles/delete',{circleId:b.dataset.delete});await refresh();toast('Cerchia eliminata.');
+  await post('/api/circles/delete',{circleId:b.dataset.delete});await refresh();toast(zyroLocalizedText('toast.circle.deleted','Cerchia eliminata.'));
  })));
 }
 document.addEventListener('click',e=>{
@@ -1128,7 +1132,7 @@ function renderProfileInvites(){
  }
  outgoing.querySelectorAll('[data-profile-cancel]').forEach(btn=>btn.addEventListener('click',()=>action(async()=>{
   await post('/api/profile-invites/cancel',{inviteId:btn.dataset.profileCancel});
-  await refresh();toast('Richiesta annullata.');
+  await refresh();toast(zyroLocalizedText('toast.request.cancelled','Richiesta annullata.'));
  })));
 }
 async function copyInvite(value,message){
@@ -1184,7 +1188,7 @@ async function imageData(file,maxPx=520,maxBytes=105000){
     throw Error('Foto ancora troppo grande. Scegline una più piccola.');
   }finally{URL.revokeObjectURL(url);}
 }
-async function saveAvatar(file){const avatar=await imageData(file,640,105000);await post('/api/profile/avatar',{avatar});await refresh();toast('Foto profilo aggiornata.');}
+async function saveAvatar(file){const avatar=await imageData(file,640,105000);await post('/api/profile/avatar',{avatar});await refresh();toast(zyroLocalizedText('toast.photo','Foto profilo aggiornata.'));}
 // Each chat group is a private circle with its own multi-use invitation code.
 // Joining does not opt anyone in to location, SOS, or microphone sharing.
 function showChatGroupInviteCode(code){
@@ -1795,10 +1799,10 @@ async function startSOS({quick=false}={}){
    }
    if(result.serverRecorded){
      const pushCount=Number(result.pushAccepted||0);
-     if(!result.pushConfigured)toast('SOS registrato, ma il servizio notifiche non è disponibile. In emergenza chiama il 112.',true);
-     else if(Number(result.recipientCount||0)===0)toast('SOS attivo, ma non hai selezionato destinatari. Apri Persone invitate.',true);
+     if(!result.pushConfigured)toast(zyroLocalizedText('toast.sos.noPush','SOS registrato, ma il servizio notifiche non è disponibile. In emergenza chiama il 112.'),true);
+     else if(Number(result.recipientCount||0)===0)toast(zyroLocalizedText('toast.sos.noRecipients','SOS attivo, ma non hai selezionato destinatari. Apri Persone invitate.'),true);
      else if(Number(result.pushAttempted||0)===0)toast('SOS sulla mappa, ma nessun telefono dei destinatari risulta registrato alle notifiche.',true);
-     else if(!pushCount)toast('SOS registrato, ma il servizio notifiche non ha accettato l’invio.',true);
+     else if(!pushCount)toast(zyroLocalizedText('toast.sos.pushFailed','SOS registrato, ma il servizio notifiche non ha accettato l’invio.'),true);
      else toast('SOS attivato. '+pushCount+' invii accettati dal provider; ricezione non garantita.');
    }
  }catch(error){
@@ -1884,7 +1888,7 @@ async function stopSOS(){
     try{await nativeBackgroundSync({sharing:!!current?.me?.sharing});}
     catch(err){toast('Controllo servizio GPS: '+err.message,true);}
   }
-  toast('Allarme SOS terminato.');
+  toast(zyroLocalizedText('toast.sos.ended','Allarme SOS terminato.'));
 }
 function sosMicErrorMessage(error){
  if(['NotAllowedError','PermissionDeniedError','SecurityError'].includes(error?.name))
@@ -2419,7 +2423,7 @@ function renderGoogleProfile2096(){
    if(account.nameChangedAt&&Date.now()-account.nameChangedAt<7*86400e3)throw Error('Puoi modificare il nome dal '+new Date(account.nameChangedAt+7*86400e3).toLocaleDateString('it-IT')+'.');
    const values=await pinDialog('Modifica nome utente','Il tuo ID personale, le cerchie e l’abbonamento restano invariati. Puoi cambiare il nome una volta ogni 7 giorni.',[{key:'name',label:'Nuovo nome',type:'text',value:account.name,max:36}],'Salva modifiche');
    if(!values||current?.me?.id!==account.id)return;
-   await post('/api/profile/name',{name:values.name});await refresh();toast('Nome aggiornato.');
+   await post('/api/profile/name',{name:values.name});await refresh();toast(zyroLocalizedText('toast.name','Nome aggiornato.'));
   });
  }
  let google=$('zyroLinkGoogle2096');
@@ -2986,20 +2990,20 @@ function renderPickControls(){
   $('pickRecipients').classList.toggle('hidden',!$('pickNotify').checked);
   $('pickPanel').classList.toggle('armed',pickArmed);
   $('pickPanel').classList.toggle('alarming',theftTriggered);
-  $('pickArm').textContent=pickArmed?'Disattiva Pick Pocket':'Attiva Pick Pocket';
+  $('pickArm').textContent=pickArmed?zyroLocalizedText('pick.disable','Disattiva Pick Pocket','pickArm'):zyroLocalizedText('pick.enable','Attiva Pick Pocket','pickArm');
   $('pickArm').disabled=theftTriggered;
   $('pickSensitivity').disabled=pickArmed;
   $('pickNotify').disabled=pickArmed;
   pickRoot.querySelectorAll('input').forEach(el=>{if(el.disabled!==pickArmed)el.disabled=pickArmed;});
   const nativeStatus=window.ZyroNativeSafety;
   $('pickStatus').textContent=theftTriggered
-    ?'🚨 Movimento sospetto rilevato. Inserisci la password nella schermata di allarme.'
+    ?zyroLocalizedText('pick.alarm','🚨 Movimento sospetto rilevato. Inserisci la password nella schermata di allarme.','pickStatus')
     :pickArmed && isZyroNativeAvailable()
       ?nativeStatus?.running && nativeStatus?.pick
-        ?'Protezione attiva anche in background e a schermo spento. Monitoraggio Android in esecuzione.'
-        :'Attivazione non confermata. Controlla le autorizzazioni e le impostazioni batteria.'
-      :pickArmed?'Protezione attiva con l’app aperta. Il monitoraggio può interrompersi quando l’app è in background.'
-      :'Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.';
+        ?zyroLocalizedText('pick.background','Protezione attiva anche in background e a schermo spento. Monitoraggio Android in esecuzione.','pickStatus')
+        :zyroLocalizedText('pick.unconfirmed','Attivazione non confermata. Controlla le autorizzazioni e le impostazioni batteria.','pickStatus')
+      :pickArmed?zyroLocalizedText('pick.foreground','Protezione attiva con l’app aperta. Il monitoraggio può interrompersi quando l’app è in background.','pickStatus')
+      :zyroLocalizedText('pick.off','Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.','pickStatus');
   renderNativeDiagnostic();
 }
 async function motionPermission(){
@@ -3055,7 +3059,7 @@ async function armPick(){
     if(isZyroNativeAvailable())await nativeBackgroundSync({pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);
     updateGeo(null,current?.me?.sharing||!!current?.me?.sos||mapTracking);
-    renderPickControls();toast('Pick Pocket disattivata.');return;
+    renderPickControls();toast(zyroLocalizedText('toast.pick.off','Pick Pocket disattivata.'));return;
   }
   if(!current?.me?.premiumActive){showView('settings');openProfileSettings('premium');throw Error('Pick Pocket richiede un abbonamento ZYRO 360 attivo.');}
   if($('pickNotify').checked && !pickSelected.size)throw Error('Seleziona almeno un familiare o un amico da avvisare.');
@@ -3075,7 +3079,7 @@ async function armPick(){
   void orientationPermission();
   pickArmed=true;armTime=Date.now();motionSamples=0;motionPeaks=0;lastMotionAt=0;
   window.addEventListener('devicemotion',motionListener);
-  updateGeo(null,true);renderPickControls();toast('Pick Pocket attivata. Muovi il telefono con prudenza: può generare falsi allarmi.');
+  updateGeo(null,true);renderPickControls();toast(zyroLocalizedText('toast.pick.on','Pick Pocket attivata. Muovi il telefono con prudenza: può generare falsi allarmi.'));
   setTimeout(()=>{if(pickArmed && !theftTriggered && motionSamples===0)toast('Verifica se il browser concede l’accesso ai sensori; a schermo spento potrebbero non funzionare.',true);},7000);
 }
 async function triggerTheft(){
@@ -3109,12 +3113,12 @@ async function stopTheft(){
     theftTriggered=false;theftIsPending=false;stopSiren();hideTheftOverlay();
     await refresh();
     if(isZyroNativeAvailable())await nativeBackgroundSync({pick:false});
-    renderPickControls();toast('Allarme antifurto terminato dal proprietario.');
+    renderPickControls();toast(zyroLocalizedText('toast.pick.ended','Allarme antifurto terminato dal proprietario.'));
   }finally{$('theftStop').disabled=false;}
 }
 async function previewSiren(){
   if(theftTriggered)return;
-  startSiren();toast('Sirena attiva per 2 secondi. Nessun avviso inviato.');
+  startSiren();toast(zyroLocalizedText('toast.siren','Sirena attiva per 2 secondi. Nessun avviso inviato.'));
   setTimeout(()=>{if(!theftTriggered)stopSiren();},2000);
 }
 
@@ -3147,11 +3151,11 @@ function renderV15(){if(!current)return;
  const begin=$('journeyActivate2115');
  if(begin){begin.hidden=!waitingJ||!j.responseCounts?.accepted;begin.disabled=!waitingJ||!j.responseCounts?.accepted||journeyActionBusy2115;}
  $('journeyArrived').hidden=!!waitingJ;
- if(onJ){$('journeyStatus').textContent=waitingJ?(j.responseCounts?.accepted?'Richiesta accettata · puoi partire':j.responseCounts?.pending?'Richiesta inviata · in attesa di risposta':'Nessun destinatario ha accettato · annulla e riprova'):j.status==='late'?(j.autoSosTriggeredAt?'Orario scaduto · SOS creato':'Orario scaduto · SOS non attivato'):'Accompagnami attivo';$('journeyDetail').textContent=`Meta: ${j.destination}${j.dueAt?' · Arrivo previsto: '+new Date(j.dueAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):''}${j.autoSosTriggeredAt?' · SOS creato per mancato arrivo'+(j.autoSosPushAccepted>0?' · Notifica accettata dal servizio, recapito non confermato':' · Notifica non confermata'):''}`;}
+ if(onJ){$('journeyStatus').textContent=waitingJ?(j.responseCounts?.accepted?zyroLocalizedText('journey.accepted','Richiesta accettata · puoi partire','journeyStatus'):j.responseCounts?.pending?zyroLocalizedText('request.pending','Richiesta inviata · in attesa di risposta','journeyStatus'):zyroLocalizedText('journey.rejected','Nessun destinatario ha accettato · annulla e riprova','journeyStatus')):j.status==='late'?(j.autoSosTriggeredAt?zyroLocalizedText('journey.late.sos','Orario scaduto · SOS creato','journeyStatus'):zyroLocalizedText('journey.late.noSOS','Orario scaduto · SOS non attivato','journeyStatus')):zyroLocalizedText('journey.active','Accompagnami attivo','journeyStatus');$('journeyDetail').textContent=`Meta: ${j.destination}${j.dueAt?' · Arrivo previsto: '+new Date(j.dueAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):''}${j.autoSosTriggeredAt?' · SOS creato per mancato arrivo'+(j.autoSosPushAccepted>0?' · Notifica accettata dal servizio, recapito non confermato':' · Notifica non confermata'):''}`;}
  const c=me.checkin,onC=c&&['requested','pending','late'].includes(c.status);
  $('checkinInactive').classList.toggle('hidden',!!onC);$('checkinActive').classList.toggle('hidden',!onC);
  $('checkinConfirm').hidden=c?.status==='requested';
- if(onC){$('checkinStatus').textContent=c.status==='requested'?'Richiesta inviata · in attesa di risposta':c.status==='late'?(c.autoSosTriggeredAt?'Check-in scaduto · SOS automatico attivato':'Check-in scaduto · SOS non attivato'):'Check-in attivo';$('checkinDetail').textContent=c.status==='requested'?'Il controllo di '+c.minutes+' min inizierà dopo la prima accettazione.':`Conferma prevista entro ${v15Time(c.dueAt)}.`;}
+ if(onC){$('checkinStatus').textContent=c.status==='requested'?zyroLocalizedText('request.pending','Richiesta inviata · in attesa di risposta','checkinStatus'):c.status==='late'?(c.autoSosTriggeredAt?zyroLocalizedText('checkin.late.sos','Check-in scaduto · SOS automatico attivato','checkinStatus'):zyroLocalizedText('checkin.late.noSOS','Check-in scaduto · SOS non attivato','checkinStatus')):zyroLocalizedText('checkin.active','Check-in attivo','checkinStatus');$('checkinDetail').textContent=c.status==='requested'?'Il controllo di '+c.minutes+' min inizierà dopo la prima accettazione.':`Conferma prevista entro ${v15Time(c.dueAt)}.`;}
  const others=(current.journeys||[]).filter(x=>x.userId!==me.id);
  updateMarkupIfChanged($('journeyContactsStatus'),others.map(x=>{
   const pending=x.response==='pending' && ['requested','active','late'].includes(x.status);
