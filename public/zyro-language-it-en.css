@@ -8,3 +8,34 @@
 #zyroSettingsPanels [data-pane="language"] .zyro-language-choice[aria-pressed="true"]{border-color:#4f9ce9;box-shadow:inset 0 0 0 1px #4f9ce9;background:rgba(80,156,233,.17)}
 #zyroSettingsPanels [data-pane="language"] .zyro-language-check{min-width:20px;text-align:center;color:#4f9ce9;font-weight:900}
 #zyroSettingsPanels [data-pane="language"] .zyro-language-choice:focus-visible{outline:2px solid #4f9ce9;outline-offset:2px}
+
+/* Installed native mode renderer owns canonical Italian labels. English is
+   displayed without mutating its state text, handlers, or child structure. */
+html body #appScreen #modesView#modesView [data-zyro-display-en]{
+ font-size:0!important;letter-spacing:0!important;text-indent:0!important;
+}
+html body #appScreen #modesView#modesView [data-zyro-display-en]::after{
+ content:attr(data-zyro-display-en);font-size:var(--zyro-i18n-font,14px)!important;
+ line-height:var(--zyro-i18n-line,normal)!important;letter-spacing:normal;
+ white-space:inherit;overflow-wrap:anywhere;display:inline;
+}
+ /* Chat introduction only: retain native illustration, hero and conversation. */
+html[data-theme] body #appScreen #chatsView#chatsView .aurora-heading{
+ box-sizing:border-box;min-width:0;margin:0 4px 12px!important;padding:14px 16px 15px!important;
+ border:1px solid rgba(255,255,255,.82);border-radius:20px;
+ background:linear-gradient(125deg,rgba(255,255,255,.64),rgba(226,233,255,.27));
+}
+html[data-theme] body #appScreen #chatsView#chatsView .aurora-heading .mini-overline{
+ display:block;color:#365983!important;font-size:11px!important;font-weight:800;
+ letter-spacing:1.55px;line-height:1.4;margin:0 0 7px;
+}
+html[data-theme] body #appScreen #chatsView#chatsView .aurora-heading h1{
+ margin:0 0 5px!important;font-size:clamp(29px,7vw,34px)!important;
+ font-weight:800!important;line-height:1.12!important;letter-spacing:-.7px!important;
+ color:#173657!important;-webkit-text-fill-color:#173657!important;
+}
+html[data-theme] body #appScreen #chatsView#chatsView .aurora-heading p{
+ margin:0!important;font-size:14px!important;line-height:1.45!important;
+ color:#45617e!important;-webkit-text-fill-color:#45617e!important;overflow-wrap:anywhere;
+}
+html[data-theme] body #appScreen #chatsView.is-conversation .aurora-heading{display:none!important}
