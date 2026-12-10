@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {localizeEventPush,notificationLanguages} from '../notification-language.mjs';
-import {eventPushPayload2156} from '../notification-channels.mjs';
+import {eventPushPayload2156,callPushPayload} from '../notification-channels.mjs';
 test('SOS text is localized for the recipient and coordinates are preserved',()=>{
  const title='🆘 SOS: Mario chiede aiuto';
  const body='Mario chiede aiuto! Indirizzo non disponibile; GPS 45.12345, 8.12345. Apri Zyro 360 per visualizzare la mappa.';
@@ -36,4 +36,20 @@ test('language preference belongs to authenticated device session and is used on
  assert.match(source,/session\.userId!==req\.user\.id/);
  assert.match(source,/session\.notificationLanguage=language;save\(\)/);
  assert.match(source,/localizeEventPush\(db\.sessions\[entry\.session\]\?\.notificationLanguage,title,body,kind\)/);
+});
+
+test('incoming call language changes only display copy, not expiry, identity, routing or sound',()=>{
+ const call={id:'call-fixture',callee:'recipient-fixture',expires:40000},entry={token:'fixture',channels:'zyro-v2151',visuals2156:true};
+ for(const fallback of [false,true]){
+  const original=callPushPayload(entry,call,'Mario ti sta chiamando',1000,fallback);
+  for(const [language,title,body] of [['en','ZYRO 360 • Incoming call','Mario is calling you'],['es','ZYRO 360 • Llamada entrante','Mario te está llamando'],['fr','ZYRO 360 • Appel entrant','Mario vous appelle']]){
+   const next=callPushPayload(entry,call,'Mario ti sta chiamando',1000,fallback,language);
+   assert.equal(next.data.title,title);assert.equal(next.data.body,body);assert.equal(next.data.language,language);
+   assert.equal(next.token,original.token);assert.deepEqual(next.android,original.android);
+   for(const key of ['kind','callId','accountId','expiresAt'])assert.equal(next.data[key],original.data[key]);
+   if(fallback)assert.deepEqual(next.notification,{title,body});
+   else assert.equal(next.notification,undefined);
+  }
+  assert.deepEqual(callPushPayload(entry,call,'Mario ti sta chiamando',1000,fallback,'it'),original);
+ }
 });
