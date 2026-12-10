@@ -1,5 +1,11 @@
 function hasFamilyPlan(){return current?.me?.features?.sosAudio===true;}
 function requireFamilyPlan(){if(!hasFamilyPlan()){showView('settings');openProfileSettings('premium');throw Error('Per questa funzione serve l’abbonamento ZYRO 360.');}}
+// Avoid text-node replacement and observer/layout work on unchanged live UI.
+function setZyroTextIfChanged(node,value){
+ if(!node)return;
+ const text=String(value??'');
+ if(node.textContent!==text)node.textContent=text;
+}
 function updateMarkupIfChanged(node,html){
  if(node._zyroMarkup===html)return;
  node._zyroMarkup=html;node.innerHTML=html;
@@ -131,7 +137,7 @@ function renderQuickSOSSettings(){
  for(const control of controls){control.checked=checked;control.disabled=!current||!entitled||!nativeReady;}
  for(const button of document.querySelectorAll('[data-zyro-add-tile]')){
   button.disabled=!current||!entitled||!nativeReady;
-  button.textContent=checked?'Aggiungi ZYRO SOS alla tendina':'Attiva e aggiungi ZYRO SOS alla tendina';
+  setZyroTextIfChanged(button,checked?'Aggiungi ZYRO SOS alla tendina':'Attiva e aggiungi ZYRO SOS alla tendina');
  }
  const message=!current?'Accedi al tuo account per attivare SOS rapido.'
    :!nativeReady?'Installa la nuova versione Android di ZYRO 360 per attivare il comando nelle Impostazioni rapide.'
@@ -140,7 +146,7 @@ function renderQuickSOSSettings(){
        ?'Attivo per il creatore, senza abbonamento. Aggiungi ZYRO SOS alla tendina e verifica l’invio con un contatto.'
        :'Attivo: il piano è verificato. Aggiungi ZYRO SOS alla tendina e prova l’invio.')
    :'SOS rapido non ancora autorizzato nell’app. Attiva l’interruttore oppure premi «Attiva e aggiungi ZYRO SOS alla tendina». Avere il pulsante Android non basta da solo.';
- for(const status of statuses)status.textContent=message;
+ for(const status of statuses)setZyroTextIfChanged(status,message);
 }
 async function requestZyroQuickSosTile(){
  if(!current?.me?.id)throw Error('Accedi prima al tuo account.');
@@ -476,14 +482,14 @@ function renderAdminAccess(){
  const role=$('zyroAdminRole');if(role){role.textContent=owner?'CREATORE · ADMIN':'ADMIN DELEGATO';role.hidden=!admin;}
  const access=$('zyroAdminAccess');if(access)access.textContent=owner?'Gestione completa · nomina e revoca ADMIN · regali Premium':'Moderazione e dati account · ruoli e regali Premium riservati al creatore';
  $('zyroAdminPanel').classList.toggle('hidden',!admin);
- $('myAccountId').textContent=current?.me?.profileId||'';
+ setZyroTextIfChanged($('myAccountId'),current?.me?.profileId||'');
  const adminMenu=$('reportMenuItem');
- if(adminMenu){adminMenu.classList.remove('hidden');adminMenu.dataset.settingsTarget=admin?'admin':'reports';adminMenu.querySelector('span:nth-child(2)').innerHTML=admin?'Centro amministratore<small>Segnalazioni e utenti registrati</small>':'Segnala un utente<small>Invia una segnalazione privata</small>';}
+ if(adminMenu){adminMenu.classList.remove('hidden');adminMenu.dataset.settingsTarget=admin?'admin':'reports';const label=adminMenu.querySelector('span:nth-child(2)'),markup=admin?'Centro amministratore<small>Segnalazioni e utenti registrati</small>':'Segnala un utente<small>Invia una segnalazione privata</small>';if(label&&label.innerHTML!==markup)label.innerHTML=markup;}
 
  $('premiumPanel')?.classList.toggle('zyro-premium-owner',owner);
  // The owner's diagnostics should load even if the WebSocket never connects.
  if(admin && !adminLoaded && !adminLoadPending && Date.now()-adminLastAttemptAt>10000)scheduleAdminUsersRefresh();
- if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];creatorIpBans2161=[];adminUserRenderKey2163=adminOrphanIpKey2163='';$('creatorOrphanIps2163')?.remove();adminReportsCache=[];adminRecoveryRequests=[];renderAdminRecoveryRequests();adminTab='reports';if($('adminRecoveryCount'))$('adminRecoveryCount').textContent='0';$('adminUsers').replaceChildren();$('adminReports').replaceChildren();$('adminAudit').replaceChildren();}
+ if(!admin){if(activeSettingsPane==='admin')showProfileSettingsMenu();adminArchivedView=false;if($('adminArchiveToggle')){$('adminArchiveToggle').textContent='Casi archiviati';$('adminArchiveToggle').setAttribute('aria-pressed','false');}adminLoaded=false;adminUsersCache=[];creatorIpBans2161=[];adminUserRenderKey2163=adminOrphanIpKey2163='';$('creatorOrphanIps2163')?.remove();adminReportsCache=[];adminRecoveryRequests=[];renderAdminRecoveryRequests();adminTab='reports';if($('adminRecoveryCount'))$('adminRecoveryCount').textContent='0';if($('adminUsers').hasChildNodes())$('adminUsers').replaceChildren();if($('adminReports').hasChildNodes())$('adminReports').replaceChildren();if($('adminAudit').hasChildNodes())$('adminAudit').replaceChildren();}
 }
 function renderReportContacts(){
  const select=$('reportUser');if(!select)return;
@@ -883,16 +889,16 @@ function locationUrl(p){return `https://www.openstreetmap.org/?mlat=${encodeURIC
 function renderHome(){
   if(!current)return;
   const me=current.me, contacts=uniqueContacts(), pick=me.alertKind==='pickpocket', sos=!!me.sos&&!pick;
-  $('greetingName').textContent=me.name.split(' ')[0];setAvatar($('myAvatar'),me); 
-  $('totalMembers').textContent=contacts.length;$('totalCircles').textContent=current.circles.length;
+  setZyroTextIfChanged($('greetingName'),me.name.split(' ')[0]);setAvatar($('myAvatar'),me); 
+  setZyroTextIfChanged($('totalMembers'),contacts.length);setZyroTextIfChanged($('totalCircles'),current.circles.length);
   $('shareToggle').checked=!!me.sharing; $('shareToggle').disabled=!!me.sos;
   $('shareToggle').closest('.zyro-command-share')?.classList.toggle('is-sharing',!!me.sharing);
-  $('shareState').textContent=me.sharing?'LIVE':'OFF';
+  setZyroTextIfChanged($('shareState'),me.sharing?'LIVE':'OFF');
   const liveGPS=me.sharing||(pick&&me.theftShare);
-  $('myLocationText').textContent= sos?'SOS attivo. Posizione condivisa solo se già autorizzata.':(liveGPS ? (geolocationError || (lastCoords?`GPS attivo · ${lastCoords.lat.toFixed(4)}, ${lastCoords.lon.toFixed(4)}`:'Ricerca posizione GPS...')):'Condivisione disattivata');
+  setZyroTextIfChanged($('myLocationText'), sos?'SOS attivo. Posizione condivisa solo se già autorizzata.':(liveGPS ? (geolocationError || (lastCoords?`GPS attivo · ${lastCoords.lat.toFixed(4)}, ${lastCoords.lon.toFixed(4)}`:'Ricerca posizione GPS...')):'Condivisione disattivata'));
   $('sosCard').classList.toggle('is-active',!!me.sos);
-  $('sosTitle').textContent=pick?'Protezione antifurto attiva':sos?'SOS attivo · allarme registrato':'Hai bisogno di aiuto?';
-  $('sosDescription').textContent=pick?'La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.':sos?(contacts.length?'Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.':'Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.'):'SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.';
+  setZyroTextIfChanged($('sosTitle'),pick?'Protezione antifurto attiva':sos?'SOS attivo · allarme registrato':'Hai bisogno di aiuto?');
+  setZyroTextIfChanged($('sosDescription'),pick?'La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.':sos?(contacts.length?'Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.':'Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.'):'SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.');
   $('sosButton').disabled=!!me.sos;
   $('sosButton').setAttribute('aria-label',me.sos?'Allarme già attivo':'Invia SOS rapido ai contatti autorizzati');
   $('sosActiveActions').classList.toggle('hidden',!sos);
@@ -938,7 +944,7 @@ function renderHome(){
         homeSOSListen.querySelector('[data-sos-detail]')?.addEventListener('click',()=>showView('modes'));
       }
     }else{
-      homeSOSListen.replaceChildren();
+      if(homeSOSListen.hasChildNodes())homeSOSListen.replaceChildren();
       homeSOSListen._zyroHtml='';
     }
   }
@@ -1351,7 +1357,7 @@ function voiceBubble2119(m){
  return '<div class="zv2119-bubble zv2121-player zv2122-player"><button type="button" class="zv2121-play" aria-label="Riproduci vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l12-7z" fill="currentColor"/></svg></button><div class="zv2121-track"><div class="zv2122-wave"><div class="zv2122-bars" aria-hidden="true">'+bars+'</div><input class="zv2121-seek" type="range" min="0" max="1000" value="0" aria-label="Posizione riproduzione" disabled></div><div class="zv2121-time"><span>0:00</span><span>—</span></div></div><audio preload="metadata" src="'+escapeHtml(src)+'"></audio></div>';
 }
 
-function renderSettings(){if(!current)return;const profileName=$('profileName');profileName.textContent=current.me.name;const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}$('profileEmail').textContent=current.me.email;$('profileAccessLabel').textContent=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale';$('profileAccessLabel').classList.toggle('zyro-role-chip',current.me.isAdmin===true);$('profileAccessLabel').dataset.role=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(current.me.isAdmin===true){$('profileAccessLabel').insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;$('pushButton').textContent=current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate';const status=$('profileStorageStatus');if(status){status.textContent=current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.';status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
+function renderSettings(){if(!current)return;const profileName=$('profileName');const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';const nameIcon=profileName.firstElementChild;if(profileName.textContent!==current.me.name||profileName.childElementCount!==(nameRole?1:0)||(nameRole&&!nameIcon?.classList.contains('zyro-name-role-'+nameRole))){profileName.textContent=current.me.name;if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}}setZyroTextIfChanged($('profileEmail'),current.me.email);const accessLabel=$('profileAccessLabel'),accessText=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale',accessRole=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(accessLabel.textContent!==accessText||accessLabel.dataset.role!==accessRole||accessLabel.childElementCount!==(current.me.isAdmin===true?1:0)){accessLabel.textContent=accessText;if(current.me.isAdmin===true){accessLabel.insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}}accessLabel.classList.toggle('zyro-role-chip',current.me.isAdmin===true);accessLabel.dataset.role=accessRole;$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;setZyroTextIfChanged($('pushButton'),current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate');const status=$('profileStorageStatus');if(status){setZyroTextIfChanged(status,current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.');status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
 function renderPushTestContacts(){
   const select=$('pushTestRecipient'), button=$('pushTestButton');
   if(!select||!button)return;
@@ -3009,20 +3015,20 @@ function renderPickControls(){
   $('pickRecipients').classList.toggle('hidden',!$('pickNotify').checked);
   $('pickPanel').classList.toggle('armed',pickArmed);
   $('pickPanel').classList.toggle('alarming',theftTriggered);
-  $('pickArm').textContent=pickArmed?'Disattiva Pick Pocket':'Attiva Pick Pocket';
+  setZyroTextIfChanged($('pickArm'),pickArmed?'Disattiva Pick Pocket':'Attiva Pick Pocket');
   $('pickArm').disabled=theftTriggered;
   $('pickSensitivity').disabled=pickArmed;
   $('pickNotify').disabled=pickArmed;
   pickRoot.querySelectorAll('input').forEach(el=>{if(el.disabled!==pickArmed)el.disabled=pickArmed;});
   const nativeStatus=window.ZyroNativeSafety;
-  $('pickStatus').textContent=theftTriggered
+  setZyroTextIfChanged($('pickStatus'),theftTriggered
     ?'🚨 Movimento sospetto rilevato. Inserisci la password nella schermata di allarme.'
     :pickArmed && isZyroNativeAvailable()
       ?nativeStatus?.running && nativeStatus?.pick
         ?'Protezione attiva anche in background e a schermo spento. Monitoraggio Android in esecuzione.'
         :'Attivazione non confermata. Controlla le autorizzazioni e le impostazioni batteria.'
       :pickArmed?'Protezione attiva con l’app aperta. Il monitoraggio può interrompersi quando l’app è in background.'
-      :'Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.';
+      :'Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.');
   renderNativeDiagnostic();
 }
 async function motionPermission(){
