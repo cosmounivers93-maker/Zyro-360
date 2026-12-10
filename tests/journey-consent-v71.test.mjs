@@ -17,8 +17,9 @@ function consentModel(){
   startedAt:now,dueAt:now+600000,status:'active',responseBy:{}};
  const context={db:{journeys:{owner:journey},users:{
   owner:{id:'owner',name:'Proprietario',sharing:true},friend:{id:'friend',name:'Amico'}}},
-  locations:new Map([['owner',{lat:45.2,lon:9.2,updatedAt:now}]]),
-  sharedCircle:(a,b)=>a==='owner'&&b==='friend',now:()=>now};
+  locations:new Map([['owner',{lat:45.2,lon:9.2,accuracy:12,updatedAt:now}]]),
+  sharedCircle:(a,b)=>a==='owner'&&b==='friend',privateContactBlocked:()=>false,now:()=>now,
+  setInterval:()=>({unref(){}})};
  const helpers=vm.runInNewContext(server.slice(from,to)+';({publicJourney,journeyAccessFor})',context);
  return {journey,context,...helpers};
 }
@@ -39,13 +40,23 @@ test('only accepting recipient gets temporary route location, revocable at any t
  x.journey.responseBy.friend='accepted';
  const accepted=x.publicJourney(x.journey,'friend');
  assert.deepEqual({...accepted.destinationPoint},{lat:45.4,lon:9.1});
- assert.deepEqual({...accepted.currentPoint},{lat:45.2,lon:9.2,updatedAt:x.context.now()});
+ assert.deepEqual({...accepted.currentPoint},{lat:45.2,lon:9.2,accuracy:12,updatedAt:x.context.now()});
  assert.equal(x.journeyAccessFor('owner','friend'),true);
  x.journey.responseBy.friend='declined';
  assert.equal(x.journeyAccessFor('owner','friend'),false);
  assert.equal(x.publicJourney(x.journey,'friend'),null);
 });
 
+test('acceptance alone does not disclose coordinates before explicit trip activation',()=>{
+ const x=consentModel();
+ x.journey.status='requested';x.journey.responseBy.friend='accepted';
+ assert.equal(x.publicJourney(x.journey,'friend').currentPoint,null);
+ assert.equal(x.publicJourney(x.journey,'friend').destinationPoint,null);
+ assert.equal(x.journeyAccessFor('owner','friend'),false);
+ x.journey.status='active';
+ assert.equal(x.journeyAccessFor('owner','friend'),true);
+ assert.equal(x.publicJourney(x.journey,'friend').currentPoint.accuracy,12);
+});
 test('sharing ends after cancellation or GPS disabled',()=>{
  const x=consentModel();
  x.journey.responseBy.friend='accepted';
@@ -63,7 +74,8 @@ test('request acceptance is authenticated, scoped and does not start a new SOS',
  const section=server.slice(pos,server.indexOf("app.post('/api/journey/end'",pos));
  for(const rule of ['requireAuth','journeyId','recipients||[]','sharedCircle','responseBy','accept','refreshRelated'])assert.ok(section.includes(rule),rule);
  assert.ok(!section.includes("'/api/sos/start'"));
- assert.ok(server.includes("'🚶 Richiesta Accompagnami'"));
+ assert.ok(server.includes("'Richiesta Accompagnami • Zyro 360'"));
+ assert.ok(server.includes('journeyInvite:{ownerId:req.user.id,recipientId:id,id:j.id}'));
 });
 
 test('UI has separate explicit groups, direct chats and fresh destination steps',()=>{
