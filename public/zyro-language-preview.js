@@ -95,6 +95,350 @@
  ["I miei luoghi","My places","Mis lugares","Mes lieux"],
  ["Funzione in anteprima: alcuni testi, avvisi e schermate sono ancora in italiano.","Preview feature: some text, alerts and screens are still in Italian.","Función en versión preliminar: algunos textos, avisos y pantallas siguen en italiano.","Fonction en aperçu : certains textes, alertes et écrans sont encore en italien."]
  ];
+ rows.push(...[
+ [
+  "Attiva",
+  "Enable",
+  "Activar",
+  "Activer"
+ ],
+ [
+  "posizione",
+  "location",
+  "ubicación",
+  "position"
+ ],
+ [
+  "Trova la mia",
+  "Find my",
+  "Encontrar mi",
+  "Trouver ma"
+ ],
+ [
+  "Invia",
+  "Send",
+  "Enviar",
+  "Envoyer"
+ ],
+ [
+  "AIUTO",
+  "HELP",
+  "AYUDA",
+  "AIDE"
+ ],
+ [
+  "Tu",
+  "You",
+  "Tú",
+  "Vous"
+ ],
+ [
+  "Cerchia",
+  "Circle",
+  "Círculo",
+  "Cercle"
+ ],
+ [
+  "Controlli mappa",
+  "Map controls",
+  "Controles del mapa",
+  "Commandes de la carte"
+ ],
+ [
+  "Ingrandisci la mappa",
+  "Zoom in on the map",
+  "Ampliar el mapa",
+  "Zoom avant sur la carte"
+ ],
+ [
+  "Riduci la mappa",
+  "Zoom out on the map",
+  "Reducir el mapa",
+  "Zoom arrière sur la carte"
+ ],
+ [
+  "Ingrandisci",
+  "Zoom in",
+  "Ampliar",
+  "Zoom avant"
+ ],
+ [
+  "Riduci",
+  "Zoom out",
+  "Reducir",
+  "Zoom arrière"
+ ],
+ [
+  "Legenda GPS, cerchia e SOS",
+  "GPS, circle and SOS legend",
+  "Leyenda de GPS, círculo y SOS",
+  "Légende GPS, cercle et SOS"
+ ],
+ [
+  "Centra la mappa sul mio GPS",
+  "Center the map on my location",
+  "Centrar el mapa en mi ubicación",
+  "Centrer la carte sur ma position"
+ ],
+ [
+  "Attiva o disattiva la condivisione GPS con le tue cerchie",
+  "Turn GPS sharing with your circles on or off",
+  "Activa o desactiva la ubicación GPS compartida con tus círculos",
+  "Activez ou désactivez le partage GPS avec vos cercles"
+ ],
+ [
+  "Condividi la posizione in tempo reale con le mie cerchie",
+  "Share my live location with my circles",
+  "Compartir mi ubicación en tiempo real con mis círculos",
+  "Partager ma position en temps réel avec mes cercles"
+ ],
+ [
+  "Invia una richiesta SOS ai contatti selezionati",
+  "Send an SOS request to selected contacts",
+  "Enviar una solicitud SOS a los contactos seleccionados",
+  "Envoyer une demande SOS aux contacts sélectionnés"
+ ],
+ [
+  "Avvisa i contatti SOS che hai selezionato",
+  "Alert your selected SOS contacts",
+  "Avisar a los contactos SOS seleccionados",
+  "Alerter les contacts SOS sélectionnés"
+ ],
+ [
+  "Termina SOS",
+  "End SOS",
+  "Finalizar SOS",
+  "Terminer le SOS"
+ ],
+ [
+  "Chiama 112",
+  "Call 112",
+  "Llamar al 112",
+  "Appeler le 112"
+ ],
+ [
+  "Crea un gruppo privato, invita amici e familiari e decidi con chi condividere la posizione.",
+  "Create a private group, invite friends and family, and choose who can see your location.",
+  "Crea un grupo privado, invita a amigos y familiares y elige con quién compartir tu ubicación.",
+  "Créez un groupe privé, invitez vos proches et choisissez avec qui partager votre position."
+ ],
+ [
+  "Uno spazio comune per famiglia e amici: mappa, chat e autorizzazioni condivise.",
+  "A shared space for family and friends: map, chat and shared permissions.",
+  "Un espacio común para familiares y amigos: mapa, chat y permisos compartidos.",
+  "Un espace commun pour la famille et les amis : carte, discussion et autorisations partagées."
+ ],
+ [
+  "Modalità della cerchia",
+  "Circle type",
+  "Tipo de círculo",
+  "Type de cercle"
+ ],
+ [
+  "Nome della cerchia di gruppo",
+  "Group circle name",
+  "Nombre del círculo de grupo",
+  "Nom du cercle de groupe"
+ ],
+ [
+  "Nome cerchia",
+  "Circle name",
+  "Nombre del círculo",
+  "Nom du cercle"
+ ],
+ [
+  "Es. La mia famiglia",
+  "E.g. My family",
+  "Ej. Mi familia",
+  "Ex. Ma famille"
+ ],
+ [
+  "Crea",
+  "Create",
+  "Crear",
+  "Créer"
+ ],
+ [
+  "Invia una richiesta privata a una persona oppure aggiungila a una cerchia di gruppo.",
+  "Send someone a private request or invite them to a group circle.",
+  "Envía una solicitud privada a una persona o invítala a un círculo de grupo.",
+  "Envoyez une demande privée à une personne ou invitez-la dans un cercle de groupe."
+ ],
+ [
+  "Come vuoi collegarti?",
+  "How would you like to connect?",
+  "¿Cómo quieres conectar?",
+  "Comment souhaitez-vous vous connecter ?"
+ ],
+ [
+  "Cerchia di destinazione",
+  "Destination circle",
+  "Círculo de destino",
+  "Cercle de destination"
+ ],
+ [
+  "Seleziona la cerchia",
+  "Select a circle",
+  "Selecciona el círculo",
+  "Sélectionnez le cercle"
+ ],
+ [
+  "ID pubblico del destinatario",
+  "Recipient's public ID",
+  "ID público del destinatario",
+  "Identifiant public du destinataire"
+ ],
+ [
+  "ID profilo da invitare",
+  "Profile ID to invite",
+  "ID del perfil que quieres invitar",
+  "Identifiant du profil à inviter"
+ ],
+ [
+  "Invia richiesta",
+  "Send request",
+  "Enviar solicitud",
+  "Envoyer la demande"
+ ],
+ [
+  "Singole o di gruppo · gli inviti richiedono sempre l’accettazione",
+  "Individual or group circles · invitations always require acceptance",
+  "Individuales o de grupo · las invitaciones siempre requieren aceptación",
+  "Individuels ou de groupe · les invitations doivent toujours être acceptées"
+ ],
+ [
+  "Filtra le conversazioni",
+  "Filter conversations",
+  "Filtrar conversaciones",
+  "Filtrer les conversations"
+ ],
+ [
+  "Le chat private e di gruppo compaiono quando entri in una cerchia.",
+  "Private and group chats appear when you join a circle.",
+  "Los chats privados y de grupo aparecen al unirte a un círculo.",
+  "Les discussions privées et de groupe apparaissent lorsque vous rejoignez un cercle."
+ ],
+ [
+  "Cerca una persona o un gruppo",
+  "Search for a person or group",
+  "Busca una persona o un grupo",
+  "Rechercher une personne ou un groupe"
+ ],
+ [
+  "Chat riservata ai partecipanti.",
+  "Chat restricted to participants.",
+  "Chat reservado a los participantes.",
+  "Discussion réservée aux participants."
+ ],
+ [
+  "Apri impostazioni aggiuntive",
+  "Open additional settings",
+  "Abrir ajustes adicionales",
+  "Ouvrir les paramètres supplémentaires"
+ ],
+ [
+  "Cambia foto dalla galleria",
+  "Change photo from gallery",
+  "Cambiar foto desde la galería",
+  "Changer la photo depuis la galerie"
+ ],
+ [
+  "Cambia la tua foto profilo",
+  "Change your profile picture",
+  "Cambia tu foto de perfil",
+  "Changer votre photo de profil"
+ ],
+ [
+  "Rimuovi la foto attuale",
+  "Remove current picture",
+  "Eliminar la foto actual",
+  "Supprimer la photo actuelle"
+ ],
+ [
+  "Destinatari SOS",
+  "SOS recipients",
+  "Destinatarios SOS",
+  "Destinataires SOS"
+ ],
+ [
+  "Gestisci destinatari SOS",
+  "Manage SOS recipients",
+  "Gestionar destinatarios SOS",
+  "Gérer les destinataires SOS"
+ ],
+ [
+  "Seleziona chi riceverà gli avvisi d’emergenza",
+  "Choose who will receive emergency alerts",
+  "Selecciona quién recibirá las alertas de emergencia",
+  "Choisissez qui recevra les alertes d’urgence"
+ ],
+ [
+  "Persone da avvisare",
+  "People to alert",
+  "Personas a las que avisar",
+  "Personnes à alerter"
+ ],
+ [
+  "Solo i contatti che hai scelto riceveranno l'avviso.",
+  "Only your selected contacts will receive the alert.",
+  "Solo los contactos que hayas elegido recibirán la alerta.",
+  "Seuls les contacts que vous avez choisis recevront l’alerte."
+ ],
+ [
+  "Salva destinatari SOS",
+  "Save SOS recipients",
+  "Guardar destinatarios SOS",
+  "Enregistrer les destinataires SOS"
+ ],
+ [
+  "Emergenza immediata?",
+  "Immediate emergency?",
+  "¿Emergencia inmediata?",
+  "Urgence immédiate ?"
+ ],
+ [
+  "Per un pericolo reale contatta sempre i soccorsi.",
+  "In a real emergency, always contact emergency services.",
+  "Ante un peligro real, contacta siempre con los servicios de emergencia.",
+  "En cas de danger réel, contactez toujours les secours."
+ ],
+ [
+  "Modalità Pick Pocket",
+  "Pick Pocket mode",
+  "Modo Pick Pocket",
+  "Mode Pick Pocket"
+ ],
+ [
+  "PROTEZIONE ANTIFURTO",
+  "ANTI-THEFT PROTECTION",
+  "PROTECCIÓN ANTIRROBO",
+  "PROTECTION ANTIVOL"
+ ],
+ [
+  "Stato della protezione",
+  "Protection status",
+  "Estado de la protección",
+  "État de la protection"
+ ],
+ [
+  "Gestisci la protezione e la sirena",
+  "Manage protection and siren",
+  "Gestionar la protección y la sirena",
+  "Gérer la protection et la sirène"
+ ],
+ [
+  "Personalizza Pick Pocket",
+  "Customize Pick Pocket",
+  "Personalizar Pick Pocket",
+  "Personnaliser Pick Pocket"
+ ],
+ [
+  "Sensibilità, contatti da avvisare e preferenze",
+  "Sensitivity, contacts to alert and preferences",
+  "Sensibilidad, contactos a los que avisar y preferencias",
+  "Sensibilité, contacts à alerter et préférences"
+ ]
+]);
  const table = new Map(rows.map(([it,en,es,fr]) => [it,{it,en,es,fr}]));
  function detected(){ const locale = (navigator.language || 'it').toLowerCase().split('-')[0];return supported.has(locale)?locale:'en'; }
  function read(){try{const v=localStorage.getItem(key);if(supported.has(v))return v;}catch{}return detected();}
@@ -102,6 +446,8 @@
  const t=(value)=>table.get(value)?.[locale] ?? value;
  const records=[];
  const seen=new WeakSet();
+ const seenText=new WeakSet();
+ const seenAttrs=new WeakMap();
  const attrRecords=[];
  // Only static headings and explicitly scoped controls; capture before translations.
  function capture(root){
@@ -110,16 +456,19 @@
    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
    while(walker.nextNode()){
      const node=walker.currentNode, raw=node.data, value=raw.trim();
-     if(!table.has(value))continue;
+     if(!table.has(value)||seenText.has(node))continue;
+     seenText.add(node);
      records.push({node,value,leading:raw.match(/^\s*/)[0],trailing:raw.match(/\s*$/)[0],last:raw});
    }
    for(const node of [root,...root.querySelectorAll('[aria-label],[placeholder],[title]')]){
      for(const attr of ['aria-label','placeholder','title']){
-       const value=node.getAttribute(attr);if(table.has(value))attrRecords.push({node,attr,value,last:value});
+       const value=node.getAttribute(attr);if(!table.has(value))continue;
+       let captured=seenAttrs.get(node);if(!captured){captured=new Set();seenAttrs.set(node,captured);}
+       if(captured.has(attr))continue;captured.add(attr);attrRecords.push({node,attr,value,last:value});
      }
    }
  }
- const scopes=['#authScreen .eyebrow','#authScreen h1','#authScreen .auth-copy','#authScreen .auth-tabs','#authForm label','#authScreen .auth-note','#authScreen .tiny-auth','#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu','#settingsDrawerBack','.bottom-nav','#circlesView h2','#circlesView .eyebrow','#modesView h2','#modesView .eyebrow','#modesView .mode-card-title','#chatsView h1','#chatsView h2','#chatsView .eyebrow','#settingsView h1','#settingsView .eyebrow','#settingsView h2','#profileMore'];
+ const scopes=['#authScreen .eyebrow','#authScreen h1','#authScreen .auth-copy','#authScreen .auth-tabs','#authForm label','#authScreen .auth-note','#authScreen .tiny-auth','#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu','#settingsDrawerBack','.bottom-nav','#circlesView h2','#circlesView .eyebrow','#modesView h2','#modesView .eyebrow','#modesView .mode-card-title','#chatsView h1','#chatsView h2','#chatsView .eyebrow','#settingsView h1','#settingsView .eyebrow','#settingsView h2','#profileMore','#homeView #mapZoomControls','#homeView .zyro-atlas-legend','#homeView .zyro-command-btn','#homeView #stopSOS','#circlesView .page-heading','#circlesView .zyro-circle-create','#circlesView .panel-title','#circlesView label[for]','#circleName','#profileInviteCircle','#profileInviteId','#circlesView button[type="submit"]','#circlesView .section-head','#modesView .mode-heading','#modesView [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView #saveSOSRecipients','#modesView .emergency-card','#modesView .pick-section-heading','#chatsView .chat-hero-copy','#chatsView .chat-heading-row','#chatsView .chat-filter-bar','#chatsView .chat-tools-row','#chatsView .chat-search','#chatsView .chat-security-note','#settingsView .profile-heading','#settingsView .profile-id-caption','#settingsView .profile-avatar-camera','#settingsView #avatarRemove'];
  function apply(){
    document.documentElement.lang=locale;
    for(const r of records){
