@@ -28,6 +28,9 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   const settings='/api/presence/settings';
   assert.equal((await call(null,settings)).status,401);
   assert.equal((await get('alice','/api/state')).presenceAvailable,true);
+  const retired=await get('alice','/api/recovery2140/state');
+  assert.equal(retired.available,false);assert.equal(retired.active,false);assert.deepEqual(retired.targets,[]);
+  for(const route of ['config','invite','remind','respond','revoke','request','consume','ack'])assert.equal((await call('alice','/api/recovery2140/'+route,{})).status,410);
   assert.equal((await get('alice',settings)).batterySharing.enabled,false);
   assert.equal((await call('alice','/api/presence/battery',{level:23,charging:false})).status,403);
   await post('alice','/api/presence/battery/settings',{enabled:true,recipients:['bob']});
@@ -42,6 +45,10 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   assert.equal((await get('bob','/api/contact-profiles/alice')).profile.battery.level,23);
   const state=await get('bob','/api/state');assert.equal(state.circles[0].members.find(x=>x.id==='alice').battery.level,23);
   assert.equal((await get('bob',settings)).placesPremiumAvailable,false);
+  assert.equal((await get('bob','/api/premium/status')).features.batterySharing,true);
+  await post('bob','/api/presence/battery/settings',{enabled:true,recipients:['alice']});
+  await post('bob','/api/presence/battery',{level:47,charging:false});
+  assert.equal((await get('alice','/api/contact-profiles/bob')).profile.battery.level,47);
   assert.equal((await get('eve',settings)).placesPremiumAvailable,true);
   assert.equal((await get('alice',settings)).placesPremiumAvailable,true);
   const payload={label:'Casa',point:{lat:45,lon:7},recipients:['alice']};
@@ -88,6 +95,7 @@ test('presence API: selected contacts, private places, arrival confirmation, pau
   assert.equal((await call('alice','/api/presence/places/toggle',{id:place.id,enabled:true})).status,402);
   assert.equal((await call('alice','/api/presence/arrivals/settings',{enabled:true})).status,402);
   await fix(45.004);await fix(45.004);await fix(45);await fix(45);
+  assert.equal((await get('alice','/api/premium/status')).features.batterySharing,true);
   assert.equal((await get('alice',settings)).places[0].lastArrivalAt,arrived.lastArrivalAt);
   await post('alice','/api/presence/places/toggle',{id:place.id,enabled:false});
   assert.equal((await get('alice',settings)).places[0].enabled,false);

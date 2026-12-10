@@ -7,7 +7,6 @@ import {notificationProfile,callPushPayload,eventPushPayload2156} from './notifi
 import {blockedBy,privateContactBlocked,updateContactBlock,contactProfile} from './contact-profile-core.mjs';
 import express from 'express';
 import {journeyFixTime2160,journeyProgress2160,appendJourneyFix2160} from './journey-progress-2160.mjs';
-import {installRecovery2140,recoveryEntitled} from './recovery-2140.mjs';
 import {installAnnouncements2147} from './announcements-2147.mjs';
 import {createGoogleFlow} from './google-auth-flow.mjs';
 import {installReportMessaging} from './report-messaging.mjs';
@@ -156,7 +155,7 @@ const premiumActive = user => premiumPlan(user)!=='free';
 // Transitional unified entitlement: an ACTIVE verified subscription unlocks all features.
 // The new Google Play product/price migration is deliberately a separate final step.
 const familyActive = user => premiumActive(user);
-const planFeatures = user => ({sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user)});
+const planFeatures = user => ({sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user),speed:premiumActive(user),places:premiumActive(user),batterySharing:!!user&&!user.bannedAt});
 const isOwner = user => Boolean(ADMIN_ID && user && user.id === ADMIN_ID && !user.bannedAt);
 const isAdmin = user => Boolean(user && !user.bannedAt && (isOwner(user) || (ADMIN_ID && user.adminDelegated === true)));
 const adminRole = user => isOwner(user) ? 'owner' : isAdmin(user) ? 'delegate' : 'user';
@@ -1295,7 +1294,6 @@ app.post('/api/sharing', requireAuth, (req,res) => {
   const enabled = req.body.enabled === true;
   req.user.sharing = enabled;
   if(!enabled){speedReadings.delete(req.user.id);speedAlerts.delete(req.user.id);}
-  if(!enabled)recovery2140.clear(req.user.id);
   if(!enabled){req.user.arrivalSharingEnabled=false;for(const p of req.user.savedArrivalPlaces||[]){p.armed=false;p.insideConfirmed=false;}resetPlaceCandidates(req.user);}
   if (!enabled && !(currentAlert(req.user.id)?.kind==='pickpocket' && currentAlert(req.user.id).recipients?.length)) locations.delete(req.user.id);
   save(); refreshRelated(req.user.id); res.json({ok:true});
@@ -1334,13 +1332,13 @@ function placeChatMessage(from,to,text,invite){
 function publishPlaceChat(event){
  if(!event)return;
  const {message,room,to,from}=event;
- for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
+ for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:id===to?from.id:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
  void sendEventPush([to],message.placeInvite?'Invito I miei luoghi • Zyro 360':'Nuovo messaggio Zyro 360',message.placeInvite?cleanText(from.name,36)+' ti chiede di ricevere gli avvisi di un luogo. Apri la chat.':cleanText(from.name,36)+' ti ha inviato un messaggio.','chat',from).catch(e=>console.warn('[ZYRO place invite]',e.message));
 }
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
   if(m.voiceData){const {voiceData,...publicMessage}=m;return publicMessage;}
-  if(m.recoveryInvite)return {...m,recoveryInvite:recovery2140.chatInviteView(m.recoveryInvite,viewer)};
+  if(m.recoveryInvite){const {recoveryInvite,...historical}=m;return {...historical,text:'Richiesta di protezione dispositivo non più disponibile.'};}
   if(m.checkinInvite){
    const {ownerId,recipientId,id}=m.checkinInvite,c=db.checkins[ownerId];
    if(viewer!==ownerId&&viewer!==recipientId)return {...m,checkinInvite:undefined};
@@ -1517,14 +1515,13 @@ app.post('/api/presence/battery/settings',requireAuth,presenceGuard,limit,(req,r
  if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'Scelta non valida.'});
  const recipients=req.body.enabled?selectedPresenceRecipients(u,req.body.recipients):[];
  if(!recipients||(req.body.enabled&&!recipients.length))return res.status(400).json({error:'Seleziona almeno un contatto autorizzato.'});
- u.batterySharing={enabled:req.body.enabled,recipients};batteryReadings.delete(u.id);recovery2140.clearBattery(u.id);
+ u.batterySharing={enabled:req.body.enabled,recipients};batteryReadings.delete(u.id);
  save();refreshRelated(u.id);res.json({ok:true});
 });
 app.post('/api/presence/battery',requireAuth,presenceGuard,(req,res)=>{
  const u=req.user,t=now(),level=req.body?.level;
  if(!u.batterySharing?.enabled)return res.status(403).json({error:'Condivisione batteria disattivata.'});
  if(!validBattery(level)||typeof req.body?.charging!=='boolean')return res.status(400).json({error:'Lettura batteria non valida.'});
- recovery2140.captureBattery(req,{level,charging:req.body.charging,updatedAt:t});
  const old=batteryReadings.get(u.id);
  if(!old||t-old.at>=60000){batteryReadings.set(u.id,{level,charging:req.body.charging,at:t});refreshRelated(u.id);}
  res.json({ok:true});
@@ -1627,7 +1624,6 @@ app.post('/api/position', gpsDiag, requireAuth, (req,res) => {
   lastPos.set(req.user.id,t);
   locations.set(req.user.id,{lat,lon,accuracy,updatedAt:fixAt});
   recordSpeed(req.user,req.body,accuracy,fixAt);
-  recovery2140.capture(req,{lat,lon,accuracy,updatedAt:fixAt});
   presenceArrivals(req.user,{lat,lon,accuracy},t);
   const j=db.journeys[req.user.id];
   if(j&&req.user.sharing&&['active','late'].includes(j.status)&&j.destinationPoint&&accuracy<=100){
@@ -2607,44 +2603,15 @@ app.post('/api/sos/stop', requireAuth, (req,res) => {
 // The Android app fetches the command using the device owner's HttpOnly session;
 // a forged/replayed FCM payload is never sufficient to lock or ring a phone.
 const pickRemoteCooldown=new Map();
-// Zyro Find is available to eligible accounts; emergency off switch: ZYRO_FIND_PUBLIC_ENABLED=false.
 installAnnouncements2147(app,{db,requireAuth,requireOwner,limit,verifyPassword,now,token,save,audit:recordAction,notify:(ids,title,body)=>sendEventPush(ids,title,body,'warning')});
-function recoveryChatEvent2175(event){
- const {message,room,to,from}=event;
- for(const id of room.members)for(const sock of connections(id))sendSocket(sock,{type:'chat-new',chatType:'direct',target:to,from:from.id,fromName:from.name,messageId:message.id,at:message.at});
+// Retired device recovery API: older APKs get an explicit unavailable state.
+app.get('/api/recovery2140/state',requireAuth,(req,res)=>{
+ res.set('Cache-Control','no-store');
+ res.json({ok:true,available:false,publicEnabled:false,registered:false,active:false,local:false,entitled:false,requests:[],inviteable:[],requestable:[],targets:[],receivedGrants:[],settings:null});
+});
+for(const route of ['config','invite','remind','respond','revoke','request','consume','ack']){
+ app.post('/api/recovery2140/'+route,requireAuth,(req,res)=>res.status(410).json({ok:false,error:'Funzione non più disponibile.'}));
 }
-function recoveryChatCreate2175(owner,i){
- const from=db.users[i.from],to=db.users[i.to];if(!from||!to||privateContactBlocked(from,to))return null;
- const room=chatAccess(from.id,'direct',to.id);if(!room)return null;
- const existing=(db.messages?.[room.key]||[]).find(m=>m.recoveryInvite?.id===i.id&&m.recoveryInvite.ownerId===owner.id&&m.recoveryInvite.from===i.from&&m.recoveryInvite.to===i.to);
- if(existing)return {message:existing,room,to:to.id,from};
- const message={id:token(9),from:from.id,name:from.name,text:from.id===owner.id?'Zyro Find · Ti chiedo di proteggere il mio dispositivo.':'Zyro Find · Ti chiedo il consenso per proteggere il tuo dispositivo.',image:null,at:now(),recoveryInvite:{id:i.id,ownerId:owner.id,helperId:i.helper,from:i.from,to:i.to,location:i.location,ring:i.ring,lock:i.lock,expires:i.expires,outcome:'pending'}};
- db.messages||={};(db.messages[room.key] ||= []).push(message);
- return {message,room,to:to.id,from};
-}
-async function recoveryChatPublish2175(event){
- recoveryChatEvent2175(event);
- try{return await sendEventPush([event.to],'Zyro Find • Richiesta di protezione',cleanText(event.from.name,36)+' ti ha inviato una richiesta nella chat privata.','chat',event.from);}catch{return {attempted:0,accepted:0};}
-}
-function recoveryChatChange2175(owner,i,status){
- const from=db.users[i.from],to=db.users[i.to];if(!from||!to)return;
- const room=chatAccess(from.id,'direct',to.id);if(!room)return;
- const message=(db.messages[room.key]||[]).find(m=>m.recoveryInvite?.id===i.id&&m.recoveryInvite.ownerId===owner.id);
- if(!message)return;message.recoveryInvite.outcome=status;
- recoveryChatEvent2175({message,room,to:to.id,from});
-}
-const recovery2140=installRecovery2140(app,{db,requireAuth,limit,now,hash,token,
- createChatInvite:recoveryChatCreate2175,publishChatInvite:recoveryChatPublish2175,changeChatInvite:recoveryChatChange2175,
- sessionKey:req=>hash(getCookie(req,'cs_session')||''),
- verifyPassword,fcmEntriesFor,familyActive:u=>recoveryEntitled(u,isAdmin,premiumActive),sharedCircle,privateContactBlocked,mayViewSharedGps,save,
- enabled:()=>process.env.ZYRO_FIND_PUBLIC_ENABLED!=='false',
- previewOwner:()=>false,readContactBattery,
- pilotOwner:u=>recoveryEntitled(u,isAdmin,premiumActive),
- notify:(id,body)=>sendEventPush([id],'ZYRO 360 • Recupero dispositivo',body,'recovery-consent'),
- push:async(deviceToken,id)=>{
-  if(!fcmReady)throw Error('FCM non disponibile');
-  await firebaseAdmin.messaging().send({token:deviceToken,data:{kind:'recovery2140',commandId:id},android:{priority:'high',ttl:90000}});
- }});
 app.get('/api/pickpocket/remote/settings',requireAuth,(req,res)=>{
   res.set('Cache-Control','no-store');
   res.json({enabled:familyActive(req.user)&&req.user.pickRemoteEnabled===true,
@@ -2991,7 +2958,6 @@ setInterval(()=>{
   for(const u of Object.values(db.users))if(u.lastLoginAt && u.lastLoginAt<t-30*86400e3 && u.lastLoginIp){delete u.lastLoginIp;changed=true;}
   for(const u of Object.values(db.users))if(u.registrationIp && u.createdAt<t-30*86400e3){delete u.registrationIp;changed=true;}
   for(const u of Object.values(db.users)){if(u.lastDevice?.at<t-30*86400e3){delete u.lastDevice;changed=true;}if(u.registrationDevice && u.createdAt<t-30*86400e3){delete u.registrationDevice;changed=true;}}
-  if(recovery2140.sweep())changed=true;
   if (changed) save();
 },3600000).unref();
 async function initializeBilling(){

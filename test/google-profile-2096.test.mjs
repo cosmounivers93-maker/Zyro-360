@@ -4,6 +4,11 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {createGoogleFlow,GOOGLE_CALLBACK} from '../google-auth-flow.mjs';
 const source=fs.readFileSync('server.mjs','utf8');
+function registrationIpGuardForTest(db){
+ const a=source.indexOf('function allowRegistrationIp('),b=source.indexOf('function notifyAdminUsers(',a);
+ assert.ok(a>=0&&b>a);
+ return new Function('db','visitorIp','console',source.slice(a,b)+';return allowRegistrationIp;')(db,()=> '192.0.2.1',{warn(){},info(){}});
+}
 test('Google remains disabled without configuration; PKCE, nonce, ticket isolation and replay prevention',async()=>{
  let time=Date.now(),enabled=false,nonce='',body;
  const config=()=>({enabled,clientId:'test.apps.googleusercontent.com',clientSecret:'test-only-not-real-secret'});
@@ -38,7 +43,7 @@ test('Google completion always checks PIN and never auto-links an existing email
  let flow={mode:'access',status:'verified',identity:{sub:'g1',email:'test@example.com',name:'Test'}};
  let logged=null,notify=0;
  const reservedRegistrationEmail=new Function(source.slice(source.indexOf('function reservedRegistrationEmail('),source.indexOf('// Google login is deliberately disabled'))+';return reservedRegistrationEmail;')();
- const deps={reservedRegistrationEmail,app,limit:()=>{},googleFlow:{configured:()=>true,get:()=>flow,cancel:()=>{}},db,auth:()=>null,deletingAccounts:new Set(),pinCheck:(req,res,u,pin)=>pin==='4827',validPin:pin=>/^\d{4}$/.test(pin||''),setAccountPin:(u,pin)=>{u.pinHash='hashed:'+pin},save:()=>{},pushState:()=>{},auditLogin:()=>{},loginUser:(_,id)=>logged=id,notifyAdminUsers:()=>notify++,cleanText:(s,n)=>String(s||'').trim().slice(0,n),token:()=>crypto.randomUUID(),profileSlug:s=>s.toUpperCase(),passwordHash:()=> 'hashed',now:Date.now};
+ const deps={allowRegistrationIp:registrationIpGuardForTest(db),reservedRegistrationEmail,app,limit:()=>{},googleFlow:{configured:()=>true,get:()=>flow,cancel:()=>{}},db,auth:()=>null,deletingAccounts:new Set(),pinCheck:(req,res,u,pin)=>pin==='4827',validPin:pin=>/^\d{4}$/.test(pin||''),setAccountPin:(u,pin)=>{u.pinHash='hashed:'+pin},save:()=>{},pushState:()=>{},auditLogin:()=>{},loginUser:(_,id)=>logged=id,notifyAdminUsers:()=>notify++,cleanText:(s,n)=>String(s||'').trim().slice(0,n),token:()=>crypto.randomUUID(),profileSlug:s=>s.toUpperCase(),passwordHash:()=> 'hashed',now:Date.now};
  new Function(...Object.keys(deps),source.slice(start,end))(...Object.values(deps));
  const submit=body=>{let result;const res={code:200,status(c){this.code=c;return this},json(x){result=x;return this}};handler({body},res);return {code:res.code,result}};
  const base={ticket:'ticket',name:'Test',password:'long-password',passwordConfirm:'long-password'};
