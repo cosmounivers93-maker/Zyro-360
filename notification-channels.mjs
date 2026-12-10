@@ -13,17 +13,9 @@ export function notificationProfile(entry,kind){
 
 // System-managed background fallback uses the same notification tag as native
 // posting. Never change the existing SOS, theft or chat sound channels.
-export function callPushPayload(entry,c,body,now,fallback=false,language='it'){
- const copy={
-  en:['ZYRO 360 • Incoming call',' is calling you'],
-  es:['ZYRO 360 • Llamada entrante',' te está llamando'],
-  fr:['ZYRO 360 • Appel entrant',' vous appelle']
- };
- const translated=Object.hasOwn(copy,language)&&typeof body==='string'&&body.endsWith(' ti sta chiamando')?copy[language]:null;
- const title=translated?translated[0]:'ZYRO 360 • Chiamata in arrivo';
- if(translated)body=body.slice(0,-' ti sta chiamando'.length)+translated[1];
+export function callPushPayload(entry,c,body,now,fallback=false){
+ const title='ZYRO 360 • Chiamata in arrivo';
  const data={kind:'call',title,body,callId:c.id,accountId:c.callee,expiresAt:String(c.expires)};
- if(translated)data.language=language;
  const native=['zyro-v2010','zyro-v2107','zyro-v2151'].includes(entry.channels)&&!fallback;
  const base={token:entry.token,android:{priority:'high',ttl:Math.max(1,c.expires-now)},data};
  if(!native){base.notification={title,body};base.android.notification={channelId:entry.channels==='zyro-v2151'?'zyro_call_v2151':'zyro_call_v2007',sound:'zyro_call_ring',priority:'high',visibility:'private',tag:'zyro_voice'+c.id,defaultSound:false,defaultVibrateTimings:false,vibrateTimingsMillis:[0,350,180,350]};}

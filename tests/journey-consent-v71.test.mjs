@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {privateContactBlocked} from '../contact-profile-core.mjs';
 
 const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
 const client=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
@@ -18,9 +17,8 @@ function consentModel(){
   startedAt:now,dueAt:now+600000,status:'active',responseBy:{}};
  const context={db:{journeys:{owner:journey},users:{
   owner:{id:'owner',name:'Proprietario',sharing:true},friend:{id:'friend',name:'Amico'}}},
-  locations:new Map([['owner',{lat:45.2,lon:9.2,accuracy:8,updatedAt:now}]]),
-  sharedCircle:(a,b)=>a==='owner'&&b==='friend',now:()=>now,privateContactBlocked,
-  setInterval:()=>({unref(){}})};
+  locations:new Map([['owner',{lat:45.2,lon:9.2,updatedAt:now}]]),
+  sharedCircle:(a,b)=>a==='owner'&&b==='friend',now:()=>now};
  const helpers=vm.runInNewContext(server.slice(from,to)+';({publicJourney,journeyAccessFor})',context);
  return {journey,context,...helpers};
 }
@@ -41,7 +39,7 @@ test('only accepting recipient gets temporary route location, revocable at any t
  x.journey.responseBy.friend='accepted';
  const accepted=x.publicJourney(x.journey,'friend');
  assert.deepEqual({...accepted.destinationPoint},{lat:45.4,lon:9.1});
- assert.deepEqual({...accepted.currentPoint},{lat:45.2,lon:9.2,accuracy:8,updatedAt:x.context.now()});
+ assert.deepEqual({...accepted.currentPoint},{lat:45.2,lon:9.2,updatedAt:x.context.now()});
  assert.equal(x.journeyAccessFor('owner','friend'),true);
  x.journey.responseBy.friend='declined';
  assert.equal(x.journeyAccessFor('owner','friend'),false);
@@ -65,9 +63,7 @@ test('request acceptance is authenticated, scoped and does not start a new SOS',
  const section=server.slice(pos,server.indexOf("app.post('/api/journey/end'",pos));
  for(const rule of ['requireAuth','journeyId','recipients||[]','sharedCircle','responseBy','accept','refreshRelated'])assert.ok(section.includes(rule),rule);
  assert.ok(!section.includes("'/api/sos/start'"));
- const start=server.slice(server.indexOf("app.post('/api/journey/start'"),pos);
- assert.match(start,/sendEventPush\(j\.chatInviteRecipients,'Richiesta Accompagnami • Zyro 360'/);
- assert.match(start,/journeyInvite:\{ownerId:req\.user\.id,recipientId:id,id:j\.id\}/);
+ assert.ok(server.includes("'🚶 Richiesta Accompagnami'"));
 });
 
 test('UI has separate explicit groups, direct chats and fresh destination steps',()=>{

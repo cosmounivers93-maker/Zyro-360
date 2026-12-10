@@ -49,9 +49,7 @@ test('Accompagnami uses custom accessible glass picker, retaining timestamp vali
   assert.match(app,/function initZyroDuePicker\(\)/);
   assert.match(app,/function confirmZyroDuePicker\(\)/);
   assert.match(app,/date\.getTime\(\)<Date\.now\(\)\+5\*60000/);
-  assert.match(app,/date\.getTime\(\)>253402300799999/);
-  assert.match(app,/Number\.isSafeInteger\(date\.getTime\(\)\)/);
-  assert.match(app,/date\.getHours\(\)!==hours\|\|date\.getMinutes\(\)!==minutes/);
+  assert.match(app,/date\.getTime\(\)>Date\.now\(\)\+24\*3600000/);
   assert.match(app,/closeZyroDuePicker/);
   assert.match(css,/\.zyro-due-card/);
   assert.match(css,/\.zyro-due-day-grid/);

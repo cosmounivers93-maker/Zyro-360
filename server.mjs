@@ -1,4 +1,3 @@
-import {notificationLanguages,localizeEventPush} from './notification-language.mjs';
 import {ownerNetworkAreas} from './admin-network-area.mjs';
 import {speedKmh,step as speedAlertStep,receivedSpeedPermission} from './ultra-live-speed.mjs';
 import {batteryFor, validBattery, validPlacePoint, placeTransition} from './family-presence-core.mjs';
@@ -1684,16 +1683,6 @@ function fcmEntriesFor(id) {
 // Delayed ordinary alerts remain useful after a temporary network outage.
 // Safety and journey alerts retain short lifetimes to avoid stale alarms.
 function eventPushTtl(kind){return kind==='sos'?300000:kind==='pickpocket'?120000:kind==='journey'?600000:kind==='places'?900000:3600000;}
-// Store only the language of this authenticated device session.
-app.post('/api/settings/notification-language',requireAuth,limit,(req,res)=>{
- if(!isOwner(req.user))return res.sendStatus(403);
- const language=req.body?.language;
- if(!notificationLanguages.has(language)||req.body?.userId!==req.user.id)return res.status(400).json({error:'Lingua o account non valido.'});
- const sid=getCookie(req,'cs_session'),session=sid&&db.sessions[hash(sid)];
- if(!session||session.userId!==req.user.id)return res.sendStatus(401);
- if(session.notificationLanguage!==language){session.notificationLanguage=language;save();}
- res.json({ok:true,language});
-});
 async function sendFcm(recipients,title,body,kind='general',sender=null) {
   if (!fcmReady) return {attempted:0,accepted:0};
   const targets=[...new Set(recipients)].filter(id=>db.users[id]&&!db.users[id].bannedAt);
@@ -1705,8 +1694,7 @@ async function sendFcm(recipients,title,body,kind='general',sender=null) {
     if(valid.length!==existing.length) {user.fcmTokens=valid;dirty=true;}
     for(const entry of valid) {
       attempted++;
-      const localized=localizeEventPush(db.sessions[entry.session]?.notificationLanguage,title,body,kind);
-      jobs.push(firebaseAdmin.messaging().send(eventPushPayload2156(entry,localized.title,localized.body,kind,eventPushTtl(kind),sender&&db.users[sender.id]&&!db.users[sender.id].bannedAt?{id:sender.id,name:cleanText(db.users[sender.id].name,60),recipientId:userId}:null)).then(()=>{accepted++;}).catch(err=>{
+      jobs.push(firebaseAdmin.messaging().send(eventPushPayload2156(entry,title,body,kind,eventPushTtl(kind),sender&&db.users[sender.id]&&!db.users[sender.id].bannedAt?{id:sender.id,name:cleanText(db.users[sender.id].name,60),recipientId:userId}:null)).then(()=>{accepted++;}).catch(err=>{
         const code=String(err?.code||'');
         if(code==='messaging/registration-token-not-registered' || code==='messaging/invalid-registration-token') {
           user.fcmTokens=(user.fcmTokens||[]).filter(x=>x.token!==entry.token);
@@ -2819,7 +2807,7 @@ const voiceHttp=createHttpCalls({
   const receipts=new Set();callNoticeReceipts.set(c.id,receipts);
   let accepted=0,modern=0;
   const send=async(entry,fallback)=>{
-   try{await firebaseAdmin.messaging().send(callPushPayload(entry,c,body,now(),fallback,db.sessions[entry.session]?.notificationLanguage));return true;}
+   try{await firebaseAdmin.messaging().send(callPushPayload(entry,c,body,now(),fallback));return true;}
    catch(e){console.warn('[ZYRO CALL PUSH] rejected',String(e?.code||'unknown'));return false;}
   };
   await Promise.allSettled(entries.map(async entry=>{

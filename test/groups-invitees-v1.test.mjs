@@ -15,7 +15,7 @@ test('codici gruppo distinti, riutilizzabili e a scadenza',()=>{
   const join=server.slice(server.indexOf("app.post('/api/chat/groups/join'"),server.indexOf("app.post('/api/circles'"));
   assert.match(join,/db\.memberships\.push/);
   assert.doesNotMatch(join,/delete db\.invites\[key\]/);
-  assert.match(server,/inv\.kind==='group' \|\| inv\.kind==='circle-group' \|\| inv\.kind==='qr-direct' \|\| inv\.kind==='qr-group' \|\| inv\.expiresAt/);
+  assert.match(server,/inv\.kind==='group' \|\| inv\.kind==='circle-group' \|\| inv\.expiresAt/);
 });
 test('only creator regenerates group code and permissions stay opt in',()=>{
   assert.match(server,/group\.ownerId!==req\.user\.id/);
@@ -24,7 +24,7 @@ test('only creator regenerates group code and permissions stay opt in',()=>{
   assert.match(server,/if\(memberIds\(group\.id\)\.length>=MAX_GROUP_MEMBERS\)/);
 });
 test('Chat is a read-only room hub: circles manage creation and membership',()=>{
-  for(const id of ['chatManageCircles','chatGroupInviteButton','chatGroupInviteResult','chatGroupCopy','chatGroupShare']) {
+  for(const id of ['chatManageCirclesButton','chatGroupInviteButton','chatGroupInviteResult','chatGroupCopy','chatGroupShare']) {
     assert.ok(html.includes('id="'+id+'"'),id);
     assert.ok(app.includes("$('"+id+"')"),id);
   }
@@ -32,12 +32,12 @@ test('Chat is a read-only room hub: circles manage creation and membership',()=>
     assert.ok(!html.includes('id="'+obsolete+'"'),'Duplicate Chat control '+obsolete);
     assert.ok(!app.includes("$('"+obsolete+"')"),'Duplicate Chat listener '+obsolete);
   }
-  assert.match(html,/Le chat private e di gruppo compaiono quando entri in una cerchia/);
+  assert.match(html,/Le chat private e di gruppo compaiono automaticamente/);
   assert.match(html,/data-chat-filter="group"/);
   assert.match(app,/data-chatdirect/);
   assert.match(app,/openChat\('direct',b\.dataset\.chatdirect\)/);
   assert.match(app,/chatCategory='all'/);
-  assert.match(app,/chatManageCircles'\)\?\.addEventListener\('click',\(\)=>showView\('circles'\)/);
+  assert.match(app,/chatManageCirclesButton'\)\.addEventListener\('click',\(\)=>showView\('circles'\)/);
   assert.match(app,/showChatGroupInviteCode/);
   assert.match(style,/\.zyro-group-toolbar/);
 });
