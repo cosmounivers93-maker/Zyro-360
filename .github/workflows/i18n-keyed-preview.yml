@@ -13,3 +13,7 @@ jobs:
           node-version: '22'
       - run: node --check public/i18n/labels.mjs
       - run: node --test test/i18n-keyed.test.mjs
+      - run: node --check public/i18n/menu.mjs
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node --test test/i18n-keyed-browser.test.mjs
