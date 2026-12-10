@@ -24,20 +24,22 @@ function harness(initial,device='en-US'){
   const privateMessage=element('div',['Le tue cerchie']);
   const chat=element('input');chat.setAttribute('placeholder','Cerca una persona o un gruppo');
   const tabs=element();
-  const ids={zyroSettingsMenu:menu,zyroSettingsPanels:host,settingsDrawerHeading:heading,profileSettingsDrawer:drawer,authSubmit:submit};
+  const pick=element('button',['Attiva Pick Pocket']),connection=element('span',['Collegato']),placeHeading=element('h2',['I miei luoghi']),placeName=element('strong',['I miei luoghi']),checkin=element('strong',['Check-in in corso']);
+  const places=element();let observerCallback;
+  const ids={zyroSettingsMenu:menu,zyroSettingsPanels:host,settingsDrawerHeading:heading,profileSettingsDrawer:drawer,authSubmit:submit,pickArm:pick,connectionText:connection,checkinStatus:checkin,zyroPlacesPage:places};
   function allText(el){return [...el.textNodes,...el.children.flatMap(allText)];}
   const doc={
     readyState:'complete',documentElement:{lang:'it'},
     getElementById:id=>ids[id]??null,
     querySelector:s=>s==='#authScreen .auth-card'?auth:s==='.auth-tabs'?tabs:null,
-    querySelectorAll:s=>s==='[data-zyro-language-select]'?selects:s==='#homeView .zyro-command-btn'?[map]:s==='#circlesView .page-heading'||s==='#circlesView h2'?[circles]:s==='#chatsView .chat-search'?[chat]:s==='#zyroSettingsMenu'?[menu]:[],
+    querySelectorAll:s=>s==='[data-zyro-language-select]'?selects:s==='#homeView .zyro-command-btn'?[map]:s==='#circlesView .page-heading'||s==='#circlesView h2'?[circles]:s==='#chatsView .chat-search'?[chat]:s==='#zyroSettingsMenu'?[menu]:s==='#pickArm'?[pick]:s==='#connectionText'?[connection]:s==='#checkinStatus'?[checkin]:s==='#zyroPlacesPage .zp-heading h2'?[placeHeading]:[],
     createElement(tag){const e=element(tag);if(tag==='select')selects.push(e);return e;},
     createTreeWalker(root){const a=allText(root);let i=0;return {nextNode(){this.currentNode=a[i++];return Boolean(this.currentNode);}};}
   };
-  const ctx={document:doc,navigator:{language:device},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},NodeFilter:{SHOW_TEXT:4},Node:{TEXT_NODE:3},queueMicrotask:fn=>fn()};
+  const ctx={document:doc,navigator:{language:device},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},NodeFilter:{SHOW_TEXT:4},Node:{TEXT_NODE:3},queueMicrotask:fn=>fn(),MutationObserver:class {constructor(fn){observerCallback=fn;}observe(){}}};
   vm.runInNewContext(source,ctx);
   const change=(value)=>{selects[0].value=value;selects[0].events.change();};
-  return {doc,store,selects,change,map,circles,chat,privateMessage,submit,tabs,heading};
+  return {doc,store,selects,change,map,circles,chat,privateMessage,submit,tabs,heading,pick,connection,placeHeading,placeName,checkin,mutate:()=>observerCallback()};
 }
 test('four locales switch immediately, persist and restore without altering private messages',()=>{
  const h=harness(null,'it-IT');
@@ -70,4 +72,24 @@ test('stored choice overrides device locale, and login/register labels refresh',
  h.tabs.events.click();
  assert.equal(h.submit.textContent,'Créer mon compte ');
  assert.equal(harness(null,'de-DE').doc.documentElement.lang,'en');
+});
+
+test('live app-owned status labels localize after updates without touching saved place names',()=>{
+ const h=harness('en','it-IT');
+ assert.equal(h.pick.textContent,'Enable Pick Pocket');
+ assert.equal(h.connection.textContent,'Connected');
+ assert.equal(h.placeHeading.textContent,'My places');
+ assert.equal(h.placeName.textContent,'I miei luoghi');
+ h.pick.textContent='Disattiva Pick Pocket';h.connection.textContent='Non collegato';h.checkin.textContent='Check-in scaduto · SOS non attivato';
+ h.mutate();
+ assert.equal(h.pick.textContent,'Disable Pick Pocket');
+ assert.equal(h.connection.textContent,'Disconnected');
+ assert.equal(h.checkin.textContent,'Check-in expired · SOS not activated');
+ h.change('es');
+ assert.equal(h.pick.textContent,'Desactivar Pick Pocket');
+ assert.equal(h.placeHeading.textContent,'Mis lugares');
+ h.change('it');
+ assert.equal(h.pick.textContent,'Disattiva Pick Pocket');
+ assert.equal(h.checkin.textContent,'Check-in scaduto · SOS non attivato');
+ assert.equal(h.placeName.textContent,'I miei luoghi');
 });
