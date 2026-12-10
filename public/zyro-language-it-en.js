@@ -12,7 +12,7 @@
   '.bottom-nav .nav-item','#connectionText','.connection-pill',
   '#homeView .zyro-command-btn','#mapZoomControls','#mapAttribution','#homeView .zyro-atlas-legend','#mapStatus','#mapUnavailable','#sosCard',
   '#circlesView .page-heading','#circlesView .zyro1104-quick','#circlesView .zyro1104-title','#circlesView .zyro1104-disclosure > summary','#circlesView .zyro1104-code > summary','#circlesView .zyro1104-id .zyro1104-actions','#circlesView .zyro1115-archive > summary','#circlesList .zyro1104-direct-heading','#circlesList .zyro1116-private-label','#circlesList .zyro1104-card-controls > button','#circlesList .zyro1104-manage > summary','#circlesList .zyro1116-remove','#circlesList .zyro1116-remove-note','#circlesList .status-chip','#circlesView .zyro1104-people .zyro1116-unified-controls > button','#circlesView .zyro1104-people .zyro1104-manage > summary','#circlesView .zyro-circle-create','#circlesView .zyro-id-invites .panel-title','#sendProfileInviteForm','#circlesView .section-head','#circlesView .zyro-group-code-heading','#zyroGroupCodeJoinForm','#zyroGroupCodePrivacy','#zyroGroupCodeIssued .zyro-group-code-caption','#zyroGroupCodeIssued .zyro-group-code-actions',
-  '#modesView .mode-heading','#modesView .zyro-modes-quicknav:not([data-zyro-mode-page])','#modesView .zyro-modes-group-title','#modesView:not([data-zyro-mode-page]) [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView .pick-section-heading','#modesView .emergency-card','#modesView #journeyPanel','#modesView #checkinPanel','#modesView #pickPanel','#modesView #zyroQuickSos2006','#modesView #zyroShakeSos2001','#modesView #saveSOSRecipients','#sosPushNote','#modesView #sosRecipientsPanel','#modesView #zyroPlanOptions','#zyroOpenSubscriptionPlans','#journeyMapOverlay','#zyroDueOverlay',
+  '#modesView .mode-heading','#modesView:not([data-zyro-mode-page]) .zyro-modes-quicknav','#modesView .zyro-modes-group-title','#modesView:not([data-zyro-mode-page]) [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView .pick-section-heading','#modesView .emergency-card','#modesView #journeyPanel','#modesView #checkinPanel','#modesView #pickPanel','#modesView #zyroQuickSos2006','#modesView #zyroShakeSos2001','#modesView #saveSOSRecipients','#sosPushNote','#modesView #sosRecipientsPanel','#modesView #zyroPlanOptions','#zyroOpenSubscriptionPlans','#journeyMapOverlay','#zyroDueOverlay',
   '#chatsView .chat-hero-copy','#chatsView .chat-heading-row','#chatsView .chat-filter-bar','#chatsView .chat-tools-row','#chatsView .chat-search','#chatsView .chat-private-footnote','#chatsView .chat-security-note','#chatSubtitle','#chatClose','#chatGroupInviteButton','#chatGroupInviteResult .zyro-group-code-actions','#chatConversation .quick-messages','#chatCompose','#chatForm',
   '#settingsView .profile-heading','#zyroAskProfile1112','#zyroAskPanel1111 .zyro1114-assistant-head','#zyroProfileShare1108','#settingsView .zyro-profile-quick2097','#settingsView .profile-photo-heading','#settingsView .profile-id-caption','#settingsView .profile-avatar-camera','#settingsView .profile-photo-editor','#profileStorageStatus','#zyroEditName2096','#zyroLinkGoogle2096','#copyMyId','#copyMyId ~ p','#settingsView .panel-title',
   '#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu [data-settings-target]','#settingsDrawerBack',
@@ -121,7 +121,14 @@
   const count=/^(Inviti ricevuti|Collegamenti precedenti) · (\\d+)$/.exec(value);
   return count?dictionary.get(count[1])+' · '+count[2]:undefined;
  }
- window.ZyroUiLanguage=Object.freeze({get code(){return locale;},text(value){return locale==='en'?(translatePhrase(String(value))??value):value;}});
+ // Read the canonical source only for legacy native label-based guards.
+ function originalText(element){
+  if(!element)return '';
+  const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);let result='';
+  while(walker.nextNode()){const node=walker.currentNode,record=textRecords.get(node);result+=record&&node.data===record.translated?record.original:node.data;}
+  return result;
+ }
+ window.ZyroUiLanguage=Object.freeze({get code(){return locale;},text(value){return locale==='en'?(translatePhrase(String(value))??value):value;},originalText});
  function select(code){
   if(code!=='it'&&code!=='en')return;
   if(code===locale){refreshChoices();return;}
