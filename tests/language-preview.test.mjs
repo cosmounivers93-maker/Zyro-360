@@ -4,8 +4,8 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../public/zyro-language-preview.js',import.meta.url),'utf8');
 
-function harness(initial,device='en-US'){
-  const store=new Map(initial?[['zyro.ui.language.v1',initial]]:[]);
+function harness(initial,device='en-US',pilot=false){
+  const store=new Map(initial?[[pilot?'zyro.ui.language.creator.v1':'zyro.ui.language.v1',initial]]:[]);
   const selects=[];
   const node=(data)=>({data,isConnected:true,nodeType:3});
   const element=(tag='div',texts=[])=>({
@@ -29,17 +29,17 @@ function harness(initial,device='en-US'){
   const ids={zyroSettingsMenu:menu,zyroSettingsPanels:host,settingsDrawerHeading:heading,profileSettingsDrawer:drawer,authSubmit:submit,pickArm:pick,connectionText:connection,checkinStatus:checkin,zyroPlacesPage:places};
   function allText(el){return [...el.textNodes,...el.children.flatMap(allText)];}
   const doc={
-    readyState:'complete',documentElement:{lang:'it'},
+    readyState:'complete',documentElement:{lang:'it'},currentScript:pilot?{dataset:{creatorPilot:'1'}}:null,
     getElementById:id=>ids[id]??null,
     querySelector:s=>s==='#authScreen .auth-card'?auth:s==='.auth-tabs'?tabs:null,
     querySelectorAll:s=>s==='[data-zyro-language-select]'?selects:s==='#homeView .zyro-command-btn'?[map]:s==='#circlesView .page-heading'||s==='#circlesView h2'?[circles]:s==='#chatsView .chat-search'?[chat]:s==='#zyroSettingsMenu'?[menu]:s==='#pickArm'?[pick]:s==='#connectionText'?[connection]:s==='#checkinStatus'?[checkin]:s==='#zyroPlacesPage .zp-heading h2'?[placeHeading]:[],
     createElement(tag){const e=element(tag);if(tag==='select')selects.push(e);return e;},
     createTreeWalker(root){const a=allText(root);let i=0;return {nextNode(){this.currentNode=a[i++];return Boolean(this.currentNode);}};}
   };
-  const ctx={window:{},document:doc,navigator:{language:device},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},NodeFilter:{SHOW_TEXT:4},Node:{TEXT_NODE:3},queueMicrotask:fn=>fn(),MutationObserver:class {constructor(fn){observerCallback=fn;}observe(){}}};
+  const ctx={window:{},current:null,document:doc,navigator:{language:device},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},NodeFilter:{SHOW_TEXT:4},Node:{TEXT_NODE:3},queueMicrotask:fn=>fn(),MutationObserver:class {constructor(fn){observerCallback=fn;}observe(){}}};
   vm.runInNewContext(source,ctx);
   const change=(value)=>{selects[0].value=value;selects[0].events.change();};
-  return {doc,store,selects,change,map,circles,chat,privateMessage,submit,tabs,heading,pick,connection,placeHeading,placeName,checkin,mutate:()=>observerCallback(),translate:value=>ctx.window.ZyroLanguagePreview.translateMessage(value)};
+  return {doc,store,selects,change,map,circles,chat,privateMessage,submit,tabs,heading,pick,connection,placeHeading,placeName,checkin,menu,login(me){ctx.current=me?{me}:null;ctx.window.ZyroLanguagePreview.syncNotificationLanguage(me?.id);},logout(){ctx.current=null;ctx.window.ZyroLanguagePreview.resetPilot();},mutate:()=>observerCallback(),translate:value=>ctx.window.ZyroLanguagePreview.translateMessage(value)};
 }
 test('four locales switch immediately, persist and restore without altering private messages',()=>{
  const h=harness(null,'it-IT');
@@ -102,4 +102,28 @@ test('known feedback is translated while unknown text and SOS delivery caveats r
  h.change('es');assert.equal(h.translate('Chiamata non disponibile.'),'Llamada no disponible.');
  h.change('fr');assert.equal(h.translate('Consenso alle notifiche non concesso.'),'Autorisation de notification non accordée.');
  h.change('it');assert.equal(h.translate('Chiamata non disponibile.'),'Chiamata non disponibile.');
+});
+
+test('creator pilot keeps non-owner and logged-out screens Italian, restores owner choice, and resets on logout',()=>{
+ const h=harness('fr','en-US',true);
+ assert.equal(h.doc.documentElement.lang,'it');
+ assert.equal(h.selects.length,1);
+ assert.equal(h.menu.children[0].hidden,true);
+ h.login({id:'member',isOwner:false});
+ h.change('es');
+ assert.equal(h.doc.documentElement.lang,'it');
+ assert.equal(h.menu.children[0].hidden,true);
+ h.login({id:'creator',isOwner:true});
+ assert.equal(h.menu.children[0].hidden,false);
+ assert.equal(h.doc.documentElement.lang,'fr');
+ h.change('en');
+ assert.equal(h.circles.textContent,'Your circles ');
+ h.logout();
+ assert.equal(h.doc.documentElement.lang,'it');
+ assert.equal(h.circles.textContent,'Le tue cerchie ');
+ assert.equal(h.menu.children[0].hidden,true);
+ h.login({id:'member',isOwner:false});
+ assert.equal(h.doc.documentElement.lang,'it');
+ h.login({id:'creator',isOwner:true});
+ assert.equal(h.doc.documentElement.lang,'en');
 });
