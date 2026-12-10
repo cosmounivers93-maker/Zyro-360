@@ -315,7 +315,8 @@ let sirenContext=null, sirenOscillator=null, sirenGain=null, sirenTimer=null, th
 
 function escapeHtml(t) { return String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])); }
 function initials(s) {return String(s||'?').trim().charAt(0).toUpperCase();}
-function toast(message,error=false) {const el=$('toast');el.textContent=message;el.classList.toggle('error',error);el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),5200);}
+function zyroLocaleDisplayV2(el,value){if(window.ZyroLanguageV2)window.ZyroLanguageV2.display(el,value);else if(el)el.textContent=value;}
+function toast(message,error=false) {const el=$('toast');el.textContent=window.ZyroLanguageV2?.translateMessage(message)??message;el.classList.toggle('error',error);el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),5200);}
 async function api(route, options={}) {
   let res;
   try {res=await fetch(route,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});}
@@ -419,7 +420,7 @@ function verifySocketPresence(){
   if(!wsRetry)connectSocket();
 }
 function wsSend(message){if(socket?.readyState!==WebSocket.OPEN)return false;socket.send(JSON.stringify(message));return true;}
-function connection(up){$('connectionText').textContent=up?'Collegato':'Non collegato';$('connectionDot').classList.toggle('connected',up);}
+function connection(up){zyroLocaleDisplayV2($('connectionText'),up?'Collegato':'Non collegato');$('connectionDot').classList.toggle('connected',up);}
 function setState(data){
   if(!data?.me)return;
   const prev = current;
@@ -892,8 +893,8 @@ function renderHome(){
   const liveGPS=me.sharing||(pick&&me.theftShare);
   $('myLocationText').textContent= sos?'SOS attivo. Posizione condivisa solo se già autorizzata.':(liveGPS ? (geolocationError || (lastCoords?`GPS attivo · ${lastCoords.lat.toFixed(4)}, ${lastCoords.lon.toFixed(4)}`:'Ricerca posizione GPS...')):'Condivisione disattivata');
   $('sosCard').classList.toggle('is-active',!!me.sos);
-  $('sosTitle').textContent=pick?'Protezione antifurto attiva':sos?'SOS attivo · allarme registrato':'Hai bisogno di aiuto?';
-  $('sosDescription').textContent=pick?'La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.':sos?(contacts.length?'Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.':'Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.'):'SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.';
+  zyroLocaleDisplayV2($('sosTitle'),pick?'Protezione antifurto attiva':sos?'SOS attivo · allarme registrato':'Hai bisogno di aiuto?');
+  zyroLocaleDisplayV2($('sosDescription'),pick?'La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.':sos?(contacts.length?'Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.':'Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.'):'SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.');
   $('sosButton').disabled=!!me.sos;
   $('sosButton').setAttribute('aria-label',me.sos?'Allarme già attivo':'Invia SOS rapido ai contatti autorizzati');
   $('sosActiveActions').classList.toggle('hidden',!sos);
@@ -1272,7 +1273,7 @@ function openChat(type,id){
   const circle=current.circles.find(c=>c.id===id),user=uniqueContacts().find(u=>u.id===id);
   const fallbackTitle=verifiedChatOwner===current.me.id?verifiedChatRooms?.find(room=>room.type===type&&room.id===id)?.title:'';
   $('chatTitle').textContent=type==='circle' ? circle?.name||fallbackTitle||'Gruppo':user?.name||fallbackTitle||'Amico';
-  $('chatSubtitle').textContent=type==='circle'?'Chat di gruppo · accesso riservato':'Chat riservata ai partecipanti';
+  zyroLocaleDisplayV2($('chatSubtitle'),type==='circle'?'Chat di gruppo · accesso riservato':'Chat riservata ai partecipanti');
   // The current group-circle codes are managed exclusively from Cerchie. Keep legacy G-code invitations for existing chat-only groups.
   $('chatGroupInviteButton')?.classList.toggle('hidden',!(type==='circle'&&circle?.kind==='chat'&&circle?.mine));
   $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
@@ -2969,20 +2970,20 @@ function renderPickControls(){
   $('pickRecipients').classList.toggle('hidden',!$('pickNotify').checked);
   $('pickPanel').classList.toggle('armed',pickArmed);
   $('pickPanel').classList.toggle('alarming',theftTriggered);
-  $('pickArm').textContent=pickArmed?'Disattiva Pick Pocket':'Attiva Pick Pocket';
+  zyroLocaleDisplayV2($('pickArm'),pickArmed?'Disattiva Pick Pocket':'Attiva Pick Pocket');
   $('pickArm').disabled=theftTriggered;
   $('pickSensitivity').disabled=pickArmed;
   $('pickNotify').disabled=pickArmed;
   pickRoot.querySelectorAll('input').forEach(el=>{if(el.disabled!==pickArmed)el.disabled=pickArmed;});
   const nativeStatus=window.ZyroNativeSafety;
-  $('pickStatus').textContent=theftTriggered
+  zyroLocaleDisplayV2($('pickStatus'),theftTriggered
     ?'🚨 Movimento sospetto rilevato. Inserisci la password nella schermata di allarme.'
     :pickArmed && isZyroNativeAvailable()
       ?nativeStatus?.running && nativeStatus?.pick
         ?'Protezione attiva anche in background e a schermo spento. Monitoraggio Android in esecuzione.'
         :'Attivazione non confermata. Controlla le autorizzazioni e le impostazioni batteria.'
       :pickArmed?'Protezione attiva con l’app aperta. Il monitoraggio può interrompersi quando l’app è in background.'
-      :'Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.';
+      :'Protezione disattivata. Attiva solo quando serve: il monitoraggio usa batteria e sensori.');
   renderNativeDiagnostic();
 }
 async function motionPermission(){
@@ -3130,11 +3131,11 @@ function renderV15(){if(!current)return;
  const begin=$('journeyActivate2115');
  if(begin){begin.hidden=!waitingJ||!j.responseCounts?.accepted;begin.disabled=!waitingJ||!j.responseCounts?.accepted||journeyActionBusy2115;}
  $('journeyArrived').hidden=!!waitingJ;
- if(onJ){$('journeyStatus').textContent=waitingJ?(j.responseCounts?.accepted?'Richiesta accettata · puoi partire':j.responseCounts?.pending?'Richiesta inviata · in attesa di risposta':'Nessun destinatario ha accettato · annulla e riprova'):j.status==='late'?(j.autoSosTriggeredAt?'Orario scaduto · SOS creato':'Orario scaduto · SOS non attivato'):'Accompagnami attivo';$('journeyDetail').textContent=`Meta: ${j.destination}${j.dueAt?' · Arrivo previsto: '+new Date(j.dueAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):''}${j.autoSosTriggeredAt?' · SOS creato per mancato arrivo'+(j.autoSosPushAccepted>0?' · Notifica accettata dal servizio, recapito non confermato':' · Notifica non confermata'):''}`;}
+ if(onJ){zyroLocaleDisplayV2($('journeyStatus'),waitingJ?(j.responseCounts?.accepted?'Richiesta accettata · puoi partire':j.responseCounts?.pending?'Richiesta inviata · in attesa di risposta':'Nessun destinatario ha accettato · annulla e riprova'):j.status==='late'?(j.autoSosTriggeredAt?'Orario scaduto · SOS creato':'Orario scaduto · SOS non attivato'):'Accompagnami attivo');$('journeyDetail').textContent=`Meta: ${j.destination}${j.dueAt?' · Arrivo previsto: '+new Date(j.dueAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):''}${j.autoSosTriggeredAt?' · SOS creato per mancato arrivo'+(j.autoSosPushAccepted>0?' · Notifica accettata dal servizio, recapito non confermato':' · Notifica non confermata'):''}`;}
  const c=me.checkin,onC=c&&['requested','pending','late'].includes(c.status);
  $('checkinInactive').classList.toggle('hidden',!!onC);$('checkinActive').classList.toggle('hidden',!onC);
  $('checkinConfirm').hidden=c?.status==='requested';
- if(onC){$('checkinStatus').textContent=c.status==='requested'?'Richiesta inviata · in attesa di risposta':c.status==='late'?(c.autoSosTriggeredAt?'Check-in scaduto · SOS automatico attivato':'Check-in scaduto · SOS non attivato'):'Check-in attivo';$('checkinDetail').textContent=c.status==='requested'?'Il controllo di '+c.minutes+' min inizierà dopo la prima accettazione.':`Conferma prevista entro ${v15Time(c.dueAt)}.`;}
+ if(onC){zyroLocaleDisplayV2($('checkinStatus'),c.status==='requested'?'Richiesta inviata · in attesa di risposta':c.status==='late'?(c.autoSosTriggeredAt?'Check-in scaduto · SOS automatico attivato':'Check-in scaduto · SOS non attivato'):'Check-in attivo');$('checkinDetail').textContent=c.status==='requested'?'Il controllo di '+c.minutes+' min inizierà dopo la prima accettazione.':`Conferma prevista entro ${v15Time(c.dueAt)}.`;}
  const others=(current.journeys||[]).filter(x=>x.userId!==me.id);
  updateMarkupIfChanged($('journeyContactsStatus'),others.map(x=>{
   const pending=x.response==='pending' && ['requested','active','late'].includes(x.status);
