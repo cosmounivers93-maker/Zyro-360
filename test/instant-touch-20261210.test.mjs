@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../public/zyro-chat-profile-polish.css',import.meta.url),'utf8');
+test('client syntax and fast drawer transitions',()=>{
+ new vm.Script(js);
+ assert.match(css,/transition:transform 120ms/);
+ assert.match(css,/transition-duration:80ms/);
+ assert.match(js,/behavior:'instant'/);
+ assert.match(js,/profileSettingsClose'\)\.focus\(\{preventScroll:true\}\)/);
+});
+test('screen animation targets heading only and cancels previous motion',()=>{
+ const start=js.indexOf('let sectionAnimation=null;'),end=js.indexOf('function showView(view)',start);
+ assert.ok(start>=0&&end>start);
+ let count=0,cancels=0;
+ const heading={animate:(frames,options)=>{count++;assert.equal(options.duration,100);return {cancel(){cancels++;}};}};
+ const node={animate(){assert.fail('whole view animated');},querySelector(){return heading;}};
+ const ctx=vm.createContext({document:{hidden:false},matchMedia:()=>({matches:false}),node});
+ vm.runInContext(js.slice(start,end),ctx);
+ vm.runInContext('animateZyroScreen(node,1);animateZyroScreen(node,-1);cancelZyroScreenMotion(node)',ctx);
+ assert.equal(count,2);assert.equal(cancels,2);
+});
+test('new physical tap immediately after swipe is accepted, synthetic click is blocked',()=>{
+ const start=js.indexOf('// V41: swipe on page content'),end=js.indexOf('// Resume visual map updates',start);
+ assert.ok(start>=0&&end>start);
+ const handlers={},cls={contains:()=>false};let time=10,blocked=0,nav=[];
+ class E{closest(s){return s==='.view,.bottom-nav'?this:null;}matches(){return true;}}
+ const el=new E(),t=(x)=>({identifier:1,clientX:x,clientY:100});
+ const ctx=vm.createContext({Element:E,innerWidth:400,activeView:'home',performance:{now:()=>time},
+  document:{body:{classList:cls},querySelectorAll:()=>[],addEventListener:(name,fn)=>handlers[name]=fn},
+  $:()=>({classList:cls}),showView:v=>{nav.push(v);ctx.activeView=v;}});
+ vm.runInContext(js.slice(start,end),ctx);
+ handlers.touchstart({touches:[t(200)],target:el});
+ handlers.touchmove({touches:[t(110)]});
+ handlers.touchend({touches:[],changedTouches:[t(110)]});
+ assert.deepEqual(nav,['circles']);
+ const click={preventDefault(){blocked++;},stopImmediatePropagation(){}};
+ handlers.click(click);assert.equal(blocked,1);
+ time+=50;handlers.touchstart({touches:[t(200)],target:el});
+ handlers.click(click);assert.equal(blocked,1);
+});

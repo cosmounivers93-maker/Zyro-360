@@ -116,3 +116,36 @@ html[data-theme="light"] body #appScreen #chatsView#chatsView:not(.is-conversati
  }
  html[data-theme="light"] body #appScreen #settingsView#settingsView > .profile-heading:has(> .zyro-art-detail2069) > #profileMore{padding:8px 6px!important;gap:4px!important;font-size:11px!important}
 }
+
+/* Fast input: keep the approved glass appearance, but avoid long or costly transitions. */
+html[data-theme] body #profileSettingsDrawer{
+ transition:transform 120ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 120ms!important;
+ scroll-behavior:auto!important;
+}
+html[data-theme] body #profileSettingsDrawer.is-open{
+ transition:transform 120ms cubic-bezier(.2,.8,.2,1),visibility 0s!important;
+}
+html[data-theme] body #profileSettingsBackdrop{
+ transition:opacity 100ms linear!important;
+}
+html[data-theme] body #appScreen .bottom-nav .nav-item,
+html[data-theme] body #appScreen #profileMore,
+html[data-theme] body #profileSettingsDrawer :is(button,a[href]),
+html[data-theme] body #appScreen :is(.btn,.mini-btn,.text-action,.chat-room,.circle-actions button){
+ touch-action:manipulation;
+ transition-property:transform!important;
+ transition-duration:80ms!important;
+ transition-timing-function:ease-out!important;
+ transition-delay:0ms!important;
+}
+@media (prefers-reduced-motion:reduce){
+ html[data-theme] body #profileSettingsDrawer,
+ html[data-theme] body #profileSettingsDrawer.is-open,
+ html[data-theme] body #profileSettingsBackdrop,
+ html[data-theme] body #appScreen .bottom-nav .nav-item,
+ html[data-theme] body #appScreen #profileMore,
+ html[data-theme] body #profileSettingsDrawer :is(button,a[href]),
+ html[data-theme] body #appScreen :is(.btn,.mini-btn,.text-action,.chat-room,.circle-actions button){
+  transition:none!important;
+ }
+}
