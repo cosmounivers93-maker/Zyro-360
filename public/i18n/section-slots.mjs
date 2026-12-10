@@ -259,5 +259,29 @@ export const sectionSlots=[
   [
     "#howTitle",
     "profile.guide"
+  ],
+  [
+    "#sosRecipientsPanel .zyro-heading-description",
+    "sos.description"
+  ],
+  [
+    "#checkinPanel .zyro-heading-description",
+    "checkin.description"
+  ],
+  [
+    "#checkinPanel .zyro-v15-subhead",
+    "checkin.recipients"
+  ],
+  [
+    "#checkinPanel .zyro-v15-note",
+    "checkin.note"
+  ],
+  [
+    "#journeyPanel .zyro-v15-subhead",
+    "journey.recipients"
+  ],
+  [
+    "#journeyDeadlineHelp",
+    "journey.deadline"
   ]
 ];
