@@ -981,6 +981,272 @@
   "Les destinataires reçoivent une invitation dans la discussion. Seuls ceux qui acceptent recevront les alertes d’arrivée et de départ. Pour activer les alertes d’un lieu déjà enregistré, enregistrez-le à nouveau et attendez la nouvelle acceptation. La demande ne partage ni l’adresse ni la position GPS."
  ]
 ]);
+ rows.push(...[
+ [
+  "Accedi prima al tuo account.",
+  "Sign in to your account first.",
+  "Inicia sesión primero en tu cuenta.",
+  "Connectez-vous d’abord à votre compte."
+ ],
+ [
+  "Accedi per continuare.",
+  "Sign in to continue.",
+  "Inicia sesión para continuar.",
+  "Connectez-vous pour continuer."
+ ],
+ [
+  "Connessione Internet assente. Riprova quando sei online.",
+  "No internet connection. Try again when online.",
+  "Sin conexión a Internet. Inténtalo cuando estés en línea.",
+  "Pas de connexion Internet. Réessayez lorsque vous êtes en ligne."
+ ],
+ [
+  "Per questa funzione serve l’abbonamento ZYRO 360.",
+  "This feature requires a ZYRO 360 subscription.",
+  "Esta función requiere la suscripción ZYRO 360.",
+  "Cette fonctionnalité nécessite un abonnement ZYRO 360."
+ ],
+ [
+  "Per attivare SOS rapido serve un piano attivo o un account creatore autorizzato.",
+  "Quick SOS requires an active plan or an authorized creator account.",
+  "SOS rápido requiere un plan activo o una cuenta de creador autorizada.",
+  "Le SOS rapide nécessite une offre active ou un compte créateur autorisé."
+ ],
+ [
+  "Serve l’APK Android aggiornato con il pulsante ZYRO SOS.",
+  "The updated Android APK with the ZYRO SOS button is required.",
+  "Se necesita el APK de Android actualizado con el botón ZYRO SOS.",
+  "L’APK Android à jour avec le bouton ZYRO SOS est requis."
+ ],
+ [
+  "Impossibile salvare il consenso SOS su questo telefono.",
+  "Could not save SOS consent on this phone.",
+  "No se pudo guardar el consentimiento SOS en este teléfono.",
+  "Impossible d’enregistrer le consentement SOS sur ce téléphone."
+ ],
+ [
+  "Attivazione SOS non salvata.",
+  "SOS activation was not saved.",
+  "No se guardó la activación del SOS.",
+  "L’activation du SOS n’a pas été enregistrée."
+ ],
+ [
+  "SOS già attivo.",
+  "SOS already active.",
+  "SOS ya activo.",
+  "SOS déjà actif."
+ ],
+ [
+  "SOS non disponibile: occorre un piano ZYRO 360 attivo o un account creatore autorizzato, e almeno un destinatario autorizzato. In emergenza chiama il 112.",
+  "SOS unavailable: an active ZYRO 360 plan or authorized creator account and at least one authorized recipient are required. In an emergency, call 112 where available.",
+  "SOS no disponible: se requiere un plan ZYRO 360 activo o una cuenta de creador autorizada y al menos un destinatario autorizado. En caso de emergencia, llama al 112 donde esté disponible.",
+  "SOS indisponible : une offre ZYRO 360 active ou un compte créateur autorisé et au moins un destinataire autorisé sont nécessaires. En cas d’urgence, appelez le 112 là où il est disponible."
+ ],
+ [
+  "SOS registrato, ma il servizio notifiche non è disponibile. In emergenza chiama il 112.",
+  "SOS recorded, but the notification service is unavailable. In an emergency, call 112 where available.",
+  "SOS registrado, pero el servicio de notificaciones no está disponible. En caso de emergencia, llama al 112 donde esté disponible.",
+  "SOS enregistré, mais le service de notification est indisponible. En cas d’urgence, appelez le 112 là où il est disponible."
+ ],
+ [
+  "SOS attivo, ma non hai selezionato destinatari. Apri Persone invitate.",
+  "SOS active, but no recipients selected. Open Invited people.",
+  "SOS activo, pero no has seleccionado destinatarios. Abre Personas invitadas.",
+  "SOS actif, mais aucun destinataire sélectionné. Ouvrez Personnes invitées."
+ ],
+ [
+  "SOS sulla mappa, ma nessun telefono dei destinatari risulta registrato alle notifiche.",
+  "SOS on the map, but no recipient phone is registered for notifications.",
+  "SOS en el mapa, pero ningún teléfono destinatario está registrado para recibir notificaciones.",
+  "SOS sur la carte, mais aucun téléphone destinataire n’est inscrit aux notifications."
+ ],
+ [
+  "SOS registrato, ma il servizio notifiche non ha accettato l’invio.",
+  "SOS recorded, but the notification service did not accept the send.",
+  "SOS registrado, pero el servicio de notificaciones no aceptó el envío.",
+  "SOS enregistré, mais le service de notification n’a pas accepté l’envoi."
+ ],
+ [
+  "Allarme SOS terminato.",
+  "SOS alert ended.",
+  "Alerta SOS finalizada.",
+  "Alerte SOS terminée."
+ ],
+ [
+  "Android non concede il permesso microfono.",
+  "Android did not grant microphone permission.",
+  "Android no ha concedido el permiso del micrófono.",
+  "Android n’a pas accordé l’autorisation du microphone."
+ ],
+ [
+  "L’audio SOS non è ancora collegato. Verifica il microfono dell’altro telefono.",
+  "SOS audio is not connected yet. Check the other phone’s microphone.",
+  "El audio SOS aún no está conectado. Comprueba el micrófono del otro teléfono.",
+  "L’audio SOS n’est pas encore connecté. Vérifiez le microphone de l’autre téléphone."
+ ],
+ [
+  "Notifiche bloccate nelle impostazioni del dispositivo.",
+  "Notifications are blocked in device settings.",
+  "Notificaciones bloqueadas en los ajustes del dispositivo.",
+  "Notifications bloquées dans les paramètres de l’appareil."
+ ],
+ [
+  "Consenso alle notifiche non concesso.",
+  "Notification permission not granted.",
+  "Permiso de notificaciones no concedido.",
+  "Autorisation de notification non accordée."
+ ],
+ [
+  "Notifiche SOS abilitate.",
+  "SOS notifications enabled.",
+  "Notificaciones SOS activadas.",
+  "Notifications SOS activées."
+ ],
+ [
+  "Destinatari SOS salvati.",
+  "SOS recipients saved.",
+  "Destinatarios SOS guardados.",
+  "Destinataires SOS enregistrés."
+ ],
+ [
+  "Termina prima il tuo SOS.",
+  "End your SOS first.",
+  "Finaliza primero tu SOS.",
+  "Terminez d’abord votre SOS."
+ ],
+ [
+  "Termina prima la chiamata.",
+  "End the call first.",
+  "Finaliza primero la llamada.",
+  "Terminez d’abord l’appel."
+ ],
+ [
+  "Chiamata non disponibile.",
+  "Call unavailable.",
+  "Llamada no disponible.",
+  "Appel indisponible."
+ ],
+ [
+  "Dispositivo non registrato.",
+  "Device not registered.",
+  "Dispositivo no registrado.",
+  "Appareil non enregistré."
+ ],
+ [
+  "Microfono non disponibile. Controlla i permessi Android.",
+  "Microphone unavailable. Check Android permissions.",
+  "Micrófono no disponible. Comprueba los permisos de Android.",
+  "Microphone indisponible. Vérifiez les autorisations Android."
+ ],
+ [
+  "Test inviato. Controlla la notifica e il suono sul telefono.",
+  "Test sent. Check the notification and sound on the phone.",
+  "Prueba enviada. Comprueba la notificación y el sonido en el teléfono.",
+  "Test envoyé. Vérifiez la notification et le son sur le téléphone."
+ ],
+ [
+  "La notifica di prova non è stata accettata. Verifica il collegamento.",
+  "The test notification was not accepted. Check the connection.",
+  "La notificación de prueba no fue aceptada. Comprueba la conexión.",
+  "La notification de test n’a pas été acceptée. Vérifiez la connexion."
+ ],
+ [
+  "Permessi del contatto aggiornati.",
+  "Contact permissions updated.",
+  "Permisos del contacto actualizados.",
+  "Autorisations du contact mises à jour."
+ ],
+ [
+  "Questa cerchia non è disponibile.",
+  "This circle is unavailable.",
+  "Este círculo no está disponible.",
+  "Ce cercle est indisponible."
+ ],
+ [
+  "Gruppo non disponibile.",
+  "Group unavailable.",
+  "Grupo no disponible.",
+  "Groupe indisponible."
+ ],
+ [
+  "Richiesta annullata.",
+  "Request cancelled.",
+  "Solicitud cancelada.",
+  "Demande annulée."
+ ],
+ [
+  "Hai lasciato la cerchia.",
+  "You left the circle.",
+  "Has salido del círculo.",
+  "Vous avez quitté le cercle."
+ ],
+ [
+  "Cerchia eliminata.",
+  "Circle deleted.",
+  "Círculo eliminado.",
+  "Cercle supprimé."
+ ],
+ [
+  "Foto profilo aggiornata.",
+  "Profile photo updated.",
+  "Foto de perfil actualizada.",
+  "Photo de profil mise à jour."
+ ],
+ [
+  "Codice gruppo non valido.",
+  "Invalid group code.",
+  "Código de grupo no válido.",
+  "Code de groupe invalide."
+ ],
+ [
+  "Scegli prima un contatto nella tua cerchia.",
+  "Choose a contact in your circle first.",
+  "Elige primero un contacto de tu círculo.",
+  "Choisissez d’abord un contact dans votre cercle."
+ ],
+ [
+  "Permesso sensori di movimento negato.",
+  "Motion sensor permission denied.",
+  "Permiso de sensores de movimiento denegado.",
+  "Autorisation des capteurs de mouvement refusée."
+ ],
+ [
+  "Inserisci la password del tuo account per fermare l’allarme.",
+  "Enter your account password to stop the alarm.",
+  "Introduce la contraseña de tu cuenta para detener la alarma.",
+  "Saisissez le mot de passe de votre compte pour arrêter l’alarme."
+ ],
+ [
+  "Lingua o account non valido.",
+  "Invalid language or account.",
+  "Idioma o cuenta no válidos.",
+  "Langue ou compte invalide."
+ ],
+ [
+  "Sessione non valida.",
+  "Invalid session.",
+  "Sesión no válida.",
+  "Session invalide."
+ ],
+ [
+  "Database temporaneamente indisponibile: modifica non confermata.",
+  "Database temporarily unavailable: change not confirmed.",
+  "Base de datos temporalmente no disponible: cambio no confirmado.",
+  "Base de données temporairement indisponible : modification non confirmée."
+ ],
+ [
+  "Seleziona prima almeno un destinatario SOS nella sezione Modalità.",
+  "Select at least one SOS recipient in Modes first.",
+  "Selecciona primero al menos un destinatario SOS en Modos.",
+  "Sélectionnez d’abord au moins un destinataire SOS dans Modes."
+ ],
+ [
+  "SOS non disponibile: serve un abbonamento ZYRO 360 attivo. Nessun avviso inviato. Per un pericolo reale chiama il 112.",
+  "SOS unavailable: an active ZYRO 360 subscription is required. No alert sent. In a real emergency, call 112 where available.",
+  "SOS no disponible: se requiere una suscripción ZYRO 360 activa. No se ha enviado ninguna alerta. En una emergencia real, llama al 112 donde esté disponible.",
+  "SOS indisponible : un abonnement ZYRO 360 actif est requis. Aucune alerte envoyée. En cas d’urgence réelle, appelez le 112 là où il est disponible."
+ ]
+]);
  const table = new Map(rows.map(([it,en,es,fr]) => [it,{it,en,es,fr}]));
  function detected(){ const locale = (navigator.language || 'it').toLowerCase().split('-')[0];return supported.has(locale)?locale:'en'; }
  function read(){try{const v=localStorage.getItem(key);if(supported.has(v))return v;}catch{}return detected();}
@@ -1127,7 +1393,12 @@
    document.querySelector('.auth-tabs')?.addEventListener('click',()=>queueMicrotask(syncAuth));
    apply();
    watchDynamic();
-   if(typeof window!=='undefined')window.ZyroLanguagePreview={syncNotificationLanguage};
+   if(typeof window!=='undefined')window.ZyroLanguagePreview={syncNotificationLanguage,translateMessage(value){
+     if(typeof value!=='string')return value;
+     const m=/^SOS attivato\. (\d+) invii accettati dal provider; ricezione non garantita\.$/.exec(value);
+     if(m){const n=m[1];return ({en:`SOS activated. ${n} sends accepted by the provider; receipt not guaranteed.`,es:`SOS activado. ${n} envíos aceptados por el proveedor; recepción no garantizada.`,fr:`SOS activé. ${n} envois acceptés par le fournisseur ; réception non garantie.`})[locale]||value;}
+     return t(value);
+   }};
    if(typeof current!=='undefined'&&current?.me?.id)syncNotificationLanguage(current.me.id,true);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
