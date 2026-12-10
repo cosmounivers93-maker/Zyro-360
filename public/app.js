@@ -1141,7 +1141,25 @@ async function copyInvite(value,message){
  field.remove();previous?.focus?.({preventScroll:true});
  toast(copied?message:'Copia non disponibile. Usa Condividi oppure riprova.',!copied);
 }
-function setAvatar(el,user){const image=user.avatar;if(image?.startsWith('data:image/jpeg;base64,')){el.textContent='';el.style.backgroundImage=`url("${image}")`;el.classList.add('has-photo');}else{el.style.backgroundImage='';el.textContent=initials(user.name);el.classList.remove('has-photo');}}
+const renderedProfileAvatars = new WeakMap();
+function setAvatar(el,user){
+  const image=user.avatar?.startsWith('data:image/jpeg;base64,')?user.avatar:null;
+  const label=image?'':initials(user.name);
+  const previous=renderedProfileAvatars.get(el);
+  if(previous?.id===user.id && previous.image===image && previous.label===label &&
+      el.classList.contains('has-photo')===Boolean(image) &&
+      (image?Boolean(el.style.backgroundImage)&&el.textContent==='':!el.style.backgroundImage&&el.textContent===label))return;
+  if(image){
+    if(el.textContent!=='')el.textContent='';
+    el.style.backgroundImage=`url("${image}")`;
+    el.classList.add('has-photo');
+  }else{
+    if(el.style.backgroundImage)el.style.backgroundImage='';
+    if(el.textContent!==label)el.textContent=label;
+    el.classList.remove('has-photo');
+  }
+  renderedProfileAvatars.set(el,{id:user.id,image,label});
+}
 function avatarHTML(user){return user.avatar?.startsWith('data:image/jpeg;base64,') ? `<img src="${user.avatar}" alt="" class="avatar-image">` : escapeHtml(initials(user.name));}
 function renderSOSRecipients(){
   if(!current)return;
