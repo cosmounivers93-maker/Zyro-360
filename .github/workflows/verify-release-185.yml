@@ -1,4 +1,4 @@
-name: ZYRO 360 - Verifica release 1.87 sul server
+name: ZYRO 360 - Verifica release corrente sul server
 on:
   push:
     branches: [main]
@@ -15,27 +15,35 @@ permissions:
 jobs:
   check-live-release:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - name: Verifica che Render mostri realmente la release 1.87
+      - uses: actions/checkout@v4
+      - name: Verifica che Render serva esattamente i file della release corrente
         shell: bash
         run: |
           set -euo pipefail
           base='https://zyro-360.onrender.com'
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          verify_asset() {
+            local route="$1" file="$2"
+            curl -fsSL --max-time 15 -H 'Cache-Control: no-cache' "$base$route?verify=$GITHUB_SHA" -o "$tmp/live" &&
+              cmp -s "$file" "$tmp/live"
+          }
           for attempt in $(seq 1 25); do
-            if curl --fail --location --silent --show-error --max-time 30 --retry 1 "$base/?verify=187" -o /tmp/zyro-live.html \
-               && curl --fail --location --silent --show-error --max-time 30 "$base/zyro-home-final-v187.css?v=187.0" -o /tmp/zyro-light.css \
-               && curl --fail --location --silent --show-error --max-time 30 "$base/app.js?v=187.0" -o /tmp/zyro-app.js \
-               && curl --fail --location --silent --show-error --max-time 30 "$base/sw.js?v=187-home-final" -o /tmp/zyro-sw.js \
-               && grep -Fq 'zyro-home-final-v187.css' /tmp/zyro-live.html \
-               && grep -Fq 'zyro-release" content="1.87-home-rebuild"' /tmp/zyro-live.html \
-               && grep -Fq "zyroTheme='light'" /tmp/zyro-app.js \
-               && grep -Fq 'zyro-360-v187-home-final' /tmp/zyro-sw.js \
-               && grep -Fq '.zyro-brand-caption' /tmp/zyro-light.css; then
-              echo "OK: Render serve homepage, JavaScript, CSS e cache della release 1.87."
+            if verify_asset / public/index.html &&
+               verify_asset /zyro-release-185-light.css public/zyro-release-185-light.css &&
+               verify_asset /zyro-home-final-v187.css public/zyro-home-final-v187.css &&
+               verify_asset /app.js public/app.js &&
+               verify_asset /sw.js public/sw.js &&
+               grep -Fq 'zyro-home-final-v187.css' public/index.html &&
+               grep -Fq "zyroTheme='light'" public/app.js &&
+               grep -Fq '.zyro-brand-caption' public/zyro-home-final-v187.css; then
+              echo "OK: Render serve homepage, JavaScript, CSS e cache identici al commit $GITHUB_SHA."
               exit 0
             fi
-            echo "Render non ancora allineato alla release 1.87 (tentativo $attempt)."
+            echo "Render non ancora allineato al commit $GITHUB_SHA (tentativo $attempt)."
             sleep 8
           done
-          echo "::error::Render non mostra ancora la release 1.87. Verificare deploy automatico o deploy manuale nel dashboard Render."
+          echo "::error::Render non serve tutti i file attesi dal commit $GITHUB_SHA."
           exit 1
