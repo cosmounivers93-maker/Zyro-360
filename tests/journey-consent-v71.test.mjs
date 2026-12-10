@@ -18,7 +18,7 @@ function consentModel(){
   startedAt:now,dueAt:now+600000,status:'active',responseBy:{}};
  const context={db:{journeys:{owner:journey},users:{
   owner:{id:'owner',name:'Proprietario',sharing:true},friend:{id:'friend',name:'Amico'}}},
-  locations:new Map([['owner',{lat:45.2,lon:9.2,updatedAt:now}]]),
+  locations:new Map([['owner',{lat:45.2,lon:9.2,accuracy:8,updatedAt:now}]]),
   sharedCircle:(a,b)=>a==='owner'&&b==='friend',now:()=>now,privateContactBlocked,
   setInterval:()=>({unref(){}})};
  const helpers=vm.runInNewContext(server.slice(from,to)+';({publicJourney,journeyAccessFor})',context);
@@ -41,7 +41,7 @@ test('only accepting recipient gets temporary route location, revocable at any t
  x.journey.responseBy.friend='accepted';
  const accepted=x.publicJourney(x.journey,'friend');
  assert.deepEqual({...accepted.destinationPoint},{lat:45.4,lon:9.1});
- assert.deepEqual({...accepted.currentPoint},{lat:45.2,lon:9.2,updatedAt:x.context.now()});
+ assert.deepEqual({...accepted.currentPoint},{lat:45.2,lon:9.2,accuracy:8,updatedAt:x.context.now()});
  assert.equal(x.journeyAccessFor('owner','friend'),true);
  x.journey.responseBy.friend='declined';
  assert.equal(x.journeyAccessFor('owner','friend'),false);
