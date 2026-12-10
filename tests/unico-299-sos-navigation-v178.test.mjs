@@ -15,7 +15,7 @@ test('Only one 2,99 euro monthly subscription is visible in the web storefront',
  for(const s of ['ZYRO Premium','ZYRO Family','3,99','6,99','Seleziona abbonamenti','Funzioni e accesso Premium'])assert.ok(!html.includes(s),'Old storefront text: '+s);
  assert.doesNotMatch(html,/id="zyroFamilyTitle"/);
  assert.doesNotMatch(html,/id="zyroPersonalTitle"/);
- assert.match(app,/Abbonati a 2,99 €\/mese/);
+ assert.match(app,/Attiva ZYRO 360 · 2,99 €\/mese/);
  assert.match(app,/data-billing-open/);
 });
 test('SOS rapido and map navigation have step-by-step consent-aware help',()=>{

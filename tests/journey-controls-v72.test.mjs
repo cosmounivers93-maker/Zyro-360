@@ -13,11 +13,11 @@ test('Arrival and cancellation are always visible at the top of an active trip',
  const destinationStart=html.indexOf('id="journeyInactive"');
  assert.ok(activeStart>0 && optionsStart>activeStart && destinationStart>optionsStart,
   'active controls must appear ahead of the long destination form');
- assert.match(html,/id="journeyArrived"[^>]*>✓ Sono arrivato a destinazione/);
- assert.match(html,/id="journeyCancel"[^>]*>Annulla percorso/);
+ assert.match(html,/id="journeyArrived"[^>]*>Destinazione raggiunta/);
+ assert.match(html,/id="journeyCancel"[^>]*>Annulla/);
  assert.match(app,/\$\('journeyArrived'\)\.addEventListener\('click',\(\)=>action\(\(\)=>v15JourneyEnd\(true\)\)\)/);
  assert.match(app,/\$\('journeyCancel'\)\.addEventListener\('click',\(\)=>action\(\(\)=>v15JourneyEnd\(false\)\)\)/);
- assert.match(app,/post\('\/api\/journey\/end',\{arrived\}\)/);
+ assert.match(app,/post\('\/api\/journey\/end',\{arrived,journeyId:id\}\)/);
  assert.doesNotMatch(html,/Riattiva Accompagnami/);
 });
 
@@ -29,7 +29,7 @@ test('Active journey hides preparation and restores it once the journey ends',()
  function node(id){
   if(!nodes[id]){
    const selected=new Set(id==='journeyActive'?['hidden']:[]);
-   nodes[id]={id,hidden:false,open:true,dataset:{},classList:{
+   nodes[id]={id,hidden:false,open:true,dataset:{},style:{},classList:{
     has:n=>selected.has(n),
     toggle:(n,on)=>on?selected.add(n):selected.delete(n),
     contains:n=>selected.has(n)
@@ -40,6 +40,7 @@ test('Active journey hides preparation and restores it once the journey ends',()
  const context={
   current:{me:{premiumActive:true,creatorPremium:true,journey:{id:'trip1',status:'active',destination:'Casa',dueAt:Date.now()+600000}},
    journeys:[],checkins:[],billingReady:true},
+  zyroLocaleDisplayV2:(el,value)=>{el.textContent=value;},
   $:node,uniqueContacts:()=>[],v15ContactsHtml:()=>'',renderBillingActions:()=>{},
   v15Time:()=> '14:20',journeySelected:new Set(),checkinSelected:new Set(),
   updateMarkupIfChanged:()=>{},escapeHtml:s=>s,hasFamilyPlan:()=>true,
@@ -51,7 +52,12 @@ test('Active journey hides preparation and restores it once the journey ends',()
  assert.equal(nodes.zyroJourneyOptions.open,false);
  assert.equal(nodes.journeyActive.classList.contains('hidden'),false);
  assert.equal(nodes.journeyInactive.classList.contains('hidden'),true);
- assert.equal(nodes.journeyStatus.textContent,'Richiesta inviata · in attesa di accettazione');
+ assert.equal(nodes.journeyStatus.textContent,'Accompagnami attivo');
+ assert.equal(nodes.journeyArrived.hidden,false);
+ context.current.me.journey={id:'trip1',status:'requested',responseCounts:{pending:1,accepted:0}};
+ render();
+ assert.equal(nodes.journeyArrived.hidden,true);
+ assert.equal(nodes.journeyActivate2115.disabled,true);
  context.current.me.journey={id:'trip1',status:'cancelled'};
  render();
  assert.equal(nodes.zyroJourneyOptions.hidden,false);
@@ -59,13 +65,15 @@ test('Active journey hides preparation and restores it once the journey ends',()
  assert.equal(nodes.journeyInactive.classList.contains('hidden'),false);
 });
 
-test('Address search selects first valid result and enables map button immediately',async()=>{
+test('Address search lists valid results without confirming or enabling navigation automatically',async()=>{
  const start=app.indexOf('async function searchJourneyAddress(){');
  const end=app.indexOf('function openJourneyMapPreview(',start);
  assert.ok(start>0&&end>start);
  const nodes={
   journeyStreet:{value:'Via Test 5'},journeyCity:{value:'Milano'},journeyPostal:{value:'20100'},
   journeyTargetInfo:{textContent:''},journeyViewMap:{disabled:true},
+  journeyFindAddress:{disabled:false},journeyUseCurrent2109:{disabled:false},
+  journeyConfirmAddress2115:{disabled:true},journeyConfirmGps2115:{disabled:true},
   journeyAddressResults:{hidden:true,innerHTML:''}
  };
  const ctx={
@@ -74,42 +82,49 @@ test('Address search selects first valid result and enables map button immediate
    {label:'Via Test 5, Napoli',lat:40.8,lon:14.2}
   ]}),
   mapValidPoint:p=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon),
-  escapeHtml:s=>s,journeyAddressChoice:null,journeyAddressResults:[],journeyTarget:null
+  escapeHtml:s=>s,journeyAddressChoice:null,journeyAddressResults:[],journeyTarget:null,
+  journeySearchSequence2110:0,journeyCandidate2115:null,current:{me:{id:'owner'}}
  };
- const search=vm.runInNewContext(app.slice(start,end)+'\nsearchJourneyAddress',ctx);
+ const syncStart=app.indexOf('function syncJourneyChoice2115(){');
+ const syncEnd=app.indexOf('function stageJourney2115(',syncStart);
+ assert.ok(syncStart>=0&&syncEnd>syncStart);
+ const search=vm.runInNewContext(app.slice(syncStart,syncEnd)+'\n'+app.slice(start,end)+'\nsearchJourneyAddress',ctx);
  await search();
- assert.equal(nodes.journeyViewMap.disabled,false);
- assert.equal(ctx.journeyAddressChoice.label,'Via Test 5, Milano');
- assert.match(nodes.journeyAddressResults.innerHTML,/aria-pressed="true"/);
+ assert.equal(nodes.journeyViewMap.disabled,true);
+ assert.equal(nodes.journeyConfirmAddress2115.disabled,true);
+ assert.equal(ctx.journeyAddressChoice,null);
+ assert.equal(ctx.journeyTarget,null);
+ assert.equal(ctx.journeyAddressResults.length,2);
+ assert.match(nodes.journeyAddressResults.innerHTML,/Via Test 5, Milano/);
+ assert.doesNotMatch(nodes.journeyAddressResults.innerHTML,/aria-pressed="true"/);
+ assert.equal(nodes.journeyFindAddress.disabled,false);
 });
 
 test('Map preview displays a native violet SVG destination and leaves SOS dialog placement unchanged',()=>{
  assert.doesNotMatch(html,/id="journeyPreviewPin"/);
  assert.match(app,/this\.previewGroup\.setAttribute\('id','journeyDestinationSvgPin'\)/);
  assert.match(app,/this\.previewSvg\.append\(this\.previewGroup\)/);
- assert.match(app,/this\.el\.replaceChildren\(this\.layer,this\.routeLayer,this\.pinLayer,this\.previewSvg\)/);
+ assert.match(app,/this\.panLayer\.append\(this\.layer,this\.routeLayer,this\.pinLayer,this\.previewSvg\);this\.el\.replaceChildren\(this\.panLayer\)/);
  assert.match(app,/zIndex:'50'/);
  assert.match(css,/\.zyro-journey-map-overlay:not\(\.hidden\)[\s\S]*?align-items:flex-end/);
  assert.match(html,/id="journeyPreviewCancel"/);
  assert.match(html,/id="journeyPreviewSet"/);
 });
-test('Preparation shows both journey-ending commands but disables them until a trip is active',()=>{
+test('Preparation cannot terminate a journey or confirm an unselected destination',()=>{
  const prepStart=html.indexOf('id="journeyInactive"');
  const prepEnd=html.indexOf('id="journeyContactsStatus"',prepStart);
+ assert.ok(prepStart>0&&prepEnd>prepStart);
  const part=html.slice(prepStart,prepEnd);
- assert.ok(part.includes('id="journeyPendingActions"'));
- const pending=part.slice(part.indexOf('id="journeyPendingActions"'));
- assert.match(pending,/<button[^>]*disabled[^>]*>✓ Sono arrivato a destinazione<\/button>/);
- assert.match(pending,/<button[^>]*disabled[^>]*>Annulla percorso<\/button>/);
- assert.match(pending,/I due comandi si attivano solo dopo/);
- // The enabled, wired buttons have unique IDs and remain outside the inactive form.
+ assert.doesNotMatch(part,/id="journey(?:Arrived|Cancel)"/);
+ assert.match(part,/<button id="journeyConfirmAddress2115"[^>]*\bdisabled(?:\s[^>]*)?>/);
+ assert.match(part,/<button id="journeyConfirmGps2115"[^>]*\bdisabled(?:\s[^>]*)?>/);
  assert.equal((html.match(/id="journeyArrived"/g)||[]).length,1);
  assert.equal((html.match(/id="journeyCancel"/g)||[]).length,1);
  const active=html.slice(html.indexOf('id="journeyActive"'),html.indexOf('id="zyroJourneyOptions"'));
- assert.match(active,/<button id="journeyArrived"[^>]*>✓ Sono arrivato a destinazione<\/button>/);
- assert.match(active,/<button id="journeyCancel"[^>]*>Annulla percorso<\/button>/);
+ assert.match(active,/<button id="journeyArrived"[^>]*>Destinazione raggiunta<\/button>/);
+ assert.match(active,/<button id="journeyCancel"[^>]*>Annulla<\/button>/);
+ assert.match(active,/<button id="journeyActivate2115"[^>]*hidden>/);
 });
-
 test('Accompagnami offers an expected arrival date and server-backed SOS deadline',()=>{
  const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
  assert.match(html,/id="journeyDueAt" type="datetime-local"/);
@@ -118,7 +133,7 @@ test('Accompagnami offers an expected arrival date and server-backed SOS deadlin
  assert.match(html,/id="journeyCancel"/);
  const journeyStart=app.slice(app.indexOf('async function v15JourneyStart('),app.indexOf('async function v15JourneyEnd('));
  assert.match(journeyStart,/new Date\(etaInput.value\).getTime\(\)/);
- assert.match(journeyStart,/post\('\/api\/journey\/start',\{destination,recipients,destinationPoint:journeyTarget,\.\.\.\(dueAt===null\?\{\}:\{dueAt\}\)\}\)/);
+ assert.match(journeyStart,/post\('\/api\/journey\/start',\{destination,recipients,transportMode,destinationPoint:journeyTarget,\.\.\.\(dueAt===null\?\{\}:\{dueAt\}\)\}\)/);
  const postStart=server.slice(server.indexOf("app.post('/api/journey/start'"),server.indexOf("app.post('/api/journey/respond'"));
  assert.match(postStart,/req.body\?\.dueAt/);
  assert.match(postStart,/autoArrival:!!point/);
