@@ -24,6 +24,9 @@ try{
   const button=page.locator('#profileMore');
   const css=async()=>button.evaluate(e=>{const s=getComputedStyle(e);return [e.className,s.backgroundImage,s.borderRadius,s.display,s.pointerEvents,s.fontFamily,document.documentElement.lang]});
   const initial=await css();
+  const mapCopy=await page.locator('[data-zyro-i18n]').count();
+  assert.ok(mapCopy>=200,`Expected expanded static UI bindings, found ${mapCopy}`);
+  await page.evaluate(()=>{window.ZyroLanguageV2.display(document.getElementById('connectionText'),'Non collegato');window.ZyroLanguageV2.display(document.getElementById('pickArm'),'Attiva Pick Pocket');document.getElementById('chatTitle').textContent='Cerchie';});
   const identities=await page.evaluate(()=>{window.__testNodes=[document.getElementById('profileMore'),document.getElementById('zyroSettingsMenu'),document.getElementById('profileSettingsDrawer')];return window.__testNodes.every(Boolean)});
   assert.equal(identities,true);
   for(const [code,title,more] of [['en','Language','More settings'],['es','Idioma','Más ajustes'],['fr','Langue','Autres paramètres'],['it','Lingua','Impostazioni aggiuntive']]){
@@ -34,6 +37,10 @@ try{
    assert.equal(await page.locator('[data-language-choice="'+code+'"]').getAttribute('aria-pressed'),'true');
    assert.equal(await page.locator('#profileMore .zyro-profile-more-label').innerText(),more);
    assert.deepEqual(await css(),initial);
+   const expectStatus={en:'Disconnected',es:'Desconectado',fr:'Déconnecté',it:'Non collegato'}[code];
+   assert.equal(await page.locator('#connectionText').textContent(),expectStatus);
+   assert.equal(await page.locator('#chatTitle').textContent(),'Cerchie');
+   assert.equal(await page.evaluate(()=>window.ZyroLanguageV2.translateMessage('Unknown user message')),'Unknown user message');
    assert.equal(await page.evaluate(()=>window.__testNodes[0]===document.getElementById('profileMore')&&window.__testNodes[1]===document.getElementById('zyroSettingsMenu')&&window.__testNodes[2]===document.getElementById('profileSettingsDrawer')),true);
    assert.equal(await page.locator('[data-pane="language"]').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
    await page.locator('#settingsDrawerBack').click();
