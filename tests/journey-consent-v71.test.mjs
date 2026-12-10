@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {privateContactBlocked} from '../contact-profile-core.mjs';
 
 const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
 const client=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
@@ -18,7 +19,8 @@ function consentModel(){
  const context={db:{journeys:{owner:journey},users:{
   owner:{id:'owner',name:'Proprietario',sharing:true},friend:{id:'friend',name:'Amico'}}},
   locations:new Map([['owner',{lat:45.2,lon:9.2,updatedAt:now}]]),
-  sharedCircle:(a,b)=>a==='owner'&&b==='friend',now:()=>now};
+  sharedCircle:(a,b)=>a==='owner'&&b==='friend',now:()=>now,privateContactBlocked,
+  setInterval:()=>({unref(){}})};
  const helpers=vm.runInNewContext(server.slice(from,to)+';({publicJourney,journeyAccessFor})',context);
  return {journey,context,...helpers};
 }
@@ -63,7 +65,9 @@ test('request acceptance is authenticated, scoped and does not start a new SOS',
  const section=server.slice(pos,server.indexOf("app.post('/api/journey/end'",pos));
  for(const rule of ['requireAuth','journeyId','recipients||[]','sharedCircle','responseBy','accept','refreshRelated'])assert.ok(section.includes(rule),rule);
  assert.ok(!section.includes("'/api/sos/start'"));
- assert.ok(server.includes("'🚶 Richiesta Accompagnami'"));
+ const start=server.slice(server.indexOf("app.post('/api/journey/start'"),pos);
+ assert.match(start,/sendEventPush\(j\.chatInviteRecipients,'Richiesta Accompagnami • Zyro 360'/);
+ assert.match(start,/journeyInvite:\{ownerId:req\.user\.id,recipientId:id,id:j\.id\}/);
 });
 
 test('UI has separate explicit groups, direct chats and fresh destination steps',()=>{
