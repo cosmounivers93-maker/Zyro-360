@@ -1078,10 +1078,28 @@
      if(source)node.data=raw.replace(text,t(source));
    }
  }
+ // Each signed-in device session advertises only its own language.
+ let notificationSync=null,lastNotificationSync=null;
+ function syncNotificationLanguage(userId,force=false){
+   if(typeof current==='undefined'||current?.me?.id!==userId||!userId||typeof post!=='function')return;
+   const desired=locale;
+   if(notificationSync)return;
+   if(!force&&lastNotificationSync?.userId===userId&&lastNotificationSync.language===desired&&Date.now()-lastNotificationSync.at<300000)return;
+   notificationSync={userId,language:desired};
+   lastNotificationSync={userId,language:desired,at:Date.now()};
+   Promise.resolve().then(()=>{
+     if(current?.me?.id!==userId)return;
+     return post('/api/settings/notification-language',{userId,language:desired});
+   }).catch(()=>{}).finally(()=>{
+     notificationSync=null;
+     if(current?.me?.id&&(current.me.id!==userId||locale!==desired))syncNotificationLanguage(current.me.id,true);
+   });
+ }
  function change(value){
    if(!supported.has(value))return;
    locale=value;try{localStorage.setItem(key,value);}catch{}
    apply();
+   if(typeof current!=='undefined'&&current?.me?.id)syncNotificationLanguage(current.me.id,true);
  }
  function makeSelect(){
    const select=document.createElement('select');select.dataset.zyroLanguageSelect='1';
@@ -1109,6 +1127,8 @@
    document.querySelector('.auth-tabs')?.addEventListener('click',()=>queueMicrotask(syncAuth));
    apply();
    watchDynamic();
+   if(typeof window!=='undefined')window.ZyroLanguagePreview={syncNotificationLanguage};
+   if(typeof current!=='undefined'&&current?.me?.id)syncNotificationLanguage(current.me.id,true);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
