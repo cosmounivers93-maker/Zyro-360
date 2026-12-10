@@ -834,7 +834,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
 
     <section id="settingsView" class="view hidden zyro-profile-page">
       <div class="profile-heading"><span class="mini-overline">IL TUO ACCOUNT</span><h1>Il tuo profilo<span>.</span></h1><p>La tua identità, protetta e riconoscibile da chi ami.</p>
-        <button type="button" id="profileMore" class="zyro-profile-more" aria-label="Apri impostazioni aggiuntive" aria-controls="profileSettingsDrawer" aria-expanded="false" title="Impostazioni aggiuntive"><span class="zyro-profile-more-label">Impostazioni aggiuntive</span><span class="zyro-profile-more-dots" aria-hidden="true">···</span></button>
+        <button type="button" id="profileMore" class="zyro-profile-more" aria-label="Apri impostazioni aggiuntive" aria-controls="profileSettingsDrawer" aria-expanded="false" title="Impostazioni aggiuntive"><span class="zyro-profile-more-label" data-zyro-i18n="additional">Impostazioni aggiuntive</span><span class="zyro-profile-more-dots" aria-hidden="true">···</span></button>
       </div>
       <section class="profile-identity-card">
         <div class="profile-orbit" aria-hidden="true"></div>
@@ -990,35 +990,36 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
   <div id="profileSettingsBackdrop" class="zyro-settings-backdrop" aria-hidden="true"></div>
   <aside id="profileSettingsDrawer" class="zyro-settings-drawer" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="zyroSettingsTitle" tabindex="-1" inert>
     <div class="zyro-drawer-top">
-      <div><span class="mini-overline">ZYRO 360</span><h2 id="zyroSettingsTitle">Impostazioni</h2></div>
+      <div><span class="mini-overline">ZYRO 360</span><h2 id="zyroSettingsTitle" data-zyro-i18n="settings">Impostazioni</h2></div>
       <button id="profileSettingsClose" class="zyro-drawer-icon-button" type="button" aria-label="Chiudi impostazioni">✕</button>
     </div>
     <nav id="zyroSettingsMenu" class="zyro-drawer-menu" aria-label="Sezioni impostazioni">
-            <button type="button" data-settings-target="help"><span class="zyro-settings-glyph">?</span><span>Come funziona l'app<small>Guida a cerchie, SOS e protezioni remote</small></span><b>›</b></button>
-      <button type="button" data-settings-target="quickSos"><span class="zyro-settings-glyph">🆘</span><span>SOS rapido<small>Pulsante nella tendina delle Impostazioni rapide</small></span><b>›</b></button>
-      <button type="button" data-settings-target="premium"><span class="zyro-settings-glyph">✦</span><span>Abbonamenti<small>Piano unico · 2,99 €/mese</small></span><b>›</b></button>
+      <button type="button" data-settings-target="language" hidden><span class="zyro-settings-glyph">◎</span><span data-zyro-i18n="language">Lingua<small data-zyro-i18n="languageDesc">Scegli la lingua dell’app</small></span><b>›</b></button>
+            <button type="button" data-settings-target="help"><span class="zyro-settings-glyph">?</span><span data-zyro-i18n="help">Come funziona l'app<small data-zyro-i18n="helpDesc">Guida a cerchie, SOS e protezioni remote</small></span><b>›</b></button>
+      <button type="button" data-settings-target="quickSos"><span class="zyro-settings-glyph">🆘</span><span data-zyro-i18n="quickSos">SOS rapido<small data-zyro-i18n="quickSosDesc">Pulsante nella tendina delle Impostazioni rapide</small></span><b>›</b></button>
+      <button type="button" data-settings-target="premium"><span class="zyro-settings-glyph">✦</span><span data-zyro-i18n="premium">Abbonamenti<small data-zyro-i18n="premiumDesc">Piano unico · 2,99 €/mese</small></span><b>›</b></button>
       <button type="button" data-settings-target="inviteFriend"><span class="zyro-settings-glyph"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v8m-4-4h8"/></svg></span><span>Invita un amico<small>Condividi Zyro 360 con chi vuoi</small></span><b>›</b></button>
-      <button type="button" data-settings-target="emergency"><span class="zyro-settings-glyph">✚</span><span>Numeri di emergenza<small>Chiama il 112</small></span><b>›</b></button>
-      <button type="button" data-settings-target="invitees"><span class="zyro-settings-glyph">♧</span><span>Persone invitate<small>GPS, SOS, microfono e controllo remoto</small></span><b>›</b></button>
-      <button type="button" data-settings-target="permissions"><span class="zyro-settings-glyph">✓</span><span>Abilita permessi<small>Notifiche, GPS, microfono e sensori</small></span><b>›</b></button>
-      <button type="button" data-settings-target="notifications"><span class="zyro-settings-glyph">♢</span><span>Notifiche e avvisi SOS<small>Gestisci le notifiche</small></span><b>›</b></button>
-      <button type="button" data-settings-target="privacy"><span class="zyro-settings-glyph">◇</span><span>Privacy<small>Posizione, audio e consenso</small></span><b>›</b></button>
-      <button type="button" id="reportMenuItem" data-settings-target="reports"><span class="zyro-settings-glyph">⚑</span><span>Segnala un utente<small>Invia una segnalazione privata</small></span><b>›</b></button>
-      <button type="button" data-settings-target="deletion"><span class="zyro-settings-glyph">×</span><span>Elimina account<small>Cancella account e dati associati</small></span><b>›</b></button>
-      <button type="button" data-settings-target="logout"><span class="zyro-settings-glyph">↪</span><span>Esci dall'account<small>Disconnetti il dispositivo</small></span><b>›</b></button>
+      <button type="button" data-settings-target="emergency"><span class="zyro-settings-glyph">✚</span><span data-zyro-i18n="emergency">Numeri di emergenza<small data-zyro-i18n="emergencyDesc">Chiama il 112</small></span><b>›</b></button>
+      <button type="button" data-settings-target="invitees"><span class="zyro-settings-glyph">♧</span><span data-zyro-i18n="invitees">Persone invitate<small data-zyro-i18n="inviteesDesc">GPS, SOS, microfono e controllo remoto</small></span><b>›</b></button>
+      <button type="button" data-settings-target="permissions"><span class="zyro-settings-glyph">✓</span><span data-zyro-i18n="permissions">Abilita permessi<small data-zyro-i18n="permissionsDesc">Notifiche, GPS, microfono e sensori</small></span><b>›</b></button>
+      <button type="button" data-settings-target="notifications"><span class="zyro-settings-glyph">♢</span><span data-zyro-i18n="notifications">Notifiche e avvisi SOS<small data-zyro-i18n="notificationsDesc">Gestisci le notifiche</small></span><b>›</b></button>
+      <button type="button" data-settings-target="privacy"><span class="zyro-settings-glyph">◇</span><span data-zyro-i18n="privacy">Privacy<small data-zyro-i18n="privacyDesc">Posizione, audio e consenso</small></span><b>›</b></button>
+      <button type="button" id="reportMenuItem" data-settings-target="reports"><span class="zyro-settings-glyph">⚑</span><span data-zyro-i18n="reports">Segnala un utente<small data-zyro-i18n="reportsDesc">Invia una segnalazione privata</small></span><b>›</b></button>
+      <button type="button" data-settings-target="deletion"><span class="zyro-settings-glyph">×</span><span data-zyro-i18n="deletion">Elimina account<small data-zyro-i18n="deletionDesc">Cancella account e dati associati</small></span><b>›</b></button>
+      <button type="button" data-settings-target="logout"><span class="zyro-settings-glyph">↪</span><span data-zyro-i18n="logout">Esci dall'account<small data-zyro-i18n="logoutDesc">Disconnetti il dispositivo</small></span><b>›</b></button>
     </nav>
     <div id="zyroSettingsDetail" class="zyro-settings-detail" hidden>
-      <button id="settingsDrawerBack" type="button" class="zyro-settings-back">‹ Tutte le impostazioni</button>
+      <button id="settingsDrawerBack" type="button" class="zyro-settings-back" data-zyro-i18n="back">‹ Tutte le impostazioni</button>
       <h3 id="settingsDrawerHeading"></h3>
       <div id="zyroSettingsPanels"></div>
     </div>
   </aside>
   <nav class="bottom-nav" aria-label="Navigazione principale">
-    <button class="nav-item active" data-view="home" type="button"><span class="nav-icon">⌂</span><span>Home</span></button>
-    <button class="nav-item" data-view="circles" type="button"><span class="nav-icon">◎</span><span>Cerchie</span></button>
-    <button class="nav-item" data-view="modes" type="button"><span class="nav-icon nav-mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20 6v5.7c0 5-3.3 8.2-8 9.8-4.7-1.6-8-4.8-8-9.8V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Modalità</span></button>
-    <button class="nav-item" data-view="chats" type="button"><span class="nav-icon nav-chat-icon"><svg class="zyro-chat-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.4a8.7 8.7 0 0 1-9.2 8.5 9.5 9.5 0 0 1-3.3-.65L3 21l1.8-5.12a8.4 8.4 0 0 1-1.8-4.48A8.8 8.8 0 0 1 12 3a8.7 8.7 0 0 1 9 8.4Z"/><path d="M8 11.8h.01M12 11.8h.01M16 11.8h.01"/></svg></span><span>Chat</span></button>
-    <button class="nav-item" data-view="settings" type="button"><span class="nav-icon">⚙</span><span>Profilo</span></button>
+    <button class="nav-item active" data-view="home" type="button"><span class="nav-icon">⌂</span><span data-zyro-i18n="home">Home</span></button>
+    <button class="nav-item" data-view="circles" type="button"><span class="nav-icon">◎</span><span data-zyro-i18n="circles">Cerchie</span></button>
+    <button class="nav-item" data-view="modes" type="button"><span class="nav-icon nav-mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20 6v5.7c0 5-3.3 8.2-8 9.8-4.7-1.6-8-4.8-8-9.8V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><span data-zyro-i18n="modes">Modalità</span></button>
+    <button class="nav-item" data-view="chats" type="button"><span class="nav-icon nav-chat-icon"><svg class="zyro-chat-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.4a8.7 8.7 0 0 1-9.2 8.5 9.5 9.5 0 0 1-3.3-.65L3 21l1.8-5.12a8.4 8.4 0 0 1-1.8-4.48A8.8 8.8 0 0 1 12 3a8.7 8.7 0 0 1 9 8.4Z"/><path d="M8 11.8h.01M12 11.8h.01M16 11.8h.01"/></svg></span><span data-zyro-i18n="chats">Chat</span></button>
+    <button class="nav-item" data-view="settings" type="button"><span class="nav-icon">⚙</span><span data-zyro-i18n="profile">Profilo</span></button>
   </nav>
 </div>
 <div id="theftOverlay" class="theft-overlay hidden" role="alertdialog" aria-labelledby="theftTitle" aria-describedby="theftMessage" aria-modal="true">
@@ -1095,7 +1096,8 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
 </div>
 <link rel="stylesheet" href="/zyro-places-consent.css?v=4">
 <link rel="stylesheet" href="/zyro-invite-2166.css?v=2168">
-<script src="/app.js?v=zyro-find-chat-2175" defer></script>
+<script src="/zyro-language-v2.js?v=1" defer></script>
+<script src="/app.js?v=zyro-find-chat-2175-language-v2" defer></script>
 <script src="/zyro-places-consent.js?v=3" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=2101" defer></script>
