@@ -1269,6 +1269,7 @@ function renderChatRooms(){
 // ZYRO 360 V15.3: full-screen chat and paginated history without deleting older messages.
 let chatHistory={room:'',messages:[],nextBefore:null};
 function closeChat(){
+  cancelZyroScreenMotion($('chatConversation'));
   window.ZyroVoice2119?.cancel();
   chatRoom=null;
   chatHistory={room:'',messages:[],nextBefore:null};
@@ -1293,6 +1294,7 @@ function openChat(type,id){
   // The current group-circle codes are managed exclusively from Cerchie. Keep legacy G-code invitations for existing chat-only groups.
   $('chatGroupInviteButton')?.classList.toggle('hidden',!(type==='circle'&&circle?.kind==='chat'&&circle?.mine));
   $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
+  animateZyroScreen($('chatConversation'));
   loadChat().catch(e=>toast(e.message,true));
 }
 const journeyChatBusy2113=new Set();
@@ -1375,7 +1377,26 @@ async function sendPushTest(){
     toast(result.notice||'Test inviato.',result.accepted===0);
   }finally{button.disabled=false;}
 }
+// One short, interruptible visual transition; never delay screen actions or map updates.
 let sectionAnimation=null;
+function cancelZyroScreenMotion(node){
+  if(!sectionAnimation||node&&sectionAnimation.node!==node)return;
+  sectionAnimation.animation.cancel();
+  sectionAnimation=null;
+}
+function animateZyroScreen(node,direction=0){
+  cancelZyroScreenMotion();
+  if(!node?.animate||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const frames=direction?[
+    {opacity:.94,transform:'translate3d('+(direction*6)+'px,0,0)'},
+    {opacity:1,transform:'translate3d(0,0,0)'}
+  ]:[{opacity:.94},{opacity:1}];
+  try{
+    const animation=node.animate(frames,{duration:180,easing:'cubic-bezier(.2,.7,.25,1)'});
+    sectionAnimation={node,animation};
+    animation.onfinish=()=>{if(sectionAnimation?.animation===animation)sectionAnimation=null;};
+  }catch{/* Navigation remains immediate if animation is unavailable. */}
+}
 function showView(view){
   const order=['home','circles','modes','chats','settings'];
   if(!order.includes(view))return;
@@ -1405,15 +1426,11 @@ function showView(view){
   }
   document.querySelectorAll('.bottom-nav .nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===view));
   if(changed)window.scrollTo(0,0);
-  sectionAnimation?.cancel();
-  sectionAnimation=null;
-  if(changed&&!warmHome&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const panel=$(`${view}View`);
-    if(panel?.animate)sectionAnimation=panel.animate(
-      [{opacity:.88,transform:`translate3d(${order.indexOf(view)>order.indexOf(previousView)?12:-12}px,0,0)`},
-       {opacity:1,transform:'translate3d(0,0,0)'}],
-      {duration:105,easing:'cubic-bezier(.22,.75,.25,1)'}
-    );
+  if(changed){
+    cancelZyroScreenMotion();
+    // A live map and fixed conversation must not be moved or rescaled.
+    if(view!=='home'&&!chatRoom)animateZyroScreen($(`${view}View`),
+      view==='chats'?0:order.indexOf(view)>order.indexOf(previousView)?1:-1);
   }
   if(view==='settings'&&current?.me?.isAdmin&&!adminLoaded)void action(adminLoad);
   if(view==='chats'&&!chatRoom&&current){
@@ -1430,7 +1447,9 @@ function showView(view){
       });
     }
     const roomList=$('chatRooms');
-    if(roomList)roomList._zyroSig='';
+    // Keep an unchanged list on ordinary navigation; an explicit second tap
+    // still forces the existing cached-DOM repair and server revalidation.
+    if(!changed&&roomList)roomList._zyroSig='';
     renderChatRooms();
     // Also recheck server membership when the tab is tapped again, not only
     // after switching tabs. This repairs stale WebView/WS state without logout.
@@ -3426,9 +3445,11 @@ function openProfileSettings(pane){
  $('profileSettingsClose').focus(pane==='premium'?{preventScroll:true}:undefined);
 }
 function showProfileSettingsMenu(){
+ const wasDetail=activeSettingsPane!==null&&!$('zyroSettingsDetail').hidden;
  positionInviteFriend2164();
  activeSettingsPane=null;delete $('profileSettingsDrawer').dataset.section;$('zyroSettingsMenu').hidden=false;$('zyroSettingsDetail').hidden=true;
  document.querySelectorAll('.zyro-settings-pane').forEach(x=>x.hidden=true);
+ if(wasDetail&&$('profileSettingsDrawer').classList.contains('is-open'))animateZyroScreen($('zyroSettingsMenu'));
 }
 
 function permissionState(id,value,state='pending'){
@@ -3760,11 +3781,13 @@ function showProfileSettingsPane(name){
  if(name==='reports' && current?.me?.isAdmin)name='admin';
  if(name==='admin'){adminArchivedView=false;showAdminTab('reports');renderAdminLists();void action(adminLoad);}
  const pane=document.querySelector('.zyro-settings-pane[data-pane="'+name+'"]');if(!pane)return;
+ const paneChanged=activeSettingsPane!==name||$('zyroSettingsDetail').hidden;
  $('profileSettingsDrawer').dataset.section=name;activeSettingsPane=name;$('zyroSettingsMenu').hidden=true;$('zyroSettingsDetail').hidden=false;
  document.querySelectorAll('.zyro-settings-pane').forEach(x=>x.hidden=x!==pane);
  const selected=document.querySelector('[data-settings-target="'+name+'"]');
  $('settingsDrawerHeading').textContent=selected?.querySelector('span:nth-child(2)')?.firstChild?.textContent?.trim()||'Impostazioni';
  $('profileSettingsDrawer').scrollTop=0;
+ if(paneChanged)animateZyroScreen($('zyroSettingsDetail'));
  if(name==='premium')requestAnimationFrame(()=>{if(activeSettingsPane==='premium'){$('profileSettingsDrawer').scrollTop=0;$('zyroSettingsDetail').scrollTop=0;const p=$('premiumPanel');if(p)p.scrollTop=0;}});
  if(name==='permissions'){
     void refreshPermissionStates();
@@ -3774,6 +3797,7 @@ function showProfileSettingsPane(name){
 }
 function closeProfileSettings(){
  const d=$('profileSettingsDrawer');if(!d?.classList.contains('is-open'))return;
+ cancelZyroScreenMotion($('zyroSettingsMenu'));cancelZyroScreenMotion($('zyroSettingsDetail'));
  d.classList.remove('is-open');d.setAttribute('aria-hidden','true');d.inert=true;
  $('profileSettingsBackdrop').classList.remove('is-open');$('profileMore').setAttribute('aria-expanded','false');
  document.body.classList.remove('zyro-settings-open');
@@ -4376,7 +4400,7 @@ async function init(){
     if(navigator.share){try{await navigator.share({text:code});return;}catch(err){if(err?.name==='AbortError')return;}}
     await copyInvite(code,'Codice copiato. Puoi condividerlo con i membri del gruppo.');
   }));
-  $('chatClose').addEventListener('click',closeChat);
+  $('chatClose').addEventListener('click',()=>{closeChat();animateZyroScreen($('chatsView'));});
   $('chatForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const text=$('chatText').value.trim();if(!text&&!chatPhotoData)return;await sendChat(text,chatPhotoData);});});
   $('chatPhoto').addEventListener('change',e=>{const file=e.target.files?.[0];if(file)action(async()=>{chatPhotoData=await imageData(file,520,105000);$('chatPendingPhoto').textContent='📷 '+file.name+' pronta da inviare';});});
   document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>action(()=>sendChat(b.dataset.quick,null,true))));
