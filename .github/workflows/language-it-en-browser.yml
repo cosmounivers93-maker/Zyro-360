@@ -1,7 +1,7 @@
 name: Zyro - Italian and English isolated browser check
 on:
   push:
-    branches: ['fix/italian-english-stable-pilot']
+    branches: ['fix/italian-english-stable-pilot', 'fix/it-en-complete-ui-20261210', 'main']
   workflow_dispatch:
 permissions:
   contents: read
