@@ -4062,7 +4062,7 @@ async function init(){
   installJourneyTransport2159();
   initZyroDuePicker();
   applyZyroTheme('light',true);
-  // Keep the native loading screen over the app until session and map startup settle.
+  // Keep the native loading screen until session startup and initial UI settle.
   // Tema unico chiaro, senza selettore o riattivazione della modalita scura.
   $('mapRetry')?.addEventListener('click',()=>{stableAttempts=0;removeStableMap();mapHideFailure();ensureStableMap();});
   window.addEventListener('online',()=>{if(current){stableAttempts=0;removeStableMap();renderMap();}});
@@ -4420,11 +4420,9 @@ async function init(){
     // 401 indicates a missing/expired session; a returning user signs in
     // with the same credentials. Never store passwords in localStorage.
   }
-  if(current){
-    const mapDeadline=Date.now()+4500;
-    while(current&&stableMapState==='loading'&&Date.now()<mapDeadline)
-      await new Promise(resolve=>setTimeout(resolve,40));
-  }
+  // The authenticated Home (or sign-in screen) is usable before map tiles arrive.
+  // Keep the map's own loading/error state and retries; do not hold the entire
+  // app behind the native splash while the independent tile requests settle.
   await zyroWelcomeBeforeStart();
   announceZyroStartupReady();
   refreshTimer=setInterval(async()=>{if(current){try{await refresh();}catch{/* WebSocket reconnection is handled separately. */}}},45000);
