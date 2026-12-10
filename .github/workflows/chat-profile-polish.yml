@@ -1,0 +1,19 @@
+name: Zyro - Chat and Profile CSS only check
+on:
+  push:
+    branches: ['fix/polish-chat-profile-stable-20261210']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check public/app.js
+      - run: npm install --no-save --ignore-scripts --no-package-lock playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome || command -v chromium)" node tests/chat-profile-polish-browser.mjs
