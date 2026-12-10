@@ -315,7 +315,7 @@ let sirenContext=null, sirenOscillator=null, sirenGain=null, sirenTimer=null, th
 
 function escapeHtml(t) { return String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])); }
 function initials(s) {return String(s||'?').trim().charAt(0).toUpperCase();}
-function toast(message,error=false) {const el=$('toast');el.textContent=message;el.classList.toggle('error',error);el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),5200);}
+function toast(message,error=false) {const el=$('toast');el.textContent=window.ZyroLanguagePreview?.translateMessage?.(message)??message;el.classList.toggle('error',error);el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),5200);}
 async function api(route, options={}) {
   let res;
   try {res=await fetch(route,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});}
