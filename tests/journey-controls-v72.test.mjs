@@ -116,8 +116,8 @@ test('Preparation cannot terminate a journey or confirm an unselected destinatio
  assert.ok(prepStart>0&&prepEnd>prepStart);
  const part=html.slice(prepStart,prepEnd);
  assert.doesNotMatch(part,/id="journey(?:Arrived|Cancel)"/);
- assert.match(part,/<button id="journeyConfirmAddress2115"[^>]*disabled>/);
- assert.match(part,/<button id="journeyConfirmGps2115"[^>]*disabled>/);
+ assert.match(part,/<button id="journeyConfirmAddress2115"[^>]*\bdisabled(?:\s[^>]*)?>/);
+ assert.match(part,/<button id="journeyConfirmGps2115"[^>]*\bdisabled(?:\s[^>]*)?>/);
  assert.equal((html.match(/id="journeyArrived"/g)||[]).length,1);
  assert.equal((html.match(/id="journeyCancel"/g)||[]).length,1);
  const active=html.slice(html.indexOf('id="journeyActive"'),html.indexOf('id="zyroJourneyOptions"'));
