@@ -439,6 +439,548 @@
   "Sensibilité, contacts à alerter et préférences"
  ]
 ]);
+ rows.push(...[
+ [
+  "Attiva Pick Pocket",
+  "Enable Pick Pocket",
+  "Activar Pick Pocket",
+  "Activer Pick Pocket"
+ ],
+ [
+  "Disattiva Pick Pocket",
+  "Disable Pick Pocket",
+  "Desactivar Pick Pocket",
+  "Désactiver Pick Pocket"
+ ],
+ [
+  "Ascolta la sirena",
+  "Listen to the siren",
+  "Escuchar la sirena",
+  "Écouter la sirène"
+ ],
+ [
+  "Rilevamento",
+  "Detection",
+  "Detección",
+  "Détection"
+ ],
+ [
+  "Regola la risposta ai movimenti improvvisi.",
+  "Adjust the response to sudden movements.",
+  "Ajusta la respuesta a los movimientos bruscos.",
+  "Réglez la réaction aux mouvements brusques."
+ ],
+ [
+  "Sensibilità ai movimenti",
+  "Motion sensitivity",
+  "Sensibilidad al movimiento",
+  "Sensibilité aux mouvements"
+ ],
+ [
+  "Normale (consigliata)",
+  "Normal (recommended)",
+  "Normal (recomendada)",
+  "Normale (recommandée)"
+ ],
+ [
+  "Alta · più falsi allarmi",
+  "High · more false alarms",
+  "Alta · más falsas alarmas",
+  "Élevée · plus de fausses alertes"
+ ],
+ [
+  "Molto alta · può aumentare i falsi allarmi",
+  "Very high · may increase false alarms",
+  "Muy alta · puede aumentar las falsas alarmas",
+  "Très élevée · peut augmenter les fausses alertes"
+ ],
+ [
+  "Avvisi ai contatti",
+  "Contact alerts",
+  "Alertas a contactos",
+  "Alertes aux contacts"
+ ],
+ [
+  "Decidi se informare le persone fidate.",
+  "Choose whether to notify trusted people.",
+  "Decide si quieres avisar a las personas de confianza.",
+  "Choisissez si vous souhaitez prévenir vos proches de confiance."
+ ],
+ [
+  "Avvisa i miei contatti se scatta l'allarme",
+  "Notify my contacts if the alarm is triggered",
+  "Avisar a mis contactos si se activa la alarma",
+  "Prévenir mes contacts si l’alarme se déclenche"
+ ],
+ [
+  "Invia un avviso e la posizione solo ai destinatari scelti, quando la connessione è disponibile.",
+  "Send an alert and location only to the selected recipients when a connection is available.",
+  "Envía una alerta y la ubicación solo a los destinatarios elegidos cuando haya conexión.",
+  "Envoyez une alerte et la position uniquement aux destinataires choisis lorsqu’une connexion est disponible."
+ ],
+ [
+  "Scegli chi avvisare:",
+  "Choose whom to alert:",
+  "Elige a quién avisar:",
+  "Choisissez qui alerter :"
+ ],
+ [
+  "Attiva SOS rapido",
+  "Enable Quick SOS",
+  "Activar SOS rápido",
+  "Activer le SOS rapide"
+ ],
+ [
+  "Aggiungi ZYRO SOS alla tendina",
+  "Add ZYRO SOS to Quick Settings",
+  "Añadir ZYRO SOS a los ajustes rápidos",
+  "Ajouter ZYRO SOS aux paramètres rapides"
+ ],
+ [
+  "SOS rapido · tendina Android",
+  "Quick SOS · Android Quick Settings",
+  "SOS rápido · ajustes rápidos de Android",
+  "SOS rapide · paramètres rapides Android"
+ ],
+ [
+  "Invia l'allarme ai contatti SOS autorizzati dalla tendina del tuo telefono, senza cercare il pulsante nell'app.",
+  "Send an alert to authorized SOS contacts from your phone’s Quick Settings without opening the app to find the button.",
+  "Envía la alerta a los contactos SOS autorizados desde los ajustes rápidos del teléfono, sin buscar el botón en la aplicación.",
+  "Envoyez une alerte aux contacts SOS autorisés depuis les paramètres rapides de votre téléphone, sans chercher le bouton dans l’application."
+ ],
+ [
+  "Verifica servizio Android",
+  "Check Android service",
+  "Comprobar el servicio de Android",
+  "Vérifier le service Android"
+ ],
+ [
+  "Impostazioni batteria del telefono",
+  "Phone battery settings",
+  "Ajustes de batería del teléfono",
+  "Paramètres de batterie du téléphone"
+ ],
+ [
+  "Con lo schermo spento il servizio può essere limitato da Android. Lo stato verrà aggiornato quando riapri Zyro 360.",
+  "Android may restrict the service when the screen is off. Status will update when you reopen Zyro 360.",
+  "Android puede limitar el servicio con la pantalla apagada. El estado se actualizará al volver a abrir Zyro 360.",
+  "Android peut limiter le service lorsque l’écran est éteint. L’état sera actualisé à la réouverture de Zyro 360."
+ ],
+ [
+  "VIAGGIA CON PIÙ TRANQUILLITÀ",
+  "TRAVEL WITH MORE PEACE OF MIND",
+  "VIAJA CON MÁS TRANQUILIDAD",
+  "VOYAGEZ PLUS SEREINEMENT"
+ ],
+ [
+  "Avvia accompagnami",
+  "Start Walk with me",
+  "Iniciar Acompáñame",
+  "Démarrer Accompagnez-moi"
+ ],
+ [
+  "Destinazione raggiunta",
+  "Destination reached",
+  "Destino alcanzado",
+  "Destination atteinte"
+ ],
+ [
+  "Annulla",
+  "Cancel",
+  "Cancelar",
+  "Annuler"
+ ],
+ [
+  "Prepara il percorso",
+  "Prepare your route",
+  "Preparar la ruta",
+  "Préparer l’itinéraire"
+ ],
+ [
+  "Destinazione e contatti fidati",
+  "Destination and trusted contacts",
+  "Destino y contactos de confianza",
+  "Destination et contacts de confiance"
+ ],
+ [
+  "Dove vuoi andare?",
+  "Where do you want to go?",
+  "¿Adónde quieres ir?",
+  "Où souhaitez-vous aller ?"
+ ],
+ [
+  "Cerca e conferma la destinazione oppure usa la posizione attuale.",
+  "Find and confirm your destination or use your current location.",
+  "Busca y confirma el destino o usa tu ubicación actual.",
+  "Recherchez et confirmez la destination ou utilisez votre position actuelle."
+ ],
+ [
+  "Via e numero civico",
+  "Street and house number",
+  "Calle y número",
+  "Rue et numéro"
+ ],
+ [
+  "Città",
+  "City",
+  "Ciudad",
+  "Ville"
+ ],
+ [
+  "CAP",
+  "Postal code",
+  "Código postal",
+  "Code postal"
+ ],
+ [
+  "Cerca percorso",
+  "Find route",
+  "Buscar ruta",
+  "Rechercher un itinéraire"
+ ],
+ [
+  "Conferma percorso",
+  "Confirm route",
+  "Confirmar ruta",
+  "Confirmer l’itinéraire"
+ ],
+ [
+  "Usa posizione attuale",
+  "Use current location",
+  "Usar ubicación actual",
+  "Utiliser la position actuelle"
+ ],
+ [
+  "Conferma posizione attuale",
+  "Confirm current location",
+  "Confirmar ubicación actual",
+  "Confirmer la position actuelle"
+ ],
+ [
+  "Verifica sulla mappa",
+  "Check on map",
+  "Comprobar en el mapa",
+  "Vérifier sur la carte"
+ ],
+ [
+  "Scegli manualmente sulla mappa",
+  "Choose manually on the map",
+  "Elegir manualmente en el mapa",
+  "Choisir manuellement sur la carte"
+ ],
+ [
+  "Chi può seguire il tuo percorso?",
+  "Who can follow your route?",
+  "¿Quién puede seguir tu ruta?",
+  "Qui peut suivre votre itinéraire ?"
+ ],
+ [
+  "Manda richiesta",
+  "Send request",
+  "Enviar solicitud",
+  "Envoyer la demande"
+ ],
+ [
+  "UN CONTROLLO IN PIÙ",
+  "AN EXTRA CHECK",
+  "UNA COMPROBACIÓN MÁS",
+  "UNE VÉRIFICATION SUPPLÉMENTAIRE"
+ ],
+ [
+  "Check-in intelligente",
+  "Smart check-in",
+  "Check-in inteligente",
+  "Check-in intelligent"
+ ],
+ [
+  "Programma il check-in",
+  "Schedule check-in",
+  "Programar check-in",
+  "Programmer le check-in"
+ ],
+ [
+  "Orario di conferma e persone da avvisare",
+  "Confirmation time and people to alert",
+  "Hora de confirmación y personas a las que avisar",
+  "Heure de confirmation et personnes à alerter"
+ ],
+ [
+  "Quando vuoi confermare?",
+  "When do you want to check in?",
+  "¿Cuándo quieres confirmar?",
+  "Quand souhaitez-vous confirmer ?"
+ ],
+ [
+  "Tra 15 minuti",
+  "In 15 minutes",
+  "En 15 minutos",
+  "Dans 15 minutes"
+ ],
+ [
+  "Tra 30 minuti",
+  "In 30 minutes",
+  "En 30 minutos",
+  "Dans 30 minutes"
+ ],
+ [
+  "Tra 1 ora",
+  "In 1 hour",
+  "En 1 hora",
+  "Dans 1 heure"
+ ],
+ [
+  "Tra 2 ore",
+  "In 2 hours",
+  "En 2 horas",
+  "Dans 2 heures"
+ ],
+ [
+  "Tra 4 ore",
+  "In 4 hours",
+  "En 4 horas",
+  "Dans 4 heures"
+ ],
+ [
+  "Tra 8 ore",
+  "In 8 hours",
+  "En 8 horas",
+  "Dans 8 heures"
+ ],
+ [
+  "Chi deve ricevere il SOS se non confermi?",
+  "Who should receive the SOS if you do not check in?",
+  "¿Quién debe recibir el SOS si no confirmas?",
+  "Qui doit recevoir le SOS si vous ne confirmez pas ?"
+ ],
+ [
+  "Imposta check-in",
+  "Set check-in",
+  "Configurar check-in",
+  "Configurer le check-in"
+ ],
+ [
+  "✓ Tutto bene",
+  "✓ I'm OK",
+  "✓ Estoy bien",
+  "✓ Tout va bien"
+ ],
+ [
+  "Check-in in corso",
+  "Check-in in progress",
+  "Check-in en curso",
+  "Check-in en cours"
+ ],
+ [
+  "Check-in attivo",
+  "Check-in active",
+  "Check-in activo",
+  "Check-in actif"
+ ],
+ [
+  "Check-in scaduto · SOS automatico attivato",
+  "Check-in expired · automatic SOS activated",
+  "Check-in vencido · SOS automático activado",
+  "Check-in expiré · SOS automatique activé"
+ ],
+ [
+  "Check-in scaduto · SOS non attivato",
+  "Check-in expired · SOS not activated",
+  "Check-in vencido · SOS no activado",
+  "Check-in expiré · SOS non activé"
+ ],
+ [
+  "Richiesta inviata · in attesa di risposta",
+  "Request sent · awaiting response",
+  "Solicitud enviada · esperando respuesta",
+  "Demande envoyée · en attente de réponse"
+ ],
+ [
+  "Imposta data e ora",
+  "Set date and time",
+  "Configurar fecha y hora",
+  "Définir la date et l’heure"
+ ],
+ [
+  "Seleziona data e ora",
+  "Select date and time",
+  "Seleccionar fecha y hora",
+  "Sélectionner la date et l’heure"
+ ],
+ [
+  "Scegli quando prevedi di arrivare.",
+  "Choose when you expect to arrive.",
+  "Elige cuándo esperas llegar.",
+  "Choisissez votre heure d’arrivée prévue."
+ ],
+ [
+  "Chiudi il calendario",
+  "Close calendar",
+  "Cerrar calendario",
+  "Fermer le calendrier"
+ ],
+ [
+  "Mese precedente",
+  "Previous month",
+  "Mes anterior",
+  "Mois précédent"
+ ],
+ [
+  "Mese successivo",
+  "Next month",
+  "Mes siguiente",
+  "Mois suivant"
+ ],
+ [
+  "Scegli il giorno",
+  "Choose the day",
+  "Elige el día",
+  "Choisissez le jour"
+ ],
+ [
+  "Ora",
+  "Hour",
+  "Hora",
+  "Heure"
+ ],
+ [
+  "Minuti",
+  "Minutes",
+  "Minutos",
+  "Minutes"
+ ],
+ [
+  "Cancella",
+  "Clear",
+  "Borrar",
+  "Effacer"
+ ],
+ [
+  "Imposta",
+  "Set",
+  "Configurar",
+  "Définir"
+ ],
+ [
+  "Puoi scegliere una data futura, anche nei prossimi mesi o anni. L’orario deve essere almeno 5 minuti da adesso.",
+  "You can choose a future date, even months or years ahead. The time must be at least 5 minutes from now.",
+  "Puedes elegir una fecha futura, incluso dentro de meses o años. La hora debe ser al menos 5 minutos a partir de ahora.",
+  "Vous pouvez choisir une date future, même dans plusieurs mois ou années. L’heure doit être au moins 5 minutes après maintenant."
+ ],
+ [
+  "Collegato",
+  "Connected",
+  "Conectado",
+  "Connecté"
+ ],
+ [
+  "Non collegato",
+  "Disconnected",
+  "Desconectado",
+  "Déconnecté"
+ ],
+ [
+  "Connessione...",
+  "Connecting...",
+  "Conectando...",
+  "Connexion..."
+ ],
+ [
+  "I miei luoghi · Avvisi di entrata e uscita ›",
+  "My places · Arrival and departure alerts ›",
+  "Mis lugares · Avisos de entrada y salida ›",
+  "Mes lieux · Alertes d’arrivée et de départ ›"
+ ],
+ [
+  "‹ Modalità",
+  "‹ Modes",
+  "‹ Modos",
+  "‹ Modes"
+ ],
+ [
+  "‹ I miei luoghi",
+  "‹ My places",
+  "‹ Mis lugares",
+  "‹ Mes lieux"
+ ],
+ [
+  "Gestisci i tuoi luoghi e ricevi avvisi di entrata e uscita",
+  "Manage your places and receive arrival and departure alerts",
+  "Gestiona tus lugares y recibe avisos de entrada y salida",
+  "Gérez vos lieux et recevez des alertes d’arrivée et de départ"
+ ],
+ [
+  "I tuoi luoghi",
+  "Your places",
+  "Tus lugares",
+  "Vos lieux"
+ ],
+ [
+  "+  Aggiungi luogo",
+  "+  Add place",
+  "+  Añadir lugar",
+  "+  Ajouter un lieu"
+ ],
+ [
+  "Sospendi avvisi di entrata e uscita",
+  "Pause arrival and departure alerts",
+  "Pausar avisos de entrada y salida",
+  "Suspendre les alertes d’arrivée et de départ"
+ ],
+ [
+  "Attiva avvisi di entrata e uscita",
+  "Enable arrival and departure alerts",
+  "Activar avisos de entrada y salida",
+  "Activer les alertes d’arrivée et de départ"
+ ],
+ [
+  "Nome del luogo",
+  "Place name",
+  "Nombre del lugar",
+  "Nom du lieu"
+ ],
+ [
+  "Cerca indirizzo",
+  "Search address",
+  "Buscar dirección",
+  "Rechercher une adresse"
+ ],
+ [
+  "Scegli i destinatari",
+  "Choose recipients",
+  "Elige los destinatarios",
+  "Choisissez les destinataires"
+ ],
+ [
+  "Salva e invia richieste",
+  "Save and send requests",
+  "Guardar y enviar solicitudes",
+  "Enregistrer et envoyer les demandes"
+ ],
+ [
+  "Elimina luogo",
+  "Delete place",
+  "Eliminar lugar",
+  "Supprimer le lieu"
+ ],
+ [
+  "Nessun luogo salvato. Aggiungi Casa, Scuola o Lavoro.",
+  "No saved places. Add Home, School or Work.",
+  "No hay lugares guardados. Añade Casa, Escuela o Trabajo.",
+  "Aucun lieu enregistré. Ajoutez Maison, École ou Travail."
+ ],
+ [
+  "I miei luoghi è disponibile con l’abbonamento unico Zyro 360. Gli avvisi richiedono posizione LIVE attiva e consenso dei destinatari.",
+  "My places is available with the Zyro 360 subscription. Alerts require active LIVE location sharing and recipient consent.",
+  "Mis lugares está disponible con la suscripción única Zyro 360. Los avisos requieren ubicación LIVE activa y consentimiento de los destinatarios.",
+  "Mes lieux est disponible avec l’abonnement Zyro 360. Les alertes nécessitent le partage de position LIVE actif et le consentement des destinataires."
+ ],
+ [
+  "I destinatari ricevono un invito in chat. Solo chi accetta riceverà gli avvisi di entrata e uscita. Per attivarli anche su un luogo già salvato, salvalo di nuovo e attendi la nuova accettazione. La richiesta non condivide l’indirizzo né la posizione GPS.",
+  "Recipients receive an invitation in chat. Only those who accept receive arrival and departure alerts. To activate alerts for an existing place, save it again and wait for renewed acceptance. The request does not share the address or GPS location.",
+  "Los destinatarios reciben una invitación en el chat. Solo quienes acepten recibirán avisos de entrada y salida. Para activar los avisos en un lugar ya guardado, guárdalo de nuevo y espera la nueva aceptación. La solicitud no comparte la dirección ni la ubicación GPS.",
+  "Les destinataires reçoivent une invitation dans la discussion. Seuls ceux qui acceptent recevront les alertes d’arrivée et de départ. Pour activer les alertes d’un lieu déjà enregistré, enregistrez-le à nouveau et attendez la nouvelle acceptation. La demande ne partage ni l’adresse ni la position GPS."
+ ]
+]);
  const table = new Map(rows.map(([it,en,es,fr]) => [it,{it,en,es,fr}]));
  function detected(){ const locale = (navigator.language || 'it').toLowerCase().split('-')[0];return supported.has(locale)?locale:'en'; }
  function read(){try{const v=localStorage.getItem(key);if(supported.has(v))return v;}catch{}return detected();}
@@ -469,6 +1011,46 @@
    }
  }
  const scopes=['#authScreen .eyebrow','#authScreen h1','#authScreen .auth-copy','#authScreen .auth-tabs','#authForm label','#authScreen .auth-note','#authScreen .tiny-auth','#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu','#settingsDrawerBack','.bottom-nav','#circlesView h2','#circlesView .eyebrow','#modesView h2','#modesView .eyebrow','#modesView .mode-card-title','#chatsView h1','#chatsView h2','#chatsView .eyebrow','#settingsView h1','#settingsView .eyebrow','#settingsView h2','#profileMore','#homeView #mapZoomControls','#homeView .zyro-atlas-legend','#homeView .zyro-command-btn','#homeView #stopSOS','#circlesView .page-heading','#circlesView .zyro-circle-create','#circlesView .panel-title','#circlesView label[for]','#circleName','#profileInviteCircle','#profileInviteId','#circlesView button[type="submit"]','#circlesView .section-head','#modesView .mode-heading','#modesView [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView #saveSOSRecipients','#modesView .emergency-card','#modesView .pick-section-heading','#chatsView .chat-hero-copy','#chatsView .chat-heading-row','#chatsView .chat-filter-bar','#chatsView .chat-tools-row','#chatsView .chat-search','#chatsView .chat-security-note','#settingsView .profile-heading','#settingsView .profile-id-caption','#settingsView .profile-avatar-camera','#settingsView #avatarRemove'];
+ scopes.push(...["#modesView .pick-select-line","#modesView .pick-check-line","#modesView #pickTest","#modesView #zyroNativeCheck","#modesView #zyroNativeBattery","#modesView .zyro-native-monitor-note","#modesView #zyroQuickSos2006 h3","#modesView #zyroQuickSos2006 p","#modesView #zyroQuickSos2006 label","#modesView #zyroQuickSosAddTileMode","#modesView #journeyPanel h3","#modesView #journeyPanel .zyro-v15-field","#modesView #journeyPanel button","#modesView #journeyPanel .zyro-v15-subhead","#modesView #checkinPanel .zyro-v15-field","#modesView #checkinPanel button","#modesView #checkinPanel .zyro-v15-subhead","#zyroJourneyDueDialog .zyro-due-head","#zyroJourneyDueDialog .zyro-due-month-header button","#zyroJourneyDueDialog #zyroDueDayGrid","#zyroJourneyDueDialog .zyro-due-time label","#zyroJourneyDueDialog .zyro-due-note","#zyroJourneyDueDialog .zyro-due-actions"]);
+
+ // Only app-owned controls, never messages, contact names, address strings or form values.
+ const dynamic=[
+  ['#connectionText',['Connessione...','Collegato','Non collegato']],
+  ['#pickArm',['Attiva Pick Pocket','Disattiva Pick Pocket']],
+  ['#checkinStatus',['Check-in in corso','Check-in attivo','Check-in scaduto · SOS automatico attivato','Check-in scaduto · SOS non attivato','Richiesta inviata · in attesa di risposta']],
+  ['#journeyDueText',['Seleziona data e ora']],
+  ['#zyroPlacesEntry .zp-entry',['I miei luoghi · Avvisi di entrata e uscita ›']],
+  ['#zyroPlacesPage .zp-back',['‹ Modalità','‹ I miei luoghi']],
+  ['#zyroPlacesPage .zp-heading h2',['I miei luoghi']],
+  ['#zyroPlacesPage .zp-heading p',['Gestisci i tuoi luoghi e ricevi avvisi di entrata e uscita']],
+  ['#zyroPlacesPage .zp-list-title',['I tuoi luoghi']],
+  ['#zyroPlacesPage > .zp-primary',['+  Aggiungi luogo']],
+  ['#zyroPlacesPage > .zp-btn',['Sospendi avvisi di entrata e uscita','Attiva avvisi di entrata e uscita','‹ Modalità']],
+  ['#zyroPlacesPage .zp-form > label',['Nome del luogo','Via e numero civico','Città','CAP']],
+  ['#zyroPlacesPage .zp-form > button',['Cerca indirizzo','Salva e invia richieste','Elimina luogo']],
+  ['#zyroPlacesPage .zp-contacts > legend',['Scegli i destinatari']],
+  ['#zyroPlacesPage .zp-note',['Nessun luogo salvato. Aggiungi Casa, Scuola o Lavoro.','I miei luoghi è disponibile con l’abbonamento unico Zyro 360. Gli avvisi richiedono posizione LIVE attiva e consenso dei destinatari.','I destinatari ricevono un invito in chat. Solo chi accetta riceverà gli avvisi di entrata e uscita. Per attivarli anche su un luogo già salvato, salvalo di nuovo e attendi la nuova accettazione. La richiesta non condivide l’indirizzo né la posizione GPS.']]
+ ];
+ function syncDynamic(){
+  for(const [selector,keys] of dynamic)for(const element of document.querySelectorAll(selector)){
+   for(const node of element.childNodes){
+    if(node.nodeType!==Node.TEXT_NODE)continue;
+    const raw=node.data,value=raw.trim();
+    const source=keys.find(k=>Object.values(table.get(k)||{}).includes(value));
+    if(!source)continue;
+    const next=raw.replace(value,t(source));if(next!==raw)node.data=next;
+   }
+  }
+ }
+ function watchDynamic(){
+  if(typeof MutationObserver!=='function')return;
+  const observer=new MutationObserver(syncDynamic);
+  for(const id of ['connectionText','pickArm','checkinStatus','journeyDueText','zyroPlacesEntry','zyroPlacesPage']){
+   const element=document.getElementById(id);
+   if(element)observer.observe(element,{childList:true,characterData:true,subtree:true});
+  }
+ }
+
  function apply(){
    document.documentElement.lang=locale;
    for(const r of records){
@@ -480,6 +1062,7 @@
      r.last=t(r.value);r.node.setAttribute(r.attr,r.last);
    }
    syncAuth();
+   syncDynamic();
    const heading=document.getElementById('settingsDrawerHeading');
    const drawer=document.getElementById('profileSettingsDrawer');
    if(heading&&drawer?.dataset.section==='language')heading.textContent=t('Lingua');
@@ -525,6 +1108,7 @@
    capture(panel);
    document.querySelector('.auth-tabs')?.addEventListener('click',()=>queueMicrotask(syncAuth));
    apply();
+   watchDynamic();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
