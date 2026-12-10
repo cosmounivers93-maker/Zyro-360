@@ -4384,14 +4384,14 @@ async function init(){
         try{if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});}catch{}
         pickArmed=false;window.removeEventListener('devicemotion',motionListener);
         clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;
-        current=null;ZyroSupport2100.reset();window.ZyroModeration?.reset();socket?.close();socket=null;clearTimeout(wsRetry);clearInterval(refreshTimer);
+        current=null;window.ZyroLanguagePreview?.resetPilot?.();ZyroSupport2100.reset();window.ZyroModeration?.reset();socket?.close();socket=null;clearTimeout(wsRetry);clearInterval(refreshTimer);
         location.replace('/');
       }finally{button.disabled=false;$('deleteAccountPassword').value='';}
     });
   });
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
-    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
+    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;window.ZyroLanguagePreview?.resetPilot?.();ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
   if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-find-chat-2175').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
