@@ -1251,7 +1251,7 @@
  const records=new Map();
  let locale='it',owner=null,button,panel;
  const choices=new Map();
- const selectors=['#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu > button','#settingsDrawerBack','.bottom-nav > button','#profileMore','#settingsView .profile-heading','#settingsView .profile-id-caption','#settingsView .profile-avatar-camera','#settingsView #avatarRemove','#homeView #mapZoomControls','#homeView .zyro-atlas-legend','#homeView .zyro-command-btn','#homeView #stopSOS','#circlesView .page-heading','#circlesView .zyro-circle-create','#modesView .mode-heading','#modesView [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView #saveSOSRecipients','#modesView .emergency-card','#modesView .pick-section-heading','#chatsView .chat-hero-copy','#chatsView .chat-heading-row','#chatsView .chat-filter-bar','#chatsView .chat-tools-row','#chatsView .chat-search','#chatsView .chat-security-note','#homeView .greeting .eyebrow','#homeView .greeting > div > p','#connectionText','#pickArm','#checkinStatus','#journeyStatus','#journeyDueText','#profileStorageStatus','#pushButton','#toast','#chatSubtitle','#zyroSettingsPanels [data-pane="permissions"] .zyro-permission-panel','#zyroSettingsPanels [data-pane="help"] #zyroHelp','#zyroSettingsPanels [data-pane="privacy"] h2','#zyroSettingsPanels [data-pane="privacy"] .setting-description','#zyroSettingsPanels [data-pane="emergency"] h2','#zyroSettingsPanels [data-pane="notifications"] h2','#zyroSettingsPanels [data-pane="logout"] h2','#zyroSettingsPanels [data-pane="logout"] button','#zyroSettingsPanels [data-pane="deletion"] h2','#zyroSettingsPanels [data-pane="deletion"] button','#modesView #journeyPanel h3','#modesView #journeyPanel .zyro-v15-field','#modesView #journeyPanel button','#modesView #checkinPanel .zyro-v15-field','#modesView #checkinPanel button','#modesView #zyroQuickSos2006 h3','#modesView #zyroQuickSos2006 p','#modesView #zyroQuickSos2006 label','#zyroPlacesEntry .zp-entry','#zyroPlacesPage .zp-heading','#zyroPlacesPage .zp-back','#zyroPlacesPage .zp-list-title','#zyroPlacesPage > .zp-primary','#zyroPlacesPage > .zp-btn','#zyroPlacesPage .zp-form > label','#zyroPlacesPage .zp-form > button','#zyroPlacesPage .zp-contacts > legend'];
+ const selectors=['#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu [data-settings-target]','#settingsDrawerBack','.bottom-nav > button','#profileMore','#settingsView .profile-heading','#settingsView .profile-id-caption','#settingsView .profile-avatar-camera','#settingsView #avatarRemove','#homeView #mapZoomControls','#homeView .zyro-atlas-legend','#homeView .zyro-command-btn','#homeView #stopSOS','#circlesView .page-heading','#circlesView .zyro-circle-create','#modesView .mode-heading','#modesView [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView #saveSOSRecipients','#modesView .emergency-card','#modesView .pick-section-heading','#chatsView .chat-hero-copy','#chatsView .chat-heading-row','#chatsView .chat-filter-bar','#chatsView .chat-tools-row','#chatsView .chat-search','#chatsView .chat-security-note','#homeView .greeting .eyebrow','#homeView .greeting > div > p','#connectionText','#pickArm','#checkinStatus','#journeyStatus','#journeyDueText','#profileStorageStatus','#pushButton','#toast','#chatSubtitle','#zyroSettingsPanels [data-pane="permissions"] .zyro-permission-panel','#zyroSettingsPanels [data-pane="help"] #zyroHelp','#zyroSettingsPanels [data-pane="privacy"] h2','#zyroSettingsPanels [data-pane="privacy"] .setting-description','#zyroSettingsPanels [data-pane="emergency"] h2','#zyroSettingsPanels [data-pane="notifications"] h2','#zyroSettingsPanels [data-pane="logout"] h2','#zyroSettingsPanels [data-pane="logout"] button','#zyroSettingsPanels [data-pane="deletion"] h2','#zyroSettingsPanels [data-pane="deletion"] button','#modesView #journeyPanel h3','#modesView #journeyPanel .zyro-v15-field','#modesView #journeyPanel button','#modesView #checkinPanel .zyro-v15-field','#modesView #checkinPanel button','#modesView #zyroQuickSos2006 h3','#modesView #zyroQuickSos2006 p','#modesView #zyroQuickSos2006 label','#zyroPlacesEntry .zp-entry','#zyroPlacesPage .zp-heading','#zyroPlacesPage .zp-back','#zyroPlacesPage .zp-list-title','#zyroPlacesPage > .zp-primary','#zyroPlacesPage > .zp-btn','#zyroPlacesPage .zp-form > label','#zyroPlacesPage .zp-form > button','#zyroPlacesPage .zp-contacts > legend'];
  const attrs=new Map();
  function translateAttributes(root){
    for(const el of [root,...root.querySelectorAll('[aria-label],[title],[placeholder]')]){
@@ -1302,8 +1302,9 @@
    }
    for(const [code,choice] of choices){
      const selected=code===locale;
-     choice.setAttribute('aria-pressed',String(selected));
-     choice.querySelector('.zyro-language-check').textContent=selected?'✓':'';
+     if(choice.getAttribute('aria-pressed')!==String(selected))choice.setAttribute('aria-pressed',String(selected));
+     const check=choice.querySelector('.zyro-language-check'),mark=selected?'✓':'';
+     if(check.textContent!==mark)check.textContent=mark;
    }
  }
  function sync(){
@@ -1312,7 +1313,7 @@
      locale='it';apply();owner=next;
      if(owner)try{const saved=localStorage.getItem('zyro.language.pilot.v2:'+owner);if(supported.has(saved))locale=saved;}catch{}
    }
-   button.hidden=!owner;
+   if(button.hidden!==!owner)button.hidden=!owner;
    apply();
  }
  function init(){
@@ -1337,12 +1338,13 @@
    let pending=false;
    const refresh=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;apply();});};
    const observer=new MutationObserver(refresh);
-   for(const id of ['connectionText','pickArm','checkinStatus','journeyStatus','journeyDueText','toast','zyroPlacesEntry','zyroPlacesPage','profileSettingsDrawer']){
+   for(const id of ['connectionText','pickArm','checkinStatus','journeyStatus','journeyDueText','toast','zyroPlacesEntry','zyroPlacesPage']){
      const element=document.getElementById(id);
      if(element)observer.observe(element,{childList:true,characterData:true,subtree:true});
    }
    document.querySelector('.bottom-nav')?.addEventListener('click',refresh);
    document.getElementById('profileMore')?.addEventListener('click',refresh);
+   document.getElementById('profileSettingsDrawer')?.addEventListener('click',refresh);
    // Observe only authentication visibility, not the live app DOM.
    const auth=document.getElementById('authScreen');
    if(auth)new MutationObserver(sync).observe(auth,{attributes:true,attributeFilter:['class']});
