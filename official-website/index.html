@@ -99,6 +99,26 @@
 @media(prefers-reduced-motion:reduce){#fondatore .founder-company .cts-lettering{animation:none!important}}
 @media(forced-colors:active){#fondatore .founder-company .cts-lettering{background:none;color:CanvasText;-webkit-text-fill-color:CanvasText;filter:none}}
 
+
+/* Light Neon founder — clear glass, vivid cycling neon, no heavy extrusion */
+#fondatore{background:radial-gradient(ellipse at 85% 40%,#e0e5ff66,transparent 65%)}
+#fondatore .founder{border:1px solid #c8d4fa;background:radial-gradient(ellipse at 0% 0%,#e8e2ff99,transparent 55%),radial-gradient(ellipse at 100% 100%,#c9eeff99,transparent 60%),linear-gradient(135deg,#fff,#f8faff 55%,#f2f4ff);box-shadow:0 12px 32px #5369b51b,0 0 18px #98a7fa20,inset 0 1px 0 #fff}
+#fondatore .founder::before{height:2px;background:linear-gradient(90deg,#00a9ed,#8655f3,#ed3db8,#00b3ce,#00a9ed);background-size:230% 100%;box-shadow:0 0 9px #9575f880}
+#fondatore .founder .monogram{background:linear-gradient(145deg,#fff,#e3e5ff 55%,#ceeaff);border-color:#c8cdf6;color:#4b51b8;text-shadow:none;box-shadow:0 3px 8px #5d65b51c,inset 0 1px 0 #fff}
+#fondatore .founder .kicker{color:#535d9b}
+#fondatore .founder h3{color:#172443}
+#fondatore .founder .founder-company{font-weight:780;letter-spacing:-.025em;color:#075ed2;margin-top:22px}
+#fondatore .founder-company .cts-lettering{display:inline-block;background:none;color:#075ed2;-webkit-text-fill-color:currentColor;filter:none;text-shadow:0 0 3px #30a2ff80,0 0 10px #30a2ff65,0 0 18px #30a2ff35;animation:cts-light-neon 7s linear infinite}
+#fondatore .founder .founder-description{border-color:#a8b8e547;color:#465773}
+@keyframes cts-light-neon{
+0%,100%{color:#075ed2;text-shadow:0 0 3px #30a2ff80,0 0 10px #30a2ff65,0 0 18px #30a2ff35}
+25%{color:#6734d8;text-shadow:0 0 3px #9861ff90,0 0 10px #9861ff70,0 0 18px #9861ff40}
+50%{color:#b51e83;text-shadow:0 0 3px #ff5ac590,0 0 10px #ff5ac570,0 0 18px #ff5ac540}
+75%{color:#007e9f;text-shadow:0 0 3px #00d9f990,0 0 10px #00d9f970,0 0 18px #00d9f940}
+}
+@media(prefers-reduced-motion:reduce){#fondatore .founder-company .cts-lettering{animation:none!important}}
+@media(forced-colors:active){#fondatore .founder-company .cts-lettering{animation:none!important;color:CanvasText;-webkit-text-fill-color:CanvasText;text-shadow:none}}
+
 </style></head><body>
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true"><defs>
 <symbol id="shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 8.5 8 11 4.6-2.5 8-6 8-11V5z"/><path d="m9 12 2 2 4-5"/></g></symbol>
