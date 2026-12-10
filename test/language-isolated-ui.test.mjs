@@ -41,6 +41,8 @@ test('language choices keep existing controls, classes, photos and messages inta
  w.dispatchEvent(new w.Event('zyro:presence-state'));
  assert.equal(d.querySelector('[data-settings-target="language"]').hidden,true);
  assert.equal(profileMore.textContent,'Impostazioni aggiuntive');
+ // Flush pending MutationObserver callbacks before destroying the simulated window.
+ await new Promise(resolve=>w.setTimeout(resolve,0));
  dom.window.close();
 });
 test('language code does not change global layout or call safety APIs',()=>{
