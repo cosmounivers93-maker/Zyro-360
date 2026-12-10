@@ -4,6 +4,13 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {createGoogleFlow,GOOGLE_CALLBACK} from '../google-auth-flow.mjs';
 const source=fs.readFileSync('server.mjs','utf8');
+// Exercise the real registration-IP gate, with a synthetic IP reader and database.
+function registrationGate(db){
+ const start=source.indexOf('function allowRegistrationIp(req,res){');
+ const end=source.indexOf('function notifyAdminUsers(){',start);
+ return new Function('db','visitorIp','console',source.slice(start,end)+';return allowRegistrationIp;')(db,req=>req.testIp===undefined?'192.0.2.10':req.testIp,{warn(){},info(){}});
+}
+
 test('Google remains disabled without configuration; PKCE, nonce, ticket isolation and replay prevention',async()=>{
  let time=Date.now(),enabled=false,nonce='',body;
  const config=()=>({enabled,clientId:'test.apps.googleusercontent.com',clientSecret:'test-only-not-real-secret'});
@@ -34,20 +41,23 @@ test('Google completion always checks PIN and never auto-links an existing email
  const start=source.indexOf("app.post('/api/auth/google/finish'"),end=source.indexOf("app.get('/api/account-pin/config'",start);
  let handler;
  const app={post(path,lim,fn){handler=fn}};
- const users={},db={users};
+ const users={},db={users,registrationIpBans:{}};
  let flow={mode:'access',status:'verified',identity:{sub:'g1',email:'test@example.com',name:'Test'}};
  let logged=null,notify=0;
  const reservedRegistrationEmail=new Function(source.slice(source.indexOf('function reservedRegistrationEmail('),source.indexOf('// Google login is deliberately disabled'))+';return reservedRegistrationEmail;')();
- const deps={reservedRegistrationEmail,app,limit:()=>{},googleFlow:{configured:()=>true,get:()=>flow,cancel:()=>{}},db,auth:()=>null,deletingAccounts:new Set(),pinCheck:(req,res,u,pin)=>pin==='4827',validPin:pin=>/^\d{4}$/.test(pin||''),setAccountPin:(u,pin)=>{u.pinHash='hashed:'+pin},save:()=>{},pushState:()=>{},auditLogin:()=>{},loginUser:(_,id)=>logged=id,notifyAdminUsers:()=>notify++,cleanText:(s,n)=>String(s||'').trim().slice(0,n),token:()=>crypto.randomUUID(),profileSlug:s=>s.toUpperCase(),passwordHash:()=> 'hashed',now:Date.now};
+ const deps={reservedRegistrationEmail,allowRegistrationIp:registrationGate(db),app,limit:()=>{},googleFlow:{configured:()=>true,get:()=>flow,cancel:()=>{}},db,auth:()=>null,deletingAccounts:new Set(),pinCheck:(req,res,u,pin)=>pin==='4827',validPin:pin=>/^\d{4}$/.test(pin||''),setAccountPin:(u,pin)=>{u.pinHash='hashed:'+pin},save:()=>{},pushState:()=>{},auditLogin:()=>{},loginUser:(_,id)=>logged=id,notifyAdminUsers:()=>notify++,cleanText:(s,n)=>String(s||'').trim().slice(0,n),token:()=>crypto.randomUUID(),profileSlug:s=>s.toUpperCase(),passwordHash:()=> 'hashed',now:Date.now};
  new Function(...Object.keys(deps),source.slice(start,end))(...Object.values(deps));
  const submit=body=>{let result;const res={code:200,status(c){this.code=c;return this},json(x){result=x;return this}};handler({body},res);return {code:res.code,result}};
  const base={ticket:'ticket',name:'Test',password:'long-password',passwordConfirm:'long-password'};
+ db.registrationIpBans['192.0.2.10']=true;
+ assert.equal(submit({...base,pin:'4827',pinConfirm:'4827'}).code,403);assert.equal(Object.keys(users).length,0);
+ delete db.registrationIpBans['192.0.2.10'];
  assert.equal(submit(base).code,400);assert.equal(logged,null);assert.equal(Object.keys(users).length,0);
  assert.equal(submit({...base,pin:'4827',pinConfirm:'1111'}).code,400);
  users.existing={id:'existing',email:'test@example.com'};
  assert.equal(submit({...base,pin:'4827',pinConfirm:'4827'}).code,409);assert.equal(logged,null);delete users.existing;
  assert.equal(submit({...base,pin:'4827',pinConfirm:'4827'}).result.ok,true);
- const id=logged;assert.ok(users[id].pinHash);assert.equal(users[id].firstRegistrationTourPending,true);
+ const id=logged;assert.ok(users[id].pinHash);assert.equal(users[id].registrationIp,'192.0.2.10');assert.equal(users[id].firstRegistrationTourPending,true);
  logged=null;submit({ticket:'ticket',pin:'0000'});assert.equal(logged,null);
  submit({ticket:'ticket',pin:'4827'});assert.equal(logged,id);assert.equal(notify,2);
 });
