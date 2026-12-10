@@ -4,7 +4,7 @@ export function validBattery(level){
  return Number.isInteger(level)&&level>=0&&level<=100;
 }
 export function batteryFor(owner,viewer,reading,canContact,now){
- if(!owner||!reading||!validBattery(reading.level)||now-reading.at>15*60000||now<reading.at)return null;
+ if(!owner||!reading||!validBattery(reading.level)||now-reading.at>10*60*60*1000||now<reading.at)return null;
  if(owner.id!==viewer&&(!owner.batterySharing?.enabled||!owner.batterySharing.recipients?.includes(viewer)||!canContact(owner.id,viewer)))return null;
  return {level:reading.level,charging:reading.charging===true,updatedAt:reading.at};
 }
