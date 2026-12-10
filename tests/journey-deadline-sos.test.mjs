@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {privateContactBlocked} from '../contact-profile-core.mjs';
 
 const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
 const client=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
@@ -20,7 +21,7 @@ function fixture({status='active',delay=60000,recipients=['friend','declined']}=
   responseBy:{friend:'accepted',declined:'declined'},dueAt:time+delay,status}},alerts:{},checkins:{}};
  let counter=0,saves=0;
  const env={
-  now:()=>time,db,
+  now:()=>time,db,privateContactBlocked,
   sharedCircle:(a,b)=>a==='owner'&&['friend','declined'].includes(b),
   journeyDecision:(j,id)=>j.responseBy?.[id]||'pending',
   currentAlert:(id)=>Object.values(db.alerts).find(a=>a.userId===id&&a.active)||null,
@@ -83,7 +84,7 @@ test('deadline is explicit and bounded, with consent-based GPS arrival enabled',
  assert.match(start,/!fcmReady&&!configuredPush/);
  assert.match(html,/type="datetime-local"/);
  assert.doesNotMatch(html,/id="journeyAuto"/);
- assert.match(client,/post\('\/api\/journey\/start',\{destination,recipients,destinationPoint:journeyTarget,\.\.\.\(dueAt===null\?\{\}:\{dueAt\}\)\}\)/);
+ assert.match(client,/post\('\/api\/journey\/start',\{destination,recipients,transportMode,destinationPoint:journeyTarget,\.\.\.\(dueAt===null\?\{\}:\{dueAt\}\)\}\)/);
 });
 
 test('confirming arrival closes only the SOS created by that same journey',async()=>{
@@ -91,12 +92,14 @@ test('confirming arrival closes only the SOS created by that same journey',async
  x.tick();await x.flush();
  const trip=x.db.journeys.owner,auto=x.db.alerts[trip.autoSosAlertId];
  assert.equal(auto.active,true);
+ x.db.alerts.manual={id:'manual',userId:'owner',kind:'sos',source:'manual',active:true,recipients:['friend']};
  const start=server.indexOf("app.post('/api/journey/end'");
  const end=server.indexOf("app.post('/api/checkin/start'",start);
  let handler=null;
  const ctx={
   app:{post(_path,_auth,callback){handler=callback;}},requireAuth(){},
-  db:x.db,now:()=>x.time,
+  db:x.db,now:()=>x.time,journeySamples2160:new Map(),
+  notifyJourneyProgress2116(j,owner,arrived){assert.equal(j.id,trip.id);assert.equal(owner.id,'owner');assert.equal(arrived,true);},
   alertAudience:a=>new Set([a.userId,...a.recipients]),
   connections:()=>[],sendSocket:()=>{},save:()=>{},refreshRelated:()=>{},
   journeyDecision:(j,id)=>j.responseBy[id]||'pending',
@@ -109,6 +112,7 @@ test('confirming arrival closes only the SOS created by that same journey',async
  assert.equal(result.ok,true);
  assert.equal(trip.status,'arrived');
  assert.equal(auto.active,false);
+ assert.equal(x.db.alerts.manual.active,true);
  assert.equal(trip.autoSosPushStatus,'provider-accepted');
 });
 
@@ -116,16 +120,17 @@ test('Accompagnami accepts deadlines months and years ahead; rejects invalid and
  const source=server.slice(server.indexOf("app.post('/api/journey/start'"),server.indexOf("app.post('/api/journey/respond'"));
  const time=Date.UTC(2026,11,2,21,0);
  let handler=null;
- const db={journeys:{}};
+ const db={journeys:{},users:{friend:{id:'friend'}}};
  const ctx={app:{post(_path,_auth,_limit,cb){handler=cb;}},requireAuth(){},limit(){},db,
  now:()=>time,familyActive:()=>true,journeyAudience:()=>['friend'],cleanText:v=>v,
+ privateContactBlocked,chatAccess:()=>({key:'direct:owner:friend'}),journeyModes2159:new Set(['foot','car','bike','bus','train','plane']),connections:()=>[],sendSocket(){},
  currentAlert:()=>null,storageKind:'postgres',fcmReady:true,configuredPush:true,
  process:{env:{ZYRO_JOURNEY_SOS_ALWAYS_ON:'true'}},validCoords:p=>p,token:()=>'trip',
  save(){},refreshRelated(){},sendEventPush:async()=>{},publicJourney:j=>j};
  vm.runInNewContext(source,ctx);
  function request(dueAt){
   db.journeys={};let result,code=200;
-  handler({user:{id:'owner',name:'Owner',sharing:true},body:{destination:'Casa',recipients:['friend'],dueAt}},
+  handler({user:{id:'owner',name:'Owner',sharing:true},body:{destination:'Casa',recipients:['friend'],destinationPoint:{lat:45.4,lon:9.1},dueAt}},
    {status(v){code=v;return this;},json(v){result=v;return this;}});
   return {code,result};
  }

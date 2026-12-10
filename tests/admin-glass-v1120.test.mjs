@@ -15,8 +15,9 @@ test('admin visual skin only touches server-authorized roles and admin drawer',(
  assert.ok(css.includes('#profileSettingsDrawer[data-section="admin"]'));
  for(const path of ['public/index.html','public/app-2-22-1086/index.html']){
   const html=readFileSync(path,'utf8');
-  assert.ok(html.includes('/zyro-admin-glass-v1120.css?v=1120.3'));
-  assert.ok(html.includes('222.1120-admin-archive'));
+  assert.ok(html.includes('/zyro-admin-glass-v1120.css?v='+ (path==='public/index.html'?'2163':'2048')));
+  assert.match(html,/\/zyro-moderation-v1\.js\?v=2101/);
+  assert.match(html,/id="adminArchiveAll"/);
  }
 });
 

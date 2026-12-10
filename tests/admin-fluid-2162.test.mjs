@@ -32,13 +32,16 @@ test('both buttons stay visible and enable according to the actual block status'
  u.registrationIp=null;u.lastLoginIp=null;
  assert.deepEqual(Array.from(context.creatorIpChoices2163(u,false)),['8.8.8.8','8.8.4.4']);
 });
-test('IP comparisons use index, exclude self and deduplicate',()=>{
- const start=server.indexOf(' const users=Object.values(db.users).map(adminUser);');
+test('IP comparisons use index, exclude self and deduplicate',async()=>{
+ const start=server.indexOf(' const users=await ownerNetworkAreas(Object.values(db.users).map(adminUser),isOwner(req.user)===true);');
  const end=server.indexOf(',reports:db.userReports',start);
  assert.ok(start>=0&&end>start);
  const users=[{id:'a',registrationIp:'8.8.8.8'},{id:'b',registrationIp:'8.8.8.8',lastLoginIp:'8.8.8.8',bannedAt:1},{id:'c',lastLoginIp:'8.8.8.8',bannedAt:1},{id:'d',registrationIp:'8.8.4.4'}];
  let output;
- vm.runInNewContext(server.slice(start,end)+'});',{db:{users},adminUser:x=>x,res:{json:x=>output=x}});
+ const req={user:{id:'owner'}};
+ let ownerFlag;
+ await vm.runInNewContext('(async()=>{'+server.slice(start,end)+'});})()',{db:{users},adminUser:x=>x,req,isOwner:u=>u===req.user,ownerNetworkAreas:async(rows,owner)=>{ownerFlag=owner;return rows;},res:{json:x=>output=x}});
+ assert.equal(ownerFlag,true);
  assert.deepEqual(Array.from(output.users.find(x=>x.id==='a').sameIpBannedAccounts),['b','c']);
  assert.deepEqual(Array.from(output.users.find(x=>x.id==='b').sameIpBannedAccounts),['c']);
  assert.equal(output.users.find(x=>x.id==='d').sameIpBannedAccounts.length,0);

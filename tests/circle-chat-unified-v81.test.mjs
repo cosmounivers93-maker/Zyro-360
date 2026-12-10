@@ -16,8 +16,8 @@ const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
 const server=readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
 
 test('Chat creates no second group: Circles manages creation and Chat shows both room types',()=>{
- assert.match(html,/id="chatManageCirclesButton"/);
- assert.match(ui,/chatManageCirclesButton'\)\.addEventListener\('click',\(\)=>showView\('circles'\)/);
+ assert.match(html,/id="chatManageCircles"/);
+ assert.match(ui,/chatManageCircles'\)\?\.addEventListener\('click',\(\)=>showView\('circles'\)/);
  assert.doesNotMatch(html,/id="chatGroupCreateForm"|id="chatGroupJoinForm"|id="chatGroupCreateOpen"|id="chatGroupJoinOpen"/);
  assert.match(ui,/data-chatdirect/);
  assert.match(ui,/data-chatcircle/);
@@ -29,7 +29,7 @@ test('Chat creates no second group: Circles manages creation and Chat shows both
  assert.match(ui,/void refresh\(\)\.catch/);
  assert.match(ui,/refreshChatDirectory\(\)/);
  assert.match(ui,/circle\?\.kind==='chat'&&circle\?\.mine/);
- assert.match(html,/app\.js\?v=\d+(?:\.\d+)?/);
+ assert.match(html,/app\.js\?v=zyro-find-chat-2175/);
  assert.match(server,/app\.post\('\/api\/circles', requireAuth/);
  assert.match(server,/function chatSummaryFor\(userId\)/);
 });

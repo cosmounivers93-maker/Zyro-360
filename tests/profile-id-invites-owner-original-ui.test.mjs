@@ -212,6 +212,12 @@ test('End-to-end: ID requests, sender privacy, decline/block, consent, chat, own
    assert.equal(reopened.status,'in_review');assert.ok(!reopened.adminArchivedAt);
    assert.equal((await archive('report',reportId,true,bob)).status,200);
    assert.equal((await request('POST','/api/reports/reply',{reportId,body:'Nuovo chiarimento'},aliceLogin.cookie)).status,200);
+   const archivedReply=(await getUsers(owner)).reports.find(r=>r.id===reportId);
+   assert.equal(archivedReply.status,'reviewed');assert.ok(archivedReply.adminArchivedAt);
+   const mine=await request('GET','/api/reports/mine',null,aliceLogin.cookie);
+   assert.equal(mine.status,200);
+   assert.ok(mine.body.reports.find(r=>r.id===reportId).messages.some(m=>m.from==='me'&&m.body==='Nuovo chiarimento'));
+   assert.equal((await archive('report',reportId,false,owner)).status,200);
    reopened=(await getUsers(owner)).reports.find(r=>r.id===reportId);
    assert.equal(reopened.status,'in_review');assert.ok(!reopened.adminArchivedAt);
    assert.equal((await request('POST','/api/admin/archive',{kind:'report',all:true,archived:true},bob)).status,200);

@@ -30,7 +30,8 @@ test('SOS rapido: opt-in, pulsante tendina, nessun triplo tocco in guida',()=>{
   assert.match(ui,/zyroQuickSOSEnabled\(\)/);
   assert.match(ui,/if\(!zyroQuickSOSEnabled\(\)\)/);
   assert.match(ui,/startSOS\(\{quick:true\}\)/);
-  assert.match(ui,/optedIn&&!quick\?acquireSOSEmergencyAudio\(\):null/);
+  assert.match(ui,/const mayCapture=optedIn&&!quick/);
+  assert.match(ui,/const preparedAudio=mayCapture\?acquireSOSEmergencyAudio\(\):null/);
 });
 
 test('SOS rapido: server checks subscription and recipients, never grants on client alone',()=>{
@@ -39,6 +40,6 @@ test('SOS rapido: server checks subscription and recipients, never grants on cli
   assert.match(server,/app\.post\('\/api\/sos\/start', requireAuth/);
   assert.match(server,/if \(!premiumActive\(req\.user\)\) return res\.status\(402\)/);
   assert.match(server,/if\(!recipients\.length&&!alert\)return res\.status\(400\)/);
-  assert.match(html,/app\.js\?v=\d+(?:\.\d+)?/);
-  assert.match(ui,/sw\.js\?v=187-home-final/);
+  assert.match(html,/app\.js\?v=zyro-find-chat-2175/);
+  assert.match(ui,/sw\.js\?v=zyro-find-chat-2175/);
 });

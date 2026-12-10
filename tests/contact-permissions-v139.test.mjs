@@ -44,10 +44,12 @@ test('microphone access is gated by owner consent, selected recipient and Family
  assert.match(source,/hasAudio:Boolean\(a\.hasAudio\) && \(a\.userId===id \|\| sosAudioAccessFor/);
 });
 test('remote ring and lock actions require distinct authorization',()=>{
- assert.match(source,/function remoteAccessFor\(owner,id\)/);
- assert.match(source,/remoteAccessFor\(owner,req\.user\.id\)\[action\]/);
- assert.match(source,/remoteAccessFor\(req\.user,command\.by\)\[command\.action\]/);
- assert.match(source,/remoteActionsAuthorized:a\.kind==='pickpocket'/);
+ assert.match(source,/function remoteAccessFor\(owner,id,alert\)/);
+ assert.match(source,/remoteAccessFor\(owner,req\.user\.id,alert\)\[action\]/);
+ assert.match(source,/remoteAccessFor\(req\.user,command\.by,alert\)\[command\.action\]/);
+ assert.match(source,/remoteActions:remoteAccessFor\(db\.users\[a\.userId\],id,a\)/);
+ assert.match(source,/remoteActionsAuthorized:Object\.values\(remoteAccessFor\(db\.users\[a\.userId\],id,a\)\)\.some\(Boolean\)/);
+ assert.match(source,/advancedTheftAccess\(owner,id,alert,Boolean\(owner&&sharedCircle\(owner.id,id\)\),Boolean\(owner&&familyActive\(owner\)\)\)/);
 });
 test('profile permission page retains five toggles with one explicit SOS microphone consent',()=>{
  for(const t of ['Può vedere il mio GPS','Riceve i miei SOS',
