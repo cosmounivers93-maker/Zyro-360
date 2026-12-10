@@ -45,10 +45,16 @@ test('Chromium: real web and Android shells preserve menu, nav, map and avatar e
     menu.querySelector('[data-settings-target="language"]').click();
     const result=[];
     const {translate}=await import('/i18n/labels.mjs');
+    const pickArm=d.getElementById('pickArm'),pickStatus=d.getElementById('pickStatus');
+    pickArm.textContent=instance.display('pick.disable','Disattiva Pick Pocket','pickArm');
+    pickStatus.textContent=instance.display('pick.background','Protezione attiva anche in background e a schermo spento. Monitoraggio Android in esecuzione.','pickStatus');
+    pickArm.disabled=true;
+
     for(const [code,expected] of [['en','Circles'],['es','Círculos'],['fr','Cercles'],['it','Cerchie']]){
      host.querySelector('[data-language="'+code+'"]').click();help.click();
      result.push({
       sections:['#circlesView .page-heading h1','#pickPanel .zyro-heading-copy h2','#journeyArrived','#checkinStart','[data-chat-filter="direct"]','#settingsView .profile-heading h1','#avatarRemove'].map((selector,i)=>({actual:d.querySelector(selector)?.firstChild?.data?.trim(),expected:translate(['circles.heading','pick.heading','journey.arrived','checkin.start','chat.direct','profile.heading','profile.remove'][i],code)})),
+      dynamicIntact:pickArm.textContent===translate('pick.disable',code)&&pickStatus.textContent===translate('pick.background',code)&&pickArm.disabled===true&&instance.display('toast.sos.ended','Allarme SOS terminato.')===translate('toast.sos.ended',code)&&instance.display('toast.sos.ended','unexpected')==='unexpected',
       stateIntact:sensitivity.value==='ultra'&&nameField.value==='Cerchie'&&profileName.textContent==='Lingua'&&chatTitle.textContent==='Modalità',
       code,nav:nav.querySelector('[data-view="circles"] > span:last-child').textContent,expected,
       selected:host.querySelector('[data-language="'+code+'"]').getAttribute('aria-pressed'),
@@ -56,10 +62,10 @@ test('Chromium: real web and Android shells preserve menu, nav, map and avatar e
      });
     }
     host.querySelector('[data-language="en"]').click();account={id:'other',isOwner:false};instance.sync();
-    return {result,opens,helpClicks,removed:!menu.querySelector('[data-settings-target="language"]')&&!host.querySelector('[data-pane="language"]'),restored:nav.querySelector('[data-view="circles"] > span:last-child').textContent};
+    return {result,opens,helpClicks,removed:!menu.querySelector('[data-settings-target="language"]')&&!host.querySelector('[data-pane="language"]'),dynamicRestored:pickArm.textContent==='Disattiva Pick Pocket',restored:nav.querySelector('[data-view="circles"] > span:last-child').textContent};
    });
-   for(const row of report.result){assert.equal(row.nav,row.expected);assert.equal(row.selected,'true');assert.equal(row.intact,true);assert.equal(row.stateIntact,true);for(const section of row.sections)assert.equal(section.actual,section.expected);}
-   assert.equal(report.opens,1);assert.equal(report.helpClicks,4);assert.equal(report.removed,true);assert.equal(report.restored,'Cerchie');
+   for(const row of report.result){assert.equal(row.nav,row.expected);assert.equal(row.selected,'true');assert.equal(row.intact,true);assert.equal(row.stateIntact,true);assert.equal(row.dynamicIntact,true);for(const section of row.sections)assert.equal(section.actual,section.expected);}
+   assert.equal(report.opens,1);assert.equal(report.helpClicks,4);assert.equal(report.removed,true);assert.equal(report.restored,'Cerchie');assert.equal(report.dynamicRestored,true);
    await page.close();
   }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
