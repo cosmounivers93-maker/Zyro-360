@@ -543,7 +543,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
 <div id="appScreen" class="app-shell hidden">
   <header class="topbar">
     <div class="brand zyro-neon-wordmark" aria-label="ZYRO 360"><span class="zyro-brand-title">ZYRO <b>360</b></span></div>
-    <div class="connection-pill" role="status" aria-live="polite" aria-label="Stato connessione Zyro 360"><span id="connectionDot" class="connection-dot" aria-hidden="true"></span><span id="connectionText" data-zyro-i18n="copy219">Connessione...</span></div>
+    <div class="connection-pill" role="status" aria-live="polite" aria-label="Stato connessione Zyro 360"><span id="connectionDot" class="connection-dot" aria-hidden="true"></span><span id="connectionText">Connessione...</span></div>
   </header>
   <main class="container">
     <section id="homeView" class="view home-map-view">
@@ -552,8 +552,8 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
           <div id="zyroVectorMap" class="zyro-vector-map" aria-label="Cartografia mondiale interattiva di ZYRO 360"></div>
           <div id="mapZoomControls" class="map-zoom-controls" aria-label="Controlli mappa"><button type="button" id="mapZoomIn" title="Ingrandisci la mappa" aria-label="Ingrandisci" data-zyro-i18n-aria-label="copy099" data-zyro-i18n-title="copy097">+</button><button type="button" id="mapZoomOut" title="Riduci la mappa" aria-label="Riduci" data-zyro-i18n-aria-label="copy100" data-zyro-i18n-title="copy098">−</button></div>
           <div class="zyro-atlas-legend" aria-label="Legenda GPS, cerchia e SOS"><span><i class="atlas-key-you"></i> Tu</span><span><i class="atlas-key-circle"></i> Cerchia</span><span><i class="atlas-key-sos"></i> SOS</span></div>
-          <div id="mapStatus" class="map-status" role="status" aria-live="polite" data-zyro-i18n="copy280">Mappa pronta. Attiva la posizione per vedere il tuo punto.</div>
-          <div id="mapUnavailable" class="map-unavailable hidden" role="alert"><strong data-zyro-i18n="copy281">Cartografia non disponibile</strong><span id="mapFailureText" data-zyro-i18n="copy282">Impossibile caricare la cartografia. Controlla Internet e riprova.</span><div class="map-recovery-actions"><button type="button" id="mapRetry" data-zyro-i18n="copy283">Riprova</button><a id="mapOpenGoogle" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Apri OpenStreetMap</a></div></div>
+          <div id="mapStatus" class="map-status" role="status" aria-live="polite">Mappa pronta. Attiva la posizione per vedere il tuo punto.</div>
+          <div id="mapUnavailable" class="map-unavailable hidden" role="alert"><strong data-zyro-i18n="copy281">Cartografia non disponibile</strong><span id="mapFailureText">Impossibile caricare la cartografia. Controlla Internet e riprova.</span><div class="map-recovery-actions"><button type="button" id="mapRetry" data-zyro-i18n="copy283">Riprova</button><a id="mapOpenGoogle" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Apri OpenStreetMap</a></div></div>
           <div id="mapAttribution" class="map-attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a id="mapSourceCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Dati OpenStreetMap</a></div>
         </div>
         <!-- V33: avviso SOS audio visibile anche sulla mappa, solo per destinatari autorizzati. -->
@@ -578,9 +578,9 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
           </button>
         </div>
         <div class="zyro-sos-status" id="sosCard" role="status" aria-live="polite">
-          <div class="zyro-sos-status-header"><span class="pulse-dot"></span><strong id="sosTitle" data-zyro-i18n="copy284">SOS attivo</strong></div>
-          <p id="sosDescription" data-zyro-i18n="copy285">Avviso inviato ai contatti selezionati</p>
-          <div id="sosActiveActions" class="hidden"><span class="sos-live"><span class="pulse-dot"></span> SOS IN CORSO</span><p id="sosAudioState" class="zyro-sos-audio-state" role="status" aria-live="polite" data-zyro-i18n="copy286">Audio SOS: non attivo</p><div class="sos-actions"><button id="stopSOS" class="light-button outline" type="button" data-zyro-i18n="copy107">Termina SOS</button></div><a class="zyro-sos-quick-call" href="tel:112" data-zyro-i18n="copy287">Chiama 112 in emergenza reale</a></div>
+          <div class="zyro-sos-status-header"><span class="pulse-dot"></span><strong id="sosTitle">SOS attivo</strong></div>
+          <p id="sosDescription">Avviso inviato ai contatti selezionati</p>
+          <div id="sosActiveActions" class="hidden"><span class="sos-live"><span class="pulse-dot"></span> SOS IN CORSO</span><p id="sosAudioState" class="zyro-sos-audio-state" role="status" aria-live="polite">Audio SOS: non attivo</p><div class="sos-actions"><button id="stopSOS" class="light-button outline" type="button" data-zyro-i18n="copy107">Termina SOS</button></div><a class="zyro-sos-quick-call" href="tel:112" data-zyro-i18n="copy287">Chiama 112 in emergenza reale</a></div>
           <div id="sosInactiveNote" class="hidden" data-zyro-i18n="copy288">La condivisione GPS è indipendente dall'SOS.</div>
         </div>
       </section>
@@ -631,7 +631,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
   </form>
   <small id="zyroGroupCodePrivacy" class="zyro-group-code-privacy">Entrando accetti di far parte della cerchia. La tua posizione non viene condivisa automaticamente: gestisci GPS e permessi per ogni contatto.</small>
   <div id="zyroGroupCodeIssued" class="zyro-group-code-result" role="status" aria-live="polite" hidden>
-    <strong id="zyroGroupCodeIssuedName" data-zyro-i18n="copy292">Codice di gruppo</strong>
+    <strong id="zyroGroupCodeIssuedName">Codice di gruppo</strong>
     <span class="zyro-group-code-caption" data-zyro-i18n="copy293">CODICE DELLA CERCHIA · PIÙ PERSONE · 24 ORE</span>
     <code id="zyroGroupCodeIssuedValue" aria-label="Codice della cerchia"></code>
     <div class="zyro-group-code-actions">
@@ -659,7 +659,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
         <div class="stat-card"><span class="stat-icon mint">◎</span><div><strong id="totalMembers">0</strong><small data-zyro-i18n="copy066">Persone fidate</small></div></div>
         <div class="stat-card"><span class="stat-icon violet">◈</span><div><strong id="totalCircles">0</strong><small data-zyro-i18n="copy053">Le tue cerchie</small></div></div>
       </div>
-      <section class="circle-location-status panel"><div class="panel-title"><span class="panel-icon">⌖</span><div><h2 data-zyro-i18n="copy067">La mia posizione</h2><p id="myLocationText" data-zyro-i18n="copy297">Condivisione disattivata</p></div></div></section>
+      <section class="circle-location-status panel"><div class="panel-title"><span class="panel-icon">⌖</span><div><h2 data-zyro-i18n="copy067">La mia posizione</h2><p id="myLocationText">Condivisione disattivata</p></div></div></section>
       <header class="zyro-modes-group-title"><span aria-hidden="true">01</span><div><h2 data-zyro-i18n="copy068">Emergenza e antifurto</h2><p data-zyro-i18n="copy298">Le protezioni più importanti, sempre a portata di mano.</p></div></header>
       <section id="sosRecipientsPanel" class="panel sos-recipient-panel" aria-labelledby="sosRecipientTitle">
         <div class="panel-title zyro-heading-v55"><span class="panel-icon">🆘</span><div class="zyro-heading-copy"><p class="eyebrow muted sos-kicker" data-zyro-i18n="copy299">AVVISO D'EMERGENZA</p><h2 id="sosRecipientTitle" data-zyro-i18n="copy132">Destinatari SOS</h2></div><p class="zyro-heading-description">Prepara la lista dei destinatari. L’invio SOS rapido richiede l’abbonamento unico ZYRO 360 attivo; il GPS può essere condiviso solo con i destinatari durante l’allarme.</p></div>
@@ -693,12 +693,12 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
               <span class="zyro-native-monitor-icon" aria-hidden="true">◉</span>
               <div><strong data-zyro-i18n="copy300">Monitoraggio Android</strong><small data-zyro-i18n="copy301">Stato reale del GPS e dei sensori in background</small></div>
             </div>
-            <p id="zyroNativeMonitorText" role="status" aria-live="polite" data-zyro-i18n="copy302">Controlla se Android ha avviato il servizio.</p>
+            <p id="zyroNativeMonitorText" role="status" aria-live="polite">Controlla se Android ha avviato il servizio.</p>
             <button type="button" id="zyroNativeCheck" class="zyro-native-check" data-zyro-i18n="copy164">Verifica servizio Android</button>
             <button type="button" id="zyroNativeBattery" class="zyro-native-battery" data-zyro-i18n="copy165">Impostazioni batteria del telefono</button>
             <p class="zyro-native-monitor-note" data-zyro-i18n="copy166">Con lo schermo spento il servizio può essere limitato da Android. Lo stato verrà aggiornato quando riapri Zyro 360.</p>
           </section>
-          <button id="pickArm" type="button" class="btn btn-dark btn-wide" data-zyro-i18n="copy146">Attiva Pick Pocket</button>
+          <button id="pickArm" type="button" class="btn btn-dark btn-wide">Attiva Pick Pocket</button>
           <button id="pickTest" type="button" class="pick-test" data-zyro-i18n="copy148">Ascolta la sirena</button>
         </div>
         <details id="zyroPickOptions" class="zyro-mode-details">
@@ -722,7 +722,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
       <section class="zyro-v15-panel" id="journeyPanel">
         <div class="zyro-v15-heading zyro-heading-v55"><span class="zyro-v15-symbol">↗</span><div class="zyro-heading-copy"><p class="eyebrow muted" data-zyro-i18n="copy167">VIAGGIA CON PIÙ TRANQUILLITÀ</p><h2 data-zyro-i18n="copy061">Accompagnami</h2></div><p class="zyro-heading-description">Invia una richiesta in chat. Quando almeno un contatto accetta, avvia Accompagnami. Puoi confermare l’arrivo o annullare in qualsiasi momento.</p></div>
         <div id="journeyActive" class="hidden zyro-v15-active zyro-journey-active-card" aria-live="polite">
-          <strong id="journeyStatus" data-zyro-i18n="copy304">Percorso in corso</strong>
+          <strong id="journeyStatus">Percorso in corso</strong>
           <p id="journeyDetail"></p>
           <div class="zyro-v15-actions">
             <button id="journeyActivate2115" type="button" class="zyro-v15-primary" hidden data-zyro-i18n="copy168">Avvia accompagnami</button><button id="journeyArrived" type="button" class="zyro-v15-primary" data-zyro-i18n="copy169">Destinazione raggiunta</button>
@@ -741,12 +741,12 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
               <label class="zyro-v15-field">Città<input id="journeyCity" maxlength="90" placeholder="Es. Torino" autocomplete="address-level2"></label>
               <label class="zyro-v15-field">CAP<input id="journeyPostal" maxlength="10" inputmode="text" placeholder="Es. 10100" autocomplete="postal-code"></label>
             </div>
-            <div class="journey2115-pair"><button id="journeyFindAddress" type="button" class="zyro-v15-secondary" data-zyro-i18n="copy178">Cerca percorso</button><button id="journeyConfirmAddress2115" type="button" class="zyro-v15-primary" disabled data-zyro-i18n="copy179">Conferma percorso</button></div>
+            <div class="journey2115-pair"><button id="journeyFindAddress" type="button" class="zyro-v15-secondary">Cerca percorso</button><button id="journeyConfirmAddress2115" type="button" class="zyro-v15-primary" disabled data-zyro-i18n="copy179">Conferma percorso</button></div>
             <div id="journeyAddressResults" hidden aria-live="polite"></div>
-            <div class="journey2115-pair"><button id="journeyUseCurrent2109" type="button" class="zyro-v15-secondary" data-zyro-i18n="copy180">Usa posizione attuale</button><button id="journeyConfirmGps2115" type="button" class="zyro-v15-primary" disabled data-zyro-i18n="copy181">Conferma posizione attuale</button></div>
-            <button id="journeyViewMap" type="button" class="zyro-v15-secondary" hidden disabled data-zyro-i18n="copy182">Verifica sulla mappa</button>
+            <div class="journey2115-pair"><button id="journeyUseCurrent2109" type="button" class="zyro-v15-secondary">Usa posizione attuale</button><button id="journeyConfirmGps2115" type="button" class="zyro-v15-primary" disabled data-zyro-i18n="copy181">Conferma posizione attuale</button></div>
+            <button id="journeyViewMap" type="button" class="zyro-v15-secondary" hidden disabled>Verifica sulla mappa</button>
             <button id="journeySetTarget" type="button" class="zyro-v15-secondary" hidden data-zyro-i18n="copy183">Scegli manualmente sulla mappa</button>
-            <span id="journeyTargetInfo" role="status" data-zyro-i18n="copy305">Nessuna destinazione confermata</span>
+            <span id="journeyTargetInfo" role="status">Nessuna destinazione confermata</span>
             <p class="zyro-journey-provider-note">La ricerca invia l'indirizzo inserito al fornitore di geocodifica. Dati cartografici © OpenStreetMap contributors.</p>
           </div>
           <input id="journeyDestination" type="hidden" maxlength="70">
@@ -777,7 +777,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
           <button id="checkinStart" type="button" class="zyro-v15-primary" data-zyro-i18n="copy198">Imposta check-in</button>
         </div>
         </details>
-        <div id="checkinActive" class="hidden zyro-v15-active"><strong id="checkinStatus" data-zyro-i18n="copy200">Check-in in corso</strong><p id="checkinDetail"></p><div class="zyro-v15-actions"><button id="checkinConfirm" type="button" class="zyro-v15-primary" data-zyro-i18n="copy199">✓ Tutto bene</button><button id="checkinCancel" type="button" class="zyro-v15-secondary" data-zyro-i18n="copy170">Annulla</button></div></div>
+        <div id="checkinActive" class="hidden zyro-v15-active"><strong id="checkinStatus">Check-in in corso</strong><p id="checkinDetail"></p><div class="zyro-v15-actions"><button id="checkinConfirm" type="button" class="zyro-v15-primary" data-zyro-i18n="copy199">✓ Tutto bene</button><button id="checkinCancel" type="button" class="zyro-v15-secondary" data-zyro-i18n="copy170">Annulla</button></div></div>
         <div id="checkinContactsStatus" class="zyro-v15-feed"></div>
         
       </section>
@@ -806,7 +806,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
             <button type="button" class="zyro-plan-soon" data-billing-open disabled>Apri Google Play · piano unico 2,99 €/mese</button>
           </article>
         </div>
-        <p id="premiumStatus" class="zyro-v15-status" role="status" aria-live="polite" data-zyro-i18n="copy320">Verifica del tuo piano…</p>
+        <p id="premiumStatus" class="zyro-v15-status" role="status" aria-live="polite">Verifica del tuo piano…</p>
         <button id="premiumDetails" type="button" class="zyro-plan-info" aria-expanded="false" aria-controls="zyroPlanHelp">Informazioni sul piano unico <span aria-hidden="true">＋</span></button>
         <div id="zyroPlanHelp" class="zyro-plan-help" hidden>Un solo abbonamento ZYRO 360 da 2,99 €/mese comprende SOS manuale, rapido, Shake e Back Tap sui dispositivi compatibili, navigazione SOS, audio SOS con consenso, Pick Pocket e protezione avanzata, controlli remoti autorizzati, Accompagnami, Check-in e I miei luoghi. Le modalità richiedono le autorizzazioni e le condizioni di funzionamento previste. Gli acquisti vengono gestiti da Google Play nell’app Android. Il piano si rinnova automaticamente salvo disdetta da Google Play; puoi gestirlo o annullarlo dalle impostazioni di Google Play. L’audio SOS richiede un abbonamento attivo, il tuo consenso e il permesso microfono. La disponibilità dell’indirizzo dipende dal GPS e dalla cartografia.</div>
         </details>
@@ -828,7 +828,7 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
         <div id="chatRooms" class="chat-rooms" aria-live="polite"></div>
         <div class="chat-private-footnote"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-2.1A4.9 4.9 0 0 1 8.4 12h1.2a4.9 4.9 0 0 1 4.9 4.9V19H3.5Z"/><path d="M16 5a3 3 0 0 1 0 6M18 13c2.1.5 3 1.9 3 4v2h-4"/></svg><span data-zyro-i18n="copy321">Le tue chat private e di gruppo, sempre qui.</span></div>
       </section>
-      <div id="chatConversation" class="panel chat-conversation hidden" role="dialog" aria-modal="true" aria-label="Conversazione"><div class="chat-header"><div><strong id="chatTitle" data-zyro-i18n="copy322">Conversazione</strong><small id="chatSubtitle" data-zyro-i18n="copy323">Solo membri autorizzati</small></div><button type="button" id="chatGroupInviteButton" class="zyro-group-header-btn hidden" aria-label="Genera invito per il gruppo" data-zyro-i18n="copy324">＋ Invita</button><button type="button" id="chatClose" class="chat-close" aria-label="Torna alle conversazioni">←</button></div><div id="chatGroupInviteResult" class="zyro-group-code" hidden><small data-zyro-i18n="copy325">CODICE GRUPPO · PIÙ PERSONE · 24 ORE</small><code id="chatGroupInviteCode" aria-label="Codice del gruppo"></code><div class="zyro-group-code-actions"><button type="button" id="chatGroupCopy" data-zyro-i18n="copy326">Copia</button><button type="button" id="chatGroupShare" data-zyro-i18n="copy295">Condividi</button></div><small>Rigenerando il codice, quello precedente non sarà più valido.</small></div><div id="chatMessages" class="chat-messages" role="log" aria-live="polite"></div><div class="quick-messages"><button type="button" data-quick="Sono arrivato/a ✅">✅ Sono arrivato</button><button type="button" data-quick="Sto tornando a casa 🏠">🏠 Sto tornando</button><button type="button" data-quick="Tutto bene ❤️">❤️ Tutto bene</button><button type="button" data-quick="Puoi chiamarmi appena puoi? 📞">📞 Chiamami</button></div><form id="chatForm" class="chat-compose"><input id="chatText" type="text" enterkeyhint="send" maxlength="1200" autocomplete="off" placeholder="Scrivi un messaggio…" aria-label="Messaggio"><label class="chat-photo-label" title="Invia una foto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 3.2-3.2L21 18"/></svg><input id="chatPhoto" type="file" accept="image/*"></label><button class="btn btn-primary" id="chatSend" type="submit" data-zyro-i18n="copy092">Invia</button></form><div id="chatPendingPhoto" class="setting-description"></div></div>
+      <div id="chatConversation" class="panel chat-conversation hidden" role="dialog" aria-modal="true" aria-label="Conversazione"><div class="chat-header"><div><strong id="chatTitle">Conversazione</strong><small id="chatSubtitle">Solo membri autorizzati</small></div><button type="button" id="chatGroupInviteButton" class="zyro-group-header-btn hidden" aria-label="Genera invito per il gruppo" data-zyro-i18n="copy324">＋ Invita</button><button type="button" id="chatClose" class="chat-close" aria-label="Torna alle conversazioni">←</button></div><div id="chatGroupInviteResult" class="zyro-group-code" hidden><small data-zyro-i18n="copy325">CODICE GRUPPO · PIÙ PERSONE · 24 ORE</small><code id="chatGroupInviteCode" aria-label="Codice del gruppo"></code><div class="zyro-group-code-actions"><button type="button" id="chatGroupCopy" data-zyro-i18n="copy326">Copia</button><button type="button" id="chatGroupShare" data-zyro-i18n="copy295">Condividi</button></div><small>Rigenerando il codice, quello precedente non sarà più valido.</small></div><div id="chatMessages" class="chat-messages" role="log" aria-live="polite"></div><div class="quick-messages"><button type="button" data-quick="Sono arrivato/a ✅">✅ Sono arrivato</button><button type="button" data-quick="Sto tornando a casa 🏠">🏠 Sto tornando</button><button type="button" data-quick="Tutto bene ❤️">❤️ Tutto bene</button><button type="button" data-quick="Puoi chiamarmi appena puoi? 📞">📞 Chiamami</button></div><form id="chatForm" class="chat-compose"><input id="chatText" type="text" enterkeyhint="send" maxlength="1200" autocomplete="off" placeholder="Scrivi un messaggio…" aria-label="Messaggio"><label class="chat-photo-label" title="Invia una foto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 3.2-3.2L21 18"/></svg><input id="chatPhoto" type="file" accept="image/*"></label><button class="btn btn-primary" id="chatSend" type="submit" data-zyro-i18n="copy092">Invia</button></form><div id="chatPendingPhoto" class="setting-description"></div></div>
       <p class="small-disclaimer chat-security-note" data-zyro-i18n="copy127">Chat riservata ai partecipanti.</p>
     </section>
 
@@ -839,18 +839,18 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
       <section class="profile-identity-card">
         <div class="profile-orbit" aria-hidden="true"></div>
         <div class="profile-avatar-wrap"><div class="profile-avatar" id="profileAvatar">S</div><label class="profile-avatar-camera" title="Cambia foto dalla galleria" for="avatarGallery" aria-label="Cambia la tua foto profilo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.6-2h5.8l1.6 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.3"/></svg></label></div>
-        <div class="profile-id-copy"><span class="profile-id-caption">ACCOUNT PERSONALE <span class="verified-dot">✓</span></span><strong id="profileName">Utente</strong><p id="profileEmail">email</p><span id="profileAccessLabel" class="zyro-profile-access-label" data-zyro-i18n="copy331">Account personale</span></div>
+        <div class="profile-id-copy"><span class="profile-id-caption">ACCOUNT PERSONALE <span class="verified-dot">✓</span></span><strong id="profileName">Utente</strong><p id="profileEmail">email</p><span id="profileAccessLabel" class="zyro-profile-access-label">Account personale</span></div>
       </section>
-      <p id="profileStorageStatus" class="setting-description" role="status" aria-live="polite" style="margin:10px 0 14px;padding:11px 14px;border:1px solid #acd9d2;border-radius:14px" data-zyro-i18n="copy332">Verifica salvataggio del profilo…</p>
+      <p id="profileStorageStatus" class="setting-description" role="status" aria-live="polite" style="margin:10px 0 14px;padding:11px 14px;border:1px solid #acd9d2;border-radius:14px">Verifica salvataggio del profilo…</p>
       <section class="profile-photo-editor">
         <div class="profile-photo-heading"><span class="profile-photo-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.6-2h5.8l1.6 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.3"/></svg></span><div><h2 data-zyro-i18n="copy085">La tua immagine</h2><p data-zyro-i18n="copy333">Un volto familiare per chi fa parte della tua cerchia.</p></div></div>
         <div class="profile-photo-actions">
           <label class="profile-action gallery-action"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 3.2-3.2L21 18"/></svg><span><b data-zyro-i18n="copy334">Scegli dalla galleria</b><small data-zyro-i18n="copy335">Le tue foto preferite</small></span><span class="profile-chevron"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span><input id="avatarGallery" type="file" accept="image/*"></label>
         </div>
-        <button type="button" id="avatarRemove" class="avatar-remove-action" data-zyro-i18n="copy131">Rimuovi la foto attuale</button>
+        <button type="button" id="avatarRemove" class="avatar-remove-action">Rimuovi la foto attuale</button>
         <div class="photo-privacy-note"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1"/></svg><span data-zyro-i18n="copy336">Solo le persone delle tue cerchie vedranno questa foto.</span></div>
       </section>
-      <div class="panel"><div class="panel-title"><span class="panel-icon">♧</span><div><h2 data-zyro-i18n="copy337">Avvisi SOS</h2><p>Ricevi notifiche se una persona della tua cerchia chiede aiuto</p></div></div><button id="pushButton" class="btn btn-dark btn-wide" type="button" data-zyro-i18n="copy338">Attiva notifiche</button><p id="pushStatus" class="setting-description">Le notifiche dipendono dal supporto del browser e dalle impostazioni del dispositivo.</p>
+      <div class="panel"><div class="panel-title"><span class="panel-icon">♧</span><div><h2 data-zyro-i18n="copy337">Avvisi SOS</h2><p>Ricevi notifiche se una persona della tua cerchia chiede aiuto</p></div></div><button id="pushButton" class="btn btn-dark btn-wide" type="button">Attiva notifiche</button><p id="pushStatus" class="setting-description">Le notifiche dipendono dal supporto del browser e dalle impostazioni del dispositivo.</p>
         <div class="zyro-push-test" aria-label="Notifica non di emergenza">
           <strong>🔔 Prova notifiche con un contatto</strong>
           <p>Invia un semplice avviso di verifica. Non avvia SOS, non invia la posizione e non apre il microfono.</p>
@@ -879,8 +879,8 @@ html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-na
         <span id="zyroAdminRole" class="zyro-role-chip" hidden>ADMIN</span><p id="zyroAdminAccess" class="setting-description"></p>
         <div id="zyroAdminOverview" class="zyro-admin-overview" aria-label="Riepilogo servizi e utenti"></div>
         <div class="zyro-admin-tabs" aria-label="Aree amministrazione"><button type="button" data-admin-tab="reports" aria-pressed="true" aria-controls="adminReportsSection">Segnalazioni <b id="adminReportCount">0</b></button><button type="button" data-admin-tab="users" aria-pressed="false" aria-controls="adminUsersSection">Utenti registrati <b id="adminUserCount">0</b></button><button type="button" data-admin-tab="recovery" aria-pressed="false" aria-controls="adminRecoveryRequests">🔐 Recupero credenziali <b id="adminRecoveryCount">0</b></button></div>
-        <div class="zyro-admin-toolbar"><button id="adminLoad" class="btn btn-dark" type="button" data-zyro-i18n="copy351">Aggiorna elenco</button><button id="adminArchiveToggle" class="btn btn-outline" type="button" aria-pressed="false" data-zyro-i18n="copy352">Casi archiviati</button></div>
-        <h3 id="adminListHeading" class="zyro-admin-list-heading" data-zyro-i18n="copy353">Da esaminare</h3><button id="adminArchiveAll" class="zyro-admin-archive" type="button" disabled data-zyro-i18n="copy354">Archivia tutte le schede</button>
+        <div class="zyro-admin-toolbar"><button id="adminLoad" class="btn btn-dark" type="button" data-zyro-i18n="copy351">Aggiorna elenco</button><button id="adminArchiveToggle" class="btn btn-outline" type="button" aria-pressed="false">Casi archiviati</button></div>
+        <h3 id="adminListHeading" class="zyro-admin-list-heading" data-zyro-i18n="copy353">Da esaminare</h3><button id="adminArchiveAll" class="zyro-admin-archive" type="button" disabled>Archivia tutte le schede</button>
         <p id="adminStatus" class="setting-description" role="status">Caricamento gestione riservata…</p>
         <section id="adminReportsSection" aria-label="Segnalazioni ricevute"><div id="adminReports" class="zyro-admin-reports"></div></section>
         <section id="adminUsersSection" aria-label="Utenti registrati" hidden><div class="zyro-admin-search1120"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="adminFilter" type="search" aria-label="Cerca un account" placeholder="Cerca nome, email, ID, IP o modello"></div><div id="adminUsers" class="zyro-admin-users"></div></section>
