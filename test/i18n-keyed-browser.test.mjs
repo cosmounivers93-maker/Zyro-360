@@ -34,6 +34,8 @@ test('Chromium: real web and Android shells preserve menu, nav, map and avatar e
     const nav=d.querySelector('.bottom-nav'),avatar=d.getElementById('myAvatar'),map=d.getElementById('liveMap');
     const icon=nav.querySelector('[data-view="modes"] .nav-icon'),help=menu.querySelector('[data-settings-target="help"]');
     const mapMarkup=map.outerHTML,avatarMarkup=avatar.outerHTML,theme=d.documentElement.getAttribute('data-theme');
+    const sensitivity=d.getElementById('pickSensitivity'),nameField=d.getElementById('circleName'),profileName=d.getElementById('profileName'),chatTitle=d.getElementById('chatTitle');
+    sensitivity.value='ultra';nameField.value='Cerchie';profileName.textContent='Lingua';chatTitle.textContent='Modalità';
     const oldNavClass=nav.className;let opens=0;let helpClicks=0;help.addEventListener('click',()=>helpClicks++);
     const instance=mountMenu({getAccount:()=>account,openPane:name=>{
       opens++;drawer.dataset.section=name;menu.hidden=true;d.getElementById('zyroSettingsDetail').hidden=false;
@@ -42,9 +44,12 @@ test('Chromium: real web and Android shells preserve menu, nav, map and avatar e
     }});
     menu.querySelector('[data-settings-target="language"]').click();
     const result=[];
+    const {translate}=await import('/i18n/labels.mjs');
     for(const [code,expected] of [['en','Circles'],['es','Círculos'],['fr','Cercles'],['it','Cerchie']]){
      host.querySelector('[data-language="'+code+'"]').click();help.click();
      result.push({
+      sections:['#circlesView .page-heading h1','#pickPanel .zyro-heading-copy h2','#journeyArrived','#checkinStart','[data-chat-filter="direct"]','#settingsView .profile-heading h1','#avatarRemove'].map((selector,i)=>({actual:d.querySelector(selector)?.firstChild?.data?.trim(),expected:translate(['circles.heading','pick.heading','journey.arrived','checkin.start','chat.direct','profile.heading','profile.remove'][i],code)})),
+      stateIntact:sensitivity.value==='ultra'&&nameField.value==='Cerchie'&&profileName.textContent==='Lingua'&&chatTitle.textContent==='Modalità',
       code,nav:nav.querySelector('[data-view="circles"] > span:last-child').textContent,expected,
       selected:host.querySelector('[data-language="'+code+'"]').getAttribute('aria-pressed'),
       intact:map===d.getElementById('liveMap')&&map.outerHTML===mapMarkup&&avatar===d.getElementById('myAvatar')&&avatar.outerHTML===avatarMarkup&&icon===nav.querySelector('[data-view="modes"] .nav-icon')&&help===menu.querySelector('[data-settings-target="help"]')&&nav.className===oldNavClass&&d.documentElement.getAttribute('data-theme')===theme
@@ -53,7 +58,7 @@ test('Chromium: real web and Android shells preserve menu, nav, map and avatar e
     host.querySelector('[data-language="en"]').click();account={id:'other',isOwner:false};instance.sync();
     return {result,opens,helpClicks,removed:!menu.querySelector('[data-settings-target="language"]')&&!host.querySelector('[data-pane="language"]'),restored:nav.querySelector('[data-view="circles"] > span:last-child').textContent};
    });
-   for(const row of report.result){assert.equal(row.nav,row.expected);assert.equal(row.selected,'true');assert.equal(row.intact,true);}
+   for(const row of report.result){assert.equal(row.nav,row.expected);assert.equal(row.selected,'true');assert.equal(row.intact,true);assert.equal(row.stateIntact,true);for(const section of row.sections)assert.equal(section.actual,section.expected);}
    assert.equal(report.opens,1);assert.equal(report.helpClicks,4);assert.equal(report.removed,true);assert.equal(report.restored,'Cerchie');
    await page.close();
   }
