@@ -36,10 +36,10 @@ function harness(initial,device='en-US'){
     createElement(tag){const e=element(tag);if(tag==='select')selects.push(e);return e;},
     createTreeWalker(root){const a=allText(root);let i=0;return {nextNode(){this.currentNode=a[i++];return Boolean(this.currentNode);}};}
   };
-  const ctx={document:doc,navigator:{language:device},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},NodeFilter:{SHOW_TEXT:4},Node:{TEXT_NODE:3},queueMicrotask:fn=>fn(),MutationObserver:class {constructor(fn){observerCallback=fn;}observe(){}}};
+  const ctx={window:{},document:doc,navigator:{language:device},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},NodeFilter:{SHOW_TEXT:4},Node:{TEXT_NODE:3},queueMicrotask:fn=>fn(),MutationObserver:class {constructor(fn){observerCallback=fn;}observe(){}}};
   vm.runInNewContext(source,ctx);
   const change=(value)=>{selects[0].value=value;selects[0].events.change();};
-  return {doc,store,selects,change,map,circles,chat,privateMessage,submit,tabs,heading,pick,connection,placeHeading,placeName,checkin,mutate:()=>observerCallback()};
+  return {doc,store,selects,change,map,circles,chat,privateMessage,submit,tabs,heading,pick,connection,placeHeading,placeName,checkin,mutate:()=>observerCallback(),translate:value=>ctx.window.ZyroLanguagePreview.translateMessage(value)};
 }
 test('four locales switch immediately, persist and restore without altering private messages',()=>{
  const h=harness(null,'it-IT');
@@ -92,4 +92,14 @@ test('live app-owned status labels localize after updates without touching saved
  assert.equal(h.pick.textContent,'Disattiva Pick Pocket');
  assert.equal(h.checkin.textContent,'Check-in scaduto · SOS non attivato');
  assert.equal(h.placeName.textContent,'I miei luoghi');
+});
+
+test('known feedback is translated while unknown text and SOS delivery caveats remain intact',()=>{
+ const h=harness('en','it-IT');
+ assert.equal(h.translate('Connessione Internet assente. Riprova quando sei online.'),'No internet connection. Try again when online.');
+ assert.equal(h.translate('SOS attivato. 2 invii accettati dal provider; ricezione non garantita.'),'SOS activated. 2 sends accepted by the provider; receipt not guaranteed.');
+ assert.equal(h.translate('Nome personale'),'Nome personale');
+ h.change('es');assert.equal(h.translate('Chiamata non disponibile.'),'Llamada no disponible.');
+ h.change('fr');assert.equal(h.translate('Consenso alle notifiche non concesso.'),'Autorisation de notification non accordée.');
+ h.change('it');assert.equal(h.translate('Chiamata non disponibile.'),'Chiamata non disponibile.');
 });
