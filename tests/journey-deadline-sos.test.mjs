@@ -17,12 +17,12 @@ function fixture({status='active',delay=60000,recipients=['friend','declined']}=
   friend:{id:'friend',name:'Amico'},
   declined:{id:'declined',name:'Rifiutato'}
  },journeys:{owner:{id:'journey1',userId:'owner',destination:'Casa',recipients,
-  responseBy:{friend:'accepted',declined:'declined'},dueAt:time+delay,status}},alerts:{},checkins:{}};
+  responseBy:{friend:'accepted',declined:'declined'},requestedAt:time-120000,dueAt:time+delay,status}},alerts:{},checkins:{}};
  let counter=0,saves=0;
  const env={
   now:()=>time,db,
   sharedCircle:(a,b)=>a==='owner'&&['friend','declined'].includes(b),
-  journeyDecision:(j,id)=>j.responseBy?.[id]||'pending',
+  journeyDecision:(j,id)=>j.responseBy?.[id]||'pending',privateContactBlocked:()=>false,
   currentAlert:(id)=>Object.values(db.alerts).find(a=>a.userId===id&&a.active)||null,
   token:()=>String(++counter),save:()=>{saves++;},
   refreshRelated:id=>states.push(id),pushState:id=>states.push(id),
@@ -83,7 +83,7 @@ test('deadline is explicit and bounded, with consent-based GPS arrival enabled',
  assert.match(start,/!fcmReady&&!configuredPush/);
  assert.match(html,/type="datetime-local"/);
  assert.doesNotMatch(html,/id="journeyAuto"/);
- assert.match(client,/post\('\/api\/journey\/start',\{destination,recipients,destinationPoint:journeyTarget,\.\.\.\(dueAt===null\?\{\}:\{dueAt\}\)\}\)/);
+ assert.match(client,/post\('\/api\/journey\/start',\{destination,recipients,transportMode,destinationPoint:journeyTarget,\.\.\.\(dueAt===null\?\{\}:\{dueAt\}\)\}\)/);
 });
 
 test('confirming arrival closes only the SOS created by that same journey',async()=>{
@@ -99,12 +99,12 @@ test('confirming arrival closes only the SOS created by that same journey',async
   db:x.db,now:()=>x.time,
   alertAudience:a=>new Set([a.userId,...a.recipients]),
   connections:()=>[],sendSocket:()=>{},save:()=>{},refreshRelated:()=>{},
-  journeyDecision:(j,id)=>j.responseBy[id]||'pending',
+  journeyDecision:(j,id)=>j.responseBy[id]||'pending',journeySamples2160:new Map(),notifyJourneyProgress2116:()=>{},
   sendEventPush:async()=>({accepted:1,attempted:1})
  };
  vm.runInNewContext(server.slice(start,end),ctx);
  let result=null;
- handler({user:{id:'owner',name:'Persona protetta'},body:{arrived:true}},
+ handler({user:{id:'owner',name:'Persona protetta'},body:{arrived:true,journeyId:trip.id}},
   {status(){return this;},json(value){result=value;return this;}});
  assert.equal(result.ok,true);
  assert.equal(trip.status,'arrived');
@@ -116,16 +116,17 @@ test('Accompagnami accepts deadlines months and years ahead; rejects invalid and
  const source=server.slice(server.indexOf("app.post('/api/journey/start'"),server.indexOf("app.post('/api/journey/respond'"));
  const time=Date.UTC(2026,11,2,21,0);
  let handler=null;
- const db={journeys:{}};
+ const db={journeys:{},users:{owner:{id:'owner'},friend:{id:'friend',name:'Friend'}}};
  const ctx={app:{post(_path,_auth,_limit,cb){handler=cb;}},requireAuth(){},limit(){},db,
  now:()=>time,familyActive:()=>true,journeyAudience:()=>['friend'],cleanText:v=>v,
  currentAlert:()=>null,storageKind:'postgres',fcmReady:true,configuredPush:true,
+ privateContactBlocked:()=>false,chatAccess:()=>({key:'direct:owner:friend'}),connections:()=>[],sendSocket:()=>{},journeyModes2159:new Set(['foot','car']),
  process:{env:{ZYRO_JOURNEY_SOS_ALWAYS_ON:'true'}},validCoords:p=>p,token:()=>'trip',
  save(){},refreshRelated(){},sendEventPush:async()=>{},publicJourney:j=>j};
  vm.runInNewContext(source,ctx);
- function request(dueAt){
+ function request(dueAt,extra={}){
   db.journeys={};let result,code=200;
-  handler({user:{id:'owner',name:'Owner',sharing:true},body:{destination:'Casa',recipients:['friend'],dueAt}},
+  handler({user:{id:'owner',name:'Owner',sharing:true},body:{destination:'Casa',recipients:['friend'],transportMode:'foot',destinationPoint:{lat:45.4,lon:9.1},dueAt,...extra}},
    {status(v){code=v;return this;},json(v){result=v;return this;}});
   return {code,result};
  }
@@ -134,6 +135,8 @@ test('Accompagnami accepts deadlines months and years ahead; rejects invalid and
  }
  for(const dueAt of [time-1,time+299999,'invalid',Infinity,253402300800000])assert.equal(request(dueAt).code,400);
  assert.equal(request(null).code,200);
+ assert.equal(request(null,{destinationPoint:null}).code,400);
+ assert.equal(request(null,{transportMode:'invalid'}).code,400);
  ctx.process.env.ZYRO_JOURNEY_SOS_ALWAYS_ON='false';
  assert.equal(request(Date.UTC(2027,5,20)).code,503);
 });
