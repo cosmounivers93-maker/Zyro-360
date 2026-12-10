@@ -162,6 +162,91 @@ const rows={
     "Anti-theft",
     "Antirrobo",
     "Antivol"
+  ],
+
+  "settings.help.detail": [
+    "Guida a cerchie, SOS e protezioni remote",
+    "Guide to circles, SOS and remote protection",
+    "Guía de círculos, SOS y protección remota",
+    "Guide des cercles, SOS et protections à distance"
+  ],
+  "settings.quickSos.detail": [
+    "Pulsante nella tendina delle Impostazioni rapide",
+    "Button in the Quick Settings panel",
+    "Botón en el panel de ajustes rápidos",
+    "Bouton dans les paramètres rapides"
+  ],
+  "settings.premium.detail": [
+    "Piano unico · 2,99 €/mese",
+    "Single plan · €2.99/month",
+    "Plan único · 2,99 €/mes",
+    "Offre unique · 2,99 €/mois"
+  ],
+  "settings.emergency.detail": [
+    "Chiama il 112",
+    "Call 112",
+    "Llama al 112",
+    "Appelez le 112"
+  ],
+  "settings.invitees.detail": [
+    "GPS, SOS, microfono e controllo remoto",
+    "GPS, SOS, microphone and remote control",
+    "GPS, SOS, micrófono y control remoto",
+    "GPS, SOS, microphone et contrôle à distance"
+  ],
+  "settings.permissions.detail": [
+    "Notifiche, GPS, microfono e sensori",
+    "Notifications, GPS, microphone and sensors",
+    "Notificaciones, GPS, micrófono y sensores",
+    "Notifications, GPS, microphone et capteurs"
+  ],
+  "settings.notifications.detail": [
+    "Gestisci le notifiche",
+    "Manage notifications",
+    "Gestionar notificaciones",
+    "Gérer les notifications"
+  ],
+  "settings.privacy.detail": [
+    "Posizione, audio e consenso",
+    "Location, audio and consent",
+    "Ubicación, audio y consentimiento",
+    "Position, audio et consentement"
+  ],
+  "settings.deletion.detail": [
+    "Cancella account e dati associati",
+    "Delete account and associated data",
+    "Eliminar cuenta y datos asociados",
+    "Supprimer le compte et les données associées"
+  ],
+  "settings.logout.detail": [
+    "Disconnetti il dispositivo",
+    "Sign out of this device",
+    "Cerrar sesión en este dispositivo",
+    "Déconnecter cet appareil"
+  ],
+  "settings.language.saved": [
+    "La lingua viene salvata su questo dispositivo.",
+    "The language is saved on this device.",
+    "El idioma se guarda en este dispositivo.",
+    "La langue est enregistrée sur cet appareil."
+  ],
+  "settings.back": [
+    "‹ Tutte le impostazioni",
+    "‹ All settings",
+    "‹ Todos los ajustes",
+    "‹ Tous les paramètres"
+  ],
+  "settings.close": [
+    "Chiudi impostazioni",
+    "Close settings",
+    "Cerrar ajustes",
+    "Fermer les paramètres"
+  ],
+  "settings.more.aria": [
+    "Apri impostazioni aggiuntive",
+    "Open additional settings",
+    "Abrir ajustes adicionales",
+    "Ouvrir les paramètres supplémentaires"
   ]
 };
 export function translate(key,locale='it'){
