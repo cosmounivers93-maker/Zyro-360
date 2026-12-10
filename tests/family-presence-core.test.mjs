@@ -6,7 +6,12 @@ test('battery is opt-in, limited to selected current contacts and fresh',()=>{
  assert.equal(batteryFor(u,'b',r,()=>true,101).level,12);
  assert.equal(batteryFor(u,'c',r,()=>true,101),null);
  assert.equal(batteryFor(u,'b',r,()=>false,101),null);
- assert.equal(batteryFor(u,'b',r,()=>true,901001),null);
+ assert.deepEqual(batteryFor(u,'b',r,()=>true,901001),{level:12,charging:false,updatedAt:100});
+ assert.equal(batteryFor(u,'b',r,()=>true,r.at+10*60*60*1000).level,12);
+ assert.equal(batteryFor(u,'b',r,()=>true,r.at+10*60*60*1000+1),null);
+ assert.equal(batteryFor(u,'b',r,()=>true,r.at-1),null);
+ assert.equal(batteryFor(u,'c',r,()=>true,r.at+3600000),null);
+ assert.equal(batteryFor(u,'b',r,()=>false,r.at+3600000),null);
  u.batterySharing.enabled=false;assert.equal(batteryFor(u,'b',r,()=>true,101),null);
  assert.equal(validBattery('12'),false);assert.equal(validBattery(101),false);
 });
