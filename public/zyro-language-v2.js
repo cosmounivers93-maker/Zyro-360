@@ -211,7 +211,7 @@
  const byItalian=new Map(Object.entries(window.ZyroLanguageCatalogV2||{}).map(([key,row])=>[row[0],key]));
  const dynamic=new Map();
  const codes=['it','en','es','fr'], names=['Italiano','English','Español','Français'];
- let locale='it',owner=null;
+ let locale='it',owner=null,notificationSync=null,lastSynced=null;
  const t=(key)=>rows[key]?.[codes.indexOf(locale)]??key;
  function label(el,key){
    if(!el)return;
@@ -234,17 +234,24 @@
    const drawer=document.getElementById('profileSettingsDrawer');
    if(drawer?.dataset.section==='language')document.getElementById('settingsDrawerHeading').textContent=t('language');
  }
+ function syncNotifications(){
+   if(!owner||typeof post!=='function'||typeof current==='undefined'||current?.me?.id!==owner||current.me.isOwner!==true||notificationSync)return;
+   const id=owner,language=locale;
+   if(lastSynced?.id===id&&lastSynced.language===language&&Date.now()-lastSynced.at<300000)return;
+   notificationSync={id,language};
+   Promise.resolve().then(()=>{if(owner!==id||current?.me?.id!==id)return;return post('/api/settings/notification-language',{userId:id,language}).then(()=>{if(owner===id)lastSynced={id,language,at:Date.now()};});}).catch(()=>{}).finally(()=>{notificationSync=null;if(owner&&(owner!==id||locale!==language))syncNotifications();});
+ }
  function setOwner(me){
    const id=me?.isOwner===true?me.id:null;
-   if(id===owner)return;
-   owner=id;locale='it';
+   if(id===owner){syncNotifications();return;}
+   owner=id;locale='it';lastSynced=null;
    if(owner){try{const saved=localStorage.getItem('zyro.language.v2.'+owner);if(codes.includes(saved))locale=saved;}catch{}}
-   refresh();
+   refresh();syncNotifications();
  }
  function choose(code){
    if(!owner||!codes.includes(code))return;
    locale=code;try{localStorage.setItem('zyro.language.v2.'+owner,code);}catch{}
-   refresh();
+   refresh();syncNotifications();
  }
  function build(pane){
    const card=document.createElement('section');card.className='zyro-permission-card';
