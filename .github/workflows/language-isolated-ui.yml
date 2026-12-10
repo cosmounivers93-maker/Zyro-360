@@ -1,0 +1,16 @@
+name: Zyro language isolated UI checks
+on:
+  push:
+    branches: ['fix/language-isolated-ui']
+  workflow_dispatch:
+jobs:
+  locale-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check public/zyro-language-isolated.js
+      - run: npm install --no-save --package-lock=false --ignore-scripts jsdom@26.1.0
+      - run: node --test test/language-isolated-ui.test.mjs
