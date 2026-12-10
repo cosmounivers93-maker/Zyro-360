@@ -3939,9 +3939,9 @@ function updateZyroDueTrigger(){
  const input=$('journeyDueAt'),text=$('journeyDueText');
  if(!input||!text)return;
  const date=input.value?new Date(input.value):null;
- text.textContent=date&&Number.isFinite(date.getTime())
+ zyroLocaleDisplayV2(text,date&&Number.isFinite(date.getTime())
    ?date.toLocaleString('it-IT',{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
-   :'Seleziona data e ora';
+   :'Seleziona data e ora');
 }
 function renderZyroDueCalendar(){
  if(!zyroDueSelectedDay||!zyroDueVisibleMonth)return;
