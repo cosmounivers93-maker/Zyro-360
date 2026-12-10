@@ -19,6 +19,9 @@ jobs:
         run: |
           node --check public/app.js
           node --check public/zyro-language-v2.js
+          node --check public/zyro-language-catalog-v2.js
+          node --check server.mjs
+          node --test tests/notification-language.test.mjs
       - name: Real mobile viewport regression using original app and styles
         run: |
           python3 -m http.server 8765 --directory public >/tmp/zyro-language-v2-http.log 2>&1 &
