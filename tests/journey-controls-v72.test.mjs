@@ -40,6 +40,7 @@ test('Active journey hides preparation and restores it once the journey ends',()
  const context={
   current:{me:{premiumActive:true,creatorPremium:true,journey:{id:'trip1',status:'active',destination:'Casa',dueAt:Date.now()+600000}},
    journeys:[],checkins:[],billingReady:true},
+  zyroLocaleDisplayV2:(el,value)=>{el.textContent=value;},
   $:node,uniqueContacts:()=>[],v15ContactsHtml:()=>'',renderBillingActions:()=>{},
   v15Time:()=> '14:20',journeySelected:new Set(),checkinSelected:new Set(),
   updateMarkupIfChanged:()=>{},escapeHtml:s=>s,hasFamilyPlan:()=>true,
