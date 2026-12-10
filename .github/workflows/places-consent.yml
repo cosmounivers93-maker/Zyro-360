@@ -23,25 +23,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Verify native Android entry and actual updated files on Render
+      - uses: actions/checkout@v4
+      - name: Verify current native Android entries and actual place files on Render
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
           base=https://zyro-360.onrender.com
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          verify_asset() {
+            local route="$1" file="$2"
+            curl -fsSL --max-time 15 -H 'Cache-Control: no-cache' "$base$route?verify=$GITHUB_SHA" -o "$tmp/live" &&
+              cmp -s "$file" "$tmp/live"
+          }
           for i in $(seq 1 36); do
-            if curl -fsSL --max-time 15 "$base/app-2-22-1077/?zyro_release=196" -o /tmp/native1077.html &&
-               curl -fsSL --max-time 15 "$base/app-2-22-1086/" -o /tmp/native1086.html &&
-               curl -fsSL --max-time 15 "$base/app.js?v=3.0.2103-native-places" -o /tmp/app.js &&
-               curl -fsSL --max-time 15 "$base/zyro-places-consent.js?v=2" -o /tmp/places.js &&
-               curl -fsSL --max-time 15 "$base/zyro-places-consent.css?v=2" -o /tmp/places.css &&
-               grep -Fq '3.0.2103-native-places' /tmp/native1077.html &&
-               grep -Fq '3.0.2103-native-places' /tmp/native1086.html &&
-               grep -Fq 'Places compatibility:' /tmp/app.js &&
-               grep -Fq 'function nativeDraw()' /tmp/places.js &&
-               grep -Fq 'zp-native-list' /tmp/places.css; then
-              echo 'Updated Android entry points and actual place UI files live on Render.'
+            if verify_asset /app-2-22-1077/ public/app-2-22-1077/index.html &&
+               verify_asset /app-2-22-1086/ public/app-2-22-1086/index.html &&
+               verify_asset /app.js public/app.js &&
+               verify_asset /zyro-places-consent.js public/zyro-places-consent.js &&
+               verify_asset /zyro-places-consent.css public/zyro-places-consent.css &&
+               grep -Fq '/app.js?' public/app-2-22-1077/index.html &&
+               grep -Fq '/app.js?' public/app-2-22-1086/index.html &&
+               grep -Fq 'Places compatibility:' public/app.js &&
+               grep -Fq 'function nativeDraw()' public/zyro-places-consent.js &&
+               grep -Fq 'zp-native-list' public/zyro-places-consent.css; then
+              echo "Android entry points and actual place UI files match commit $GITHUB_SHA on Render."
               exit 0
             fi
             sleep 8
           done
+          echo "::error::Render native entry or Places assets differ from commit $GITHUB_SHA."
           exit 1
