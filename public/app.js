@@ -1625,7 +1625,11 @@ function gpsNativeOwnsDelivery2199(now=Date.now()){
  if(ultraSharingPending)return true;
  const state=window.ZyroNativeSafety;
  return !!current?.me?.id&&gpsNativeStatusOwner2199===current.me.id&&
-   now-gpsNativeStatusReadAt2199<35000&&state?.running===true&&state.sharing===true;
+   now-gpsNativeStatusReadAt2199<35000&&state?.running===true&&state.sharing===true&&
+   // A running native service is not proof of delivery. Preserve native priority
+   // while healthy (or during startup), but permit the visible WebView fallback
+   // when server acknowledgements have stalled. Background remains native-owned.
+   (document.hidden||gpsNativeHealthy2198(state,now));
 }
 function queueGpsBackgroundRecovery2181(){
  clearTimeout(gpsRecoveryTimer2181);
