@@ -17,6 +17,23 @@ export function mountMenu({doc=document,getAccount,openPane,storage=localStorage
  if(!menu||!host)return null;
  let owner=null,locale='it';
  const records=new WeakMap();
+ const dynamic=new Map();
+ const dynamicTargets=new Set(['pickArm','pickStatus','journeyStatus','checkinStatus']);
+ function display(key,fallback,target){
+  if(translate(key,'it')!==fallback)return fallback;
+  const account=getAccount();
+  const effective=account?.isOwner===true&&account.id===owner?locale:'it';
+  const value=translate(key,effective);
+  if(dynamicTargets.has(target))dynamic.set(target,{key,last:value});
+  return value;
+ }
+ function paintDynamic(){
+  for(const [id,record] of dynamic){
+   const el=doc.getElementById(id),node=el?.firstChild;
+   if(!node||node.nodeType!==3||el.childNodes.length!==1||node.data!==record.last)continue;
+   renderLabel(node,record.key,locale);record.last=node.data;
+  }
+ }
  function paint(el,key){
   const node=el?.firstChild;if(!node||node.nodeType!==3)return;
   // Only the Italian source text or our previously rendered label is eligible.
@@ -46,6 +63,7 @@ export function mountMenu({doc=document,getAccount,openPane,storage=localStorage
  }
  card.append(title,info,group);panel.append(card);
  function render(){
+  paintDynamic();
   for(const [selector,key] of slots)paint(doc.querySelector(selector),key);
   attr(doc.getElementById('profileMore'),'aria-label','settings.more.aria');
   attr(doc.getElementById('profileMore'),'title','settings.more');
@@ -73,11 +91,12 @@ export function mountMenu({doc=document,getAccount,openPane,storage=localStorage
  }
  button.addEventListener('click',()=>{if(getAccount()?.isOwner===true&&getAccount()?.id===owner){openPane('language');render();}});
  sync();
- return {sync};
+ return {sync,display};
 }
 function start(){
  const instance=mountMenu({getAccount:()=>typeof current==='undefined'?null:current?.me,openPane:name=>{if(typeof showProfileSettingsPane==='function')showProfileSettingsPane(name);}});
  if(!instance)return;
+ window.ZyroI18nDisplay=instance.display;
  window.addEventListener('zyro:presence-state',instance.sync);
  window.addEventListener('zyro:android-resume',instance.sync);
  // Login/logout visibility is the only observed attribute. No application text is observed.
