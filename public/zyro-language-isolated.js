@@ -1246,10 +1246,31 @@
  ]
 ]);
  
+ rows.push(...[["Lingua dell’app","App language","Idioma de la aplicación","Langue de l’application"],["La lingua scelta viene salvata su questo dispositivo.","Your selected language is saved on this device.","El idioma elegido se guarda en este dispositivo.","La langue choisie est enregistrée sur cet appareil."],["Selezionata","Selected","Seleccionado","Sélectionnée"],["Scegli una lingua","Choose a language","Elige un idioma","Choisissez une langue"],["Foto profilo aggiornata.","Profile photo updated.","Foto de perfil actualizada.","Photo de profil mise à jour."],["Foto profilo rimossa.","Profile photo removed.","Foto de perfil eliminada.","Photo de profil supprimée."],["✓ Profilo salvato.","✓ Profile saved.","✓ Perfil guardado.","✓ Profil enregistré."]]);
  const table=new Map(rows.map(([it,en,es,fr])=>[it,{it,en,es,fr}]));
  const records=new Map();
- let locale='it',owner=null,button,panel,select;
- const selectors=['#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu > button','#settingsDrawerBack','.bottom-nav > button','#profileMore','#settingsView .profile-heading','#settingsView .profile-id-caption','#settingsView .profile-avatar-camera','#settingsView #avatarRemove','#homeView #mapZoomControls','#homeView .zyro-atlas-legend','#homeView .zyro-command-btn','#homeView #stopSOS','#circlesView .page-heading','#circlesView .zyro-circle-create','#modesView .mode-heading','#modesView [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView #saveSOSRecipients','#modesView .emergency-card','#modesView .pick-section-heading','#chatsView .chat-hero-copy','#chatsView .chat-heading-row','#chatsView .chat-filter-bar','#chatsView .chat-tools-row','#chatsView .chat-search','#chatsView .chat-security-note'];
+ let locale='it',owner=null,button,panel;
+ const choices=new Map();
+ const selectors=['#zyroSettingsTitle','#profileSettingsClose','#zyroSettingsMenu > button','#settingsDrawerBack','.bottom-nav > button','#profileMore','#settingsView .profile-heading','#settingsView .profile-id-caption','#settingsView .profile-avatar-camera','#settingsView #avatarRemove','#homeView #mapZoomControls','#homeView .zyro-atlas-legend','#homeView .zyro-command-btn','#homeView #stopSOS','#circlesView .page-heading','#circlesView .zyro-circle-create','#modesView .mode-heading','#modesView [data-mode-target]','#modesView .zyro-heading-copy','#modesView .zyro-mode-summary-label','#modesView .sos-section-heading','#modesView #saveSOSRecipients','#modesView .emergency-card','#modesView .pick-section-heading','#chatsView .chat-hero-copy','#chatsView .chat-heading-row','#chatsView .chat-filter-bar','#chatsView .chat-tools-row','#chatsView .chat-search','#chatsView .chat-security-note','#homeView .greeting .eyebrow','#homeView .greeting > div > p','#connectionText','#pickArm','#checkinStatus','#journeyStatus','#journeyDueText','#profileStorageStatus','#pushButton','#toast','#chatSubtitle','#zyroSettingsPanels [data-pane="permissions"] .zyro-permission-panel','#zyroSettingsPanels [data-pane="help"] #zyroHelp','#zyroSettingsPanels [data-pane="privacy"] h2','#zyroSettingsPanels [data-pane="privacy"] .setting-description','#zyroSettingsPanels [data-pane="emergency"] h2','#zyroSettingsPanels [data-pane="notifications"] h2','#zyroSettingsPanels [data-pane="logout"] h2','#zyroSettingsPanels [data-pane="logout"] button','#zyroSettingsPanels [data-pane="deletion"] h2','#zyroSettingsPanels [data-pane="deletion"] button','#modesView #journeyPanel h3','#modesView #journeyPanel .zyro-v15-field','#modesView #journeyPanel button','#modesView #checkinPanel .zyro-v15-field','#modesView #checkinPanel button','#modesView #zyroQuickSos2006 h3','#modesView #zyroQuickSos2006 p','#modesView #zyroQuickSos2006 label','#zyroPlacesEntry .zp-entry','#zyroPlacesPage .zp-heading','#zyroPlacesPage .zp-back','#zyroPlacesPage .zp-list-title','#zyroPlacesPage > .zp-primary','#zyroPlacesPage > .zp-btn','#zyroPlacesPage .zp-form > label','#zyroPlacesPage .zp-form > button','#zyroPlacesPage .zp-contacts > legend'];
+ const attrs=new Map();
+ function translateAttributes(root){
+   for(const el of [root,...root.querySelectorAll('[aria-label],[title],[placeholder]')]){
+     for(const name of ['aria-label','title','placeholder']){
+       const value=el.getAttribute(name);
+       if(value===null)continue;
+       let byName=attrs.get(el);
+       if(!byName){byName=new Map();attrs.set(el,byName);}
+       let record=byName.get(name);
+       if(!record||record.last!==value){
+         if(!table.has(value)){byName.delete(name);continue;}
+         record={key:value,last:value};byName.set(name,record);
+       }
+       const next=table.get(record.key)[locale];
+       if(value!==next)el.setAttribute(name,next);
+       record.last=next;
+     }
+   }
+ }
  function translateText(root){
    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
    while(walker.nextNode()){
@@ -1269,8 +1290,9 @@
  }
  function apply(){
    for(const node of records.keys())if(!node.isConnected)records.delete(node);
-   for(const selector of selectors)for(const el of document.querySelectorAll(selector))translateText(el);
-   if(panel)translateText(panel);
+   for(const el of attrs.keys())if(!el.isConnected)attrs.delete(el);
+   for(const selector of selectors)for(const el of document.querySelectorAll(selector)){translateText(el);translateAttributes(el);}
+   if(panel){translateText(panel);translateAttributes(panel);}
    const drawer=document.getElementById('profileSettingsDrawer'),heading=document.getElementById('settingsDrawerHeading');
    const paneName=drawer?.dataset.section;
    if(paneName&&heading){
@@ -1278,7 +1300,11 @@
      const title=menuButton?.querySelector('span:nth-child(2)')?.firstChild?.textContent?.trim();
      if(title&&heading.textContent!==title)heading.textContent=title;
    }
-   if(select)select.value=locale;
+   for(const [code,choice] of choices){
+     const selected=code===locale;
+     choice.setAttribute('aria-pressed',String(selected));
+     choice.querySelector('.zyro-language-check').textContent=selected?'✓':'';
+   }
  }
  function sync(){
    const next=typeof current!=='undefined'&&current?.me?.isOwner===true?current.me.id:null;
@@ -1286,23 +1312,37 @@
      locale='it';apply();owner=next;
      if(owner)try{const saved=localStorage.getItem('zyro.language.pilot.v2:'+owner);if(supported.has(saved))locale=saved;}catch{}
    }
-   button.hidden=!owner;button.style.display=owner?'':'none';
+   button.hidden=!owner;
    apply();
  }
  function init(){
    const menu=document.getElementById('zyroSettingsMenu'),host=document.getElementById('zyroSettingsPanels');
    if(!menu||!host)return;
-   button=document.createElement('button');button.type='button';button.dataset.settingsTarget='language';button.hidden=true;button.style.display='none';
+   button=document.createElement('button');button.type='button';button.dataset.settingsTarget='language';button.hidden=true;
    button.innerHTML='<span class="zyro-settings-glyph" aria-hidden="true">◎</span><span>Lingua<small>Scegli la lingua dell’app</small></span><b>›</b>';
    panel=document.createElement('section');panel.className='zyro-settings-pane';panel.dataset.pane='language';panel.hidden=true;
-   const label=document.createElement('label');label.className='field';
-   const title=document.createElement('span');title.textContent='Lingua';
-   select=document.createElement('select');select.id='zyroLanguagePilotSelect';select.style.width='100%';
-   for(const [code,name] of languages){const option=document.createElement('option');option.value=code;option.textContent=name;select.append(option);}
-   label.append(title,select);panel.append(label);host.append(panel);menu.append(button);
-   select.addEventListener('change',()=>{if(!owner||!supported.has(select.value))return;locale=select.value;try{localStorage.setItem('zyro.language.pilot.v2:'+owner,locale);}catch{}apply();});
+   const card=document.createElement('div');card.className='zyro-language-card zyro-permission-panel';
+   const title=document.createElement('h4');title.textContent='Lingua dell’app';
+   const info=document.createElement('p');info.className='setting-description';info.textContent='La lingua scelta viene salvata su questo dispositivo.';
+   const group=document.createElement('div');group.className='zyro-language-options';group.setAttribute('role','group');group.setAttribute('aria-label','Scegli una lingua');
+   for(const [code,name] of languages){
+     const choice=document.createElement('button');choice.type='button';choice.className='zyro-language-choice';choice.dataset.language=code;
+     const text=document.createElement('span');text.textContent=name;const check=document.createElement('span');check.className='zyro-language-check';check.setAttribute('aria-hidden','true');
+     choice.append(text,check);group.append(choice);choices.set(code,choice);
+     choice.addEventListener('click',()=>{if(!owner||!supported.has(code))return;locale=code;try{localStorage.setItem('zyro.language.pilot.v2:'+owner,locale);}catch{}apply();});
+   }
+   card.append(title,info,group);panel.append(card);host.append(panel);menu.append(button);
    button.addEventListener('click',()=>{if(owner&&typeof showProfileSettingsPane==='function'){showProfileSettingsPane('language');apply();}});
    window.addEventListener('zyro:presence-state',sync);
+   let pending=false;
+   const refresh=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;apply();});};
+   const observer=new MutationObserver(refresh);
+   for(const id of ['connectionText','pickArm','checkinStatus','journeyStatus','journeyDueText','toast','zyroPlacesEntry','zyroPlacesPage','profileSettingsDrawer']){
+     const element=document.getElementById(id);
+     if(element)observer.observe(element,{childList:true,characterData:true,subtree:true});
+   }
+   document.querySelector('.bottom-nav')?.addEventListener('click',refresh);
+   document.getElementById('profileMore')?.addEventListener('click',refresh);
    // Observe only authentication visibility, not the live app DOM.
    const auth=document.getElementById('authScreen');
    if(auth)new MutationObserver(sync).observe(auth,{attributes:true,attributeFilter:['class']});
