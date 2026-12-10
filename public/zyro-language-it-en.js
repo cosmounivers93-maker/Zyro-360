@@ -25,7 +25,7 @@
  const names=['aria-label','title','placeholder'];
  // The native renderer reads its legacy badges and action labels in Italian.
  // Its own renderer must localize display strings at source, rather than a competing observer.
- const nativeOwned='.zm2075-head,.zm2075-state,.zyro1099-mode-state,.zyro2034-status,.zyroQuickBadge2006,#zyroQuickBadge2006,#zyroShakeBadge';
+ const nativeOwned='[data-zyro-i18n-native],.zm2075-head,.zm2075-state,.zyro1099-mode-state,.zyro2034-status,.zyroQuickBadge2006,#zyroQuickBadge2006,#zyroShakeBadge';
  const textRecords=new Map(),attributeRecords=new Map();
  let locale='it',observer=null,frame=0,observed=[],dirty=new Set(),fullRefresh=false,choiceButtons=[];
  function getRoots(){const roots=[...new Set(selectors.flatMap(s=>Array.from(document.querySelectorAll(s))))];return roots.filter(el=>!roots.some(other=>other!==el&&other.contains(el)));}
