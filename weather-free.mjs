@@ -1,4 +1,4 @@
-import {searchWeatherCities} from './weather-city-search.mjs';
+import {searchWeatherCities,nearestWeatherCity} from './weather-city-search.mjs';
 // Free weather feature; independent of location sharing and subscription entitlements.
 const UA='Zyro360/1.0 (+https://zyro-360.onrender.com/)';
 const MIN=60000, HOUR=60*MIN;
@@ -47,7 +47,10 @@ export function installWeather(app,{requireAuth,limit,getDb,save,sendEventPush,c
  app.post('/api/weather/forecast',requireAuth,limit,wrap(async(req,res)=>{
   const point=weatherPoint(req.body);
   if(!point)return res.status(400).json({error:'Posizione non valida.'});
-  res.set('Cache-Control','no-store').json(await forecast(point));
+  const data=await forecast(point);
+  let locality=null;
+  if(req.body?.resolveCity===true){try{locality=nearestWeatherCity(point);}catch{/* The forecast remains available if the local archive fails. */}}
+  res.set('Cache-Control','no-store').json(locality?{...data,locality}:data);
  }));
  app.post('/api/weather/search',requireAuth,limit,wrap(async(req,res)=>{
   const q=cleanText(req.body?.query,100);if(q.length<2)return res.status(400).json({error:'Inserisci una città.'});
