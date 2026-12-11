@@ -213,6 +213,11 @@ test('End-to-end: ID requests, sender privacy, decline/block, consent, chat, own
    assert.equal((await archive('report',reportId,true,bob)).status,200);
    assert.equal((await request('POST','/api/reports/reply',{reportId,body:'Nuovo chiarimento'},aliceLogin.cookie)).status,200);
    reopened=(await getUsers(owner)).reports.find(r=>r.id===reportId);
+   // Replies to archived cases stay archived; only staff may reopen them.
+   assert.equal(reopened.status,'reviewed');assert.ok(reopened.adminArchivedAt);
+   assert.ok(reopened.messages.some(m=>m.from==='reporter'&&m.body==='Nuovo chiarimento'));
+   assert.equal((await archive('report',reportId,false,owner)).status,200);
+   reopened=(await getUsers(owner)).reports.find(r=>r.id===reportId);
    assert.equal(reopened.status,'in_review');assert.ok(!reopened.adminArchivedAt);
    assert.equal((await request('POST','/api/admin/archive',{kind:'report',all:true,archived:true},bob)).status,200);
    assert.ok((await getUsers(owner)).reports.every(r=>r.adminArchivedAt));
