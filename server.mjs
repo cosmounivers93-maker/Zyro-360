@@ -157,7 +157,8 @@ const premiumActive = user => premiumPlan(user)!=='free';
 // Transitional unified entitlement: an ACTIVE verified subscription unlocks all features.
 // The new Google Play product/price migration is deliberately a separate final step.
 const familyActive = user => premiumActive(user);
-const planFeatures = user => ({sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user)});
+const energyShareEntitled = user => Boolean(user && !user.bannedAt && (isAdmin(user) || premiumActive(user)));
+const planFeatures = user => ({energyShare:energyShareEntitled(user),sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user)});
 const isOwner = user => Boolean(ADMIN_ID && user && user.id === ADMIN_ID && !user.bannedAt);
 const isAdmin = user => Boolean(user && !user.bannedAt && (isOwner(user) || (ADMIN_ID && user.adminDelegated === true)));
 const adminRole = user => isOwner(user) ? 'owner' : isAdmin(user) ? 'delegate' : 'user';
@@ -1967,6 +1968,11 @@ function overdueCheck(){
    }).finally(()=>journeySosPushInFlight.delete(j.id));
  }
 }
+app.get('/api/energy-share/access',requireAuth,(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(!energyShareEntitled(req.user))return res.status(402).json({error:'Ricarica Wireless è inclusa nell’abbonamento unico Zyro 360 da 2,99 €/mese.'});
+ res.json({allowed:true});
+});
 app.get('/api/premium/status',requireAuth,(req,res)=>res.json({active:premiumActive(req.user),plan:premiumPlan(req.user),features:planFeatures(req.user),billingReady:billingReady(),expiresAt:premiumExpiry(req.user)}));
 app.get('/api/billing/bootstrap',requireAuth,(req,res)=>{
  res.set('Cache-Control','no-store');
