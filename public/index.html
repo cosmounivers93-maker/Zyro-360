@@ -519,7 +519,7 @@ html[data-theme] body #appScreen #journeyPanel #journeyTargetInfo{display:block!
 html[data-zyro-keyboard2115="1"] body #appScreen#appScreen>.bottom-nav.bottom-nav{display:none!important;visibility:hidden!important;pointer-events:none!important;}
 </style>
 <link rel="stylesheet" href="/zyro-chat-profile-polish.css?v=8">
-<style id="zyroEnergyVisual10">
+<style id="zyroEnergyVisual12">
 
 /* Energy Share: self-contained visual skin, loaded with the main document. */
 html body #appScreen #modesView #zyroEnergyCard{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;align-self:stretch!important;justify-self:stretch!important;flex:0 0 100%!important;grid-column:1/-1!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;margin:0 0 10px!important;}
@@ -594,6 +594,12 @@ html body #zyroEnergyDialog[open] .ze-flow{animation:zyroEnergyFlow7 1.8s linear
 html body #zyroEnergyDialog .ze-settings{width:100%!important;min-height:44px!important;margin:0 0 10px!important;background:#f0fbf7!important;color:#087d69!important;border:1px solid #65cdb0!important;font-weight:750!important;}
 html body #zyroEnergyDialog .ze-settings-status{font-size:12px!important;line-height:1.45!important;color:#38525e!important;margin:0 0 12px!important;}
 html body #zyroEnergyDialog .ze-settings-status:empty{display:none!important;}
+
+html body #zyroEnergyDialog .ze-goal-options{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;}
+html body #zyroEnergyDialog .ze-goal-options button{min-width:0!important;min-height:44px!important;padding:8px 2px!important;background:#fff!important;color:#28575b!important;border:1px solid #c5dfd9!important;border-radius:13px!important;font-size:15px!important;font-weight:800!important;}
+html body #zyroEnergyDialog .ze-goal-options button[aria-pressed=true]{background:linear-gradient(135deg,#087d69,#087b83)!important;color:#fff!important;border-color:transparent!important;}
+html body #zyroEnergyDialog .ze-goal>small{font-size:11px!important;font-weight:500!important;color:#536e76!important;line-height:1.35!important;}
+html body #zyroEnergyDialog .ze-head{position:sticky!important;top:0!important;z-index:3!important;background:#f7fbfa!important;padding:6px 0!important;}
 </style>
 <style id="zyroFastTouch11">
 /* Preserve map gestures and safety animations. Only navigation and ordinary surfaces. */
@@ -604,6 +610,17 @@ html body #appScreen .bottom-nav,html body #appScreen .topbar,html body #profile
 html body #profileSettingsDrawer,html body #profileSettingsBackdrop{transition:none!important;animation:none!important;}
 html body #profileSettingsDrawer :is(#zyroSettingsMenu,#zyroSettingsDetail,.zyro-settings-pane){animation:none!important;transition:none!important;scroll-behavior:auto!important;}
 html body #zyroEnergyDialog .ze-head{position:sticky!important;top:-16px!important;z-index:2;background:#f7fbfa!important;padding:8px 0!important;}
+</style>
+<style id="zyroModesFast12">
+/* Only the mode menu, not the live safety panels or map. Native vertical scrolling; no animated paint on cards. */
+html body #appScreen #modesView{scroll-behavior:auto!important;scrollbar-width:none;overscroll-behavior-y:contain;touch-action:pan-y pinch-zoom!important;}
+html body #appScreen #modesView :is(.zyro-modes-quicknav,.zyro-sos-grid1211){scroll-behavior:auto!important;touch-action:pan-y pinch-zoom!important;}
+html body #appScreen #modesView :is(.zyro-modes-quicknav,.zyro-sos-grid1211) :is(button,[role="button"],summary,[data-zyro-mode-neon],.zyro-sos-tile1211,#zyroEnergyCard){touch-action:manipulation!important;transition:none!important;animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;will-change:auto!important;}
+html body #appScreen #modesView :is(.zyro-modes-quicknav,.zyro-sos-grid1211) :is(button,[role="button"],summary,[data-zyro-mode-neon],.zyro-sos-tile1211,#zyroEnergyCard)::before,
+html body #appScreen #modesView :is(.zyro-modes-quicknav,.zyro-sos-grid1211) :is(button,[role="button"],summary,[data-zyro-mode-neon],.zyro-sos-tile1211,#zyroEnergyCard)::after{transition:none!important;animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+html body #appScreen #modesView :is(.zyro-modes-quicknav,.zyro-sos-grid1211) :is(button,[role="button"],summary):not(:disabled):active{opacity:.82!important;transform:none!important;}
+html body #appScreen #modesView #zyroEnergyCard .ze-card:active{transform:none!important;}
+html body #appScreen #modesView :is(.zyro-modes-quicknav,.zyro-sos-grid1211) :is(.zyro-sos-tile1211,[data-zyro-mode-neon]){box-shadow:0 2px 6px #42618612!important;}
 </style>
 </head>
 <body class="zyro-await-intro">
@@ -1182,11 +1199,11 @@ html body #zyroEnergyDialog .ze-head{position:sticky!important;top:-16px!importa
 </div>
 <link rel="stylesheet" href="/zyro-places-consent.css?v=4">
 <link rel="stylesheet" href="/zyro-invite-2166.css?v=2168">
-<script src="/app.js?v=zyro-find-chat-2175-uipriority1211-energy11" defer></script>
+<script src="/app.js?v=zyro-find-chat-2175-uipriority1211-energy12" defer></script>
 <link rel="stylesheet" href="/zyro-weather-free.css?v=2">
 <script src="/zyro-weather-free.js?v=4" defer></script>
 
-<script src="/zyro-energy-share.js?v=11" defer></script>
+<script src="/zyro-energy-share.js?v=12" defer></script>
 <script src="/zyro-places-consent.js?v=3" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=2101" defer></script>
