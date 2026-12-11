@@ -204,11 +204,15 @@ html body #appScreen .zyro-pressed1211,html body #profileSettingsDrawer .zyro-pr
 }
 html body #appScreen :is(button,summary,a[href],[role="button"]):not([disabled]),html body #profileSettingsDrawer :is(button,summary,a[href]):not([disabled]){touch-action:manipulation}
 
-/* Restore the original native full-width mode rows. Keep only a static black rim.
-   No forced grid, aspect ratio, sizing, icon placement or typography. */
+/* Original full-width SOS rows with their previous static neon colors.
+   No forced grid, sizing, animated shadow or layout transition. */
+html[data-theme] body #appScreen #modesView .zyro-sos-tile1211[data-zyro-sos-kind="0"]{--zs-neon:#ec518a;--zs-halo:#ec518a45}
+html[data-theme] body #appScreen #modesView .zyro-sos-tile1211[data-zyro-sos-kind="1"]{--zs-neon:#fa456c;--zs-halo:#fa456c45}
+html[data-theme] body #appScreen #modesView .zyro-sos-tile1211[data-zyro-sos-kind="2"]{--zs-neon:#df4bc5;--zs-halo:#df4bc545}
+html[data-theme] body #appScreen #modesView .zyro-sos-tile1211[data-zyro-sos-kind="3"]{--zs-neon:#aa65ed;--zs-halo:#aa65ed45}
 html[data-theme] body #appScreen #modesView#modesView:not([data-zw-other-mode]):not([data-zw-detail]) .zyro-sos-tile1211:not([hidden]):not(.hidden){
- border:1.5px solid #161616!important;
- box-shadow:none!important;
+ border:1.5px solid var(--zs-neon,#ec518a)!important;
+ box-shadow:0 0 6px var(--zs-halo,#ec518a45),inset 0 0 3px var(--zs-halo,#ec518a45)!important;
  touch-action:manipulation;
  transition:none!important;
 }
@@ -239,3 +243,11 @@ html[data-theme] body #profileSettingsDrawer :is(button,a[href],summary){
 }
 html[data-theme] body #appScreen #modesView :is(.zyro-sos-tile1211,[data-zyro-mode-neon]):active{opacity:.82!important}
 html[data-theme] body #profileSettingsDrawer,html[data-theme] body #profileSettingsDrawer.is-open,html[data-theme] body #profileSettingsBackdrop{transition:none!important}
+
+/* Mode menu: keep illustrations, but avoid animating the row or scrolling on taps. */
+html[data-theme] body #appScreen #modesView#modesView{
+ scroll-behavior:auto!important;
+}
+html[data-theme] body #appScreen #modesView#modesView:not([data-zw-other-mode]):not([data-zw-detail]) :is(.zyro-sos-tile1211,[data-zyro-mode-neon],.zyro-modes-quicknav button){
+ animation:none!important;transition:none!important;touch-action:manipulation;
+}
