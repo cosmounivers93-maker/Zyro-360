@@ -1,10 +1,10 @@
 (()=>{'use strict';
 const modes=document.getElementById('modesView'),conversation=document.getElementById('chatConversation');
-if(!modes||!conversation||document.getElementById('zyroEnergyCard'))return;
+if(!modes||!conversation||window.ZyroEnergyShare)return;
 const request='🔋 Puoi aiutarmi a ricaricare il telefono tramite ricarica wireless inversa? Dobbiamo essere vicini e avere telefoni compatibili.';
 const accept='⚡ Accetto la richiesta di ricarica wireless. Avviciniamo i telefoni e attiviamo la ricarica inversa sul dispositivo compatibile.';
 const decline='🔋 Non posso condividere energia in questo momento.';
-const card=document.createElement('section');card.id='zyroEnergyCard';
+const card=document.getElementById('zyroEnergyCard')||document.createElement('section');card.id='zyroEnergyCard';
 card.innerHTML='<button type="button" class="ze-card" aria-haspopup="dialog"><span class="ze-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="11" y="12" width="21" height="40" rx="6" fill="#dbeafe" stroke="#5286c8" stroke-width="2"/><rect x="35" y="12" width="18" height="40" rx="6" fill="#ede9fe" stroke="#8b77ca" stroke-width="2"/><path d="m34 21-10 13h8l-3 10 12-15h-9z" fill="#087f9b"/></svg></span><span class="ze-label"><strong>Ricarica Wireless</strong><small>Energy Share · Condividi energia da vicino</small></span><span aria-hidden="true" class="ze-arrow">›</span></button>';
 const weather=document.getElementById('zyroWeather'),nav=modes.querySelector('.zyro-modes-quicknav');
 if(weather?.parentElement===modes)weather.after(card);else if(nav?.parentElement===modes)nav.after(card);else modes.append(card);
@@ -71,38 +71,58 @@ window.ZyroEnergyShare={cardHtml(m){return m?.text===request&&m.from!==current?.
 conversation.addEventListener('click',e=>{if(e.target.closest('[data-ze-incoming]')&&chatRoom&&chatRoom.type!=='circle')open('give',true,true);});
 document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.hidden){++generation;detach();}else void connect();});
 
-// Installed Android builds render a separate menu inside modesView. Use its
-// real cards, without recreating their handlers or touching protected panels.
+// Match the visible navigation cards themselves, not version-specific CSS markers.
 let layoutFrame=0,modeMenu=null;
+const keys=new Map([['accompagnami','journey'],['i miei luoghi','places'],['batteria degli amici','friends'],['check-in','checkin'],['check in','checkin'],['pick pocket','pick'],['sos e destinatari','sos'],['sos rapido','rapid'],['sos shake','shake'],['sos back tap','backtap']]);
+const norm=t=>String(t||'').replace(/[\s\u200b\u200c\u200d\ufeff]+/g,' ').trim().toLowerCase();
+function visible(n){return n.getClientRects().length>0&&getComputedStyle(n).visibility!=='hidden';}
+function findMenu(){
+ const groups=new Map(),walk=document.createTreeWalker(modes,NodeFilter.SHOW_TEXT);let leaf;
+ while((leaf=walk.nextNode())){
+  const k=keys.get(norm(leaf.nodeValue));if(!k||!leaf.parentElement||!visible(leaf.parentElement))continue;
+  for(let n=leaf.parentElement;n&&n!==modes;n=n.parentElement){
+   const p=n.parentElement;if(!p||!modes.contains(p))break;
+   if(!visible(n)||n.querySelector('input,textarea,select,form')||norm(n.textContent).length>300)continue;
+   if(n.querySelectorAll('button,a[href],[role="button"],summary').length>1)continue;
+   let g=groups.get(p);if(!g)groups.set(p,g=new Map());
+   if(!g.has(k))g.set(k,n);
+  }
+ }
+ let best=null,score=-1;
+ for(const [parent,g] of groups){
+  if(!g.has('journey')||!g.has('places')||!g.has('friends'))continue;
+  if(new Set(g.values()).size!==g.size)continue;
+  if(g.size>score){best={parent,g};score=g.size;}
+ }
+ return best;
+}
 function reorderModes(){
  layoutFrame=0;
- if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.hasAttribute('data-zw-other-mode')||modes.classList.contains('zp-open'))return;
- const firstSos=modes.querySelector('.zyro-sos-tile1211');
- const menu=firstSos?.parentElement||modes.querySelector('[data-zyro-mode-neon]')?.parentElement;
- if(!menu||menu===modes||!modes.contains(menu))return;
- modeMenu=menu;
- const names=['Accompagnami','I miei luoghi','Batteria degli amici','Check-in','Check in','Pick Pocket'];
- const titles=new Map();
- for(const child of menu.children){
-  if(child===card||child.id==='zyroWeather'||child.classList.contains('zyro-sos-tile1211'))continue;
-  if(child.querySelector('input,textarea,select,form')||(child.textContent||'').trim().length>240)continue;
-  const walk=document.createTreeWalker(child,NodeFilter.SHOW_TEXT);let leaf;
-  while((leaf=walk.nextNode())){const name=leaf.nodeValue.replace(/\s+/g,' ').trim();if(names.includes(name)){titles.set(name,child);break;}}
- }
- const journey=titles.get('Accompagnami'),places=titles.get('I miei luoghi'),friends=titles.get('Batteria degli amici'),checkin=titles.get('Check-in')||titles.get('Check in');
- if(!journey||!places||!friends)return;
- const after=(node,ref)=>{if(node&&ref&&node!==ref&&(node.parentElement!==menu||ref.nextElementSibling!==node))ref.after(node);};
- // The four SOS cards remain contiguous. Weather is first in the actual menu.
- if(weather&&menu.firstElementChild&&weather!==menu.firstElementChild)menu.insertBefore(weather,menu.firstElementChild);
- after(places,journey);
- // Keep any other existing mode in its original relative order.
- const end=[...menu.children].filter(n=>n!==friends&&n!==card&&n!==weather&&(n.classList.contains('zyro-sos-tile1211')||[...titles.values()].includes(n)||n.hasAttribute('data-zyro-mode-neon')||((n.textContent||'').trim().length<180&&!/abbonamento|piano unico/i.test(n.textContent||'')&&!n.querySelector('input,textarea,select,form')&&(n.matches('button,[role=button],a[href]')||n.querySelectorAll('button,[role=button],a[href],summary').length===1)))).at(-1)||checkin||places;
- after(card,end);after(friends,card);
+ if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.classList.contains('zp-open'))return;
+ const found=findMenu();if(!found)return;
+ const {parent:menu,g}=found;modeMenu=menu;
+ // A visible list is stronger evidence than stale native back-button markers.
+ modes.removeAttribute('data-zw-other-mode');
+ const w=document.getElementById('zyroWeather')||weather;
+ const journey=g.get('journey'),places=g.get('places'),friends=g.get('friends');
+ const all=[...menu.children].filter(n=>[...g.values()].includes(n));
+ const first=all[0];if(!first)return;
+ if(w&&w!==first.previousElementSibling)menu.insertBefore(w,first);
+ if(journey.nextElementSibling!==places)journey.after(places);
+ const last=[...menu.children].filter(n=>n!==friends&&[...g.values()].includes(n)).at(-1)||places;
+ if(last.nextElementSibling!==card)last.after(card);
+ if(card.nextElementSibling!==friends)card.after(friends);
+ // Some Android layouts use explicit flex/grid order. Synchronize visual and DOM order.
+ const ordered=[...menu.children].filter(n=>n===w||n===card||[...g.values()].includes(n));
+ for(let k=0;k<ordered.length;k++){const n=ordered[k];if(n.style.getPropertyValue('order')!==String(k))n.style.setProperty('order',String(k),'important');}
+ card.hidden=false;card.removeAttribute('aria-hidden');
 }
-function scheduleModeOrder(){if(!layoutFrame)layoutFrame=requestAnimationFrame(reorderModes);}
+function scheduleModeOrder(){if(!layoutFrame&&!modes.classList.contains('hidden'))layoutFrame=requestAnimationFrame(reorderModes);}
 new MutationObserver(records=>{
- if(records.some(r=>r.target===modes||r.target===modeMenu||r.type==='attributes'&&r.target.classList?.contains('zyro-sos-tile1211')||r.type==='childList'&&(!modeMenu||!modes.contains(modeMenu))&&[...r.addedNodes].some(n=>n.nodeType===1)))scheduleModeOrder();
+ if(records.some(r=>r.target===modes||r.target===modeMenu||r.type==='childList'&&(!modeMenu||!modes.contains(modeMenu))&&[...r.addedNodes].some(n=>n.nodeType===1)))scheduleModeOrder();
 }).observe(modes,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','data-zw-detail','data-zw-other-mode']});
-modes.addEventListener('zyro:weather-closed',reorderModes);
+modes.addEventListener('zyro:weather-closed',scheduleModeOrder);
+document.addEventListener('click',e=>{if(e.target.closest?.('.bottom-nav .nav-item')||e.target.closest?.('#modesView'))scheduleModeOrder();},true);
+window.addEventListener('zyro:presence-state',()=>{if(!modeMenu||!modes.contains(modeMenu))scheduleModeOrder();});
 scheduleModeOrder();
 })();
