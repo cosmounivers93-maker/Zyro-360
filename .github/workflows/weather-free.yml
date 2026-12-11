@@ -16,5 +16,6 @@ jobs:
         with:
           node-version: '22'
       - run: node --check server.mjs && node --check weather-free.mjs && node --check public/zyro-weather-free.js
+      - run: npm install --no-audit --no-fund
       - run: node --test test/weather-free.test.mjs
-      - run: node --test tests/admin-fluid-2162.test.mjs tests/invite-friend-2164.test.mjs tests/modes-v190.test.mjs test/recovery-tab-2079.test.mjs
+      - run: npm test
