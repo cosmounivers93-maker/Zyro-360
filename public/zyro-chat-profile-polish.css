@@ -166,3 +166,16 @@ html[data-theme] body #appScreen #chatConversation #chatForm{backdrop-filter:non
 html[data-theme] body #appScreen #chatMessages .chat-bubble{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important;transition:none!important}
 html[data-theme] body #profileSettingsDrawer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 @media(prefers-reduced-motion:reduce){html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.circle-actions button,.btn,.mini-btn,.text-action),html[data-theme] body #profileSettingsDrawer :is(button,a[href]){transition:none!important}}
+
+/* Instant interaction across the five tabs: no layout-affecting transition on tap.
+   Map gestures, native safety controls and weather illustrations remain untouched. */
+html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.chat-filter,#chatClose,#profileMore,[data-settings-target],#zyroWeather summary,#zyroWeather .zw-btn,#zyroWeather .zw-result),
+html[data-theme] body #profileSettingsDrawer :is(button,a[href]){
+ touch-action:manipulation;transition-property:opacity,transform!important;transition-delay:0ms!important;
+}
+html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.chat-filter,#chatClose,#profileMore,[data-settings-target],#zyroWeather summary,#zyroWeather .zw-btn,#zyroWeather .zw-result):active,
+html[data-theme] body #profileSettingsDrawer button:not(:disabled):active{
+ transition-duration:0ms!important;transition-delay:0ms!important;
+}
+html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.chat-filter,#chatClose,#profileMore,[data-settings-target],#zyroWeather summary):active{opacity:.86}
+html[data-theme] body #appScreen :is(.view,.chat-conversation),html[data-theme] body #profileSettingsDrawer .zyro-settings-pane{scroll-behavior:auto!important}
