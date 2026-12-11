@@ -149,3 +149,20 @@ html[data-theme] body #appScreen :is(.btn,.mini-btn,.text-action,.chat-room,.cir
   transition:none!important;
  }
 }
+
+/* Lightweight compositor-only feedback and a static glass substitute while typing.
+   Avoid animating filters/shadows or repainting full scroll surfaces on input. */
+html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.circle-actions button,.btn,.mini-btn,.text-action),
+html[data-theme] body #profileSettingsDrawer :is(button,a[href]){
+ transition-property:transform,opacity!important;transition-duration:80ms!important;transition-delay:0ms!important;
+}
+html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.circle-actions button,.btn,.mini-btn,.text-action):not(:disabled):active,
+html[data-theme] body #profileSettingsDrawer button:not(:disabled):active{opacity:.86}
+html[data-theme] body #appScreen :is(input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select),
+html[data-theme] body #profileSettingsDrawer :is(input,textarea,select){transition:none!important;animation:none!important}
+html[data-theme="light"] body #appScreen :is(.topbar,.bottom-nav){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:linear-gradient(125deg,#f2fafff5,#e8edfaf5)!important}
+html[data-theme="dark"] body #appScreen :is(.topbar,.bottom-nav){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#15283af5!important}
+html[data-theme] body #appScreen #chatConversation #chatForm{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition:none!important}
+html[data-theme] body #appScreen #chatMessages .chat-bubble{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important;transition:none!important}
+html[data-theme] body #profileSettingsDrawer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media(prefers-reduced-motion:reduce){html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.circle-actions button,.btn,.mini-btn,.text-action),html[data-theme] body #profileSettingsDrawer :is(button,a[href]){transition:none!important}}
