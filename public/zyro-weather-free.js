@@ -37,7 +37,7 @@ function scheduleModeVisibility(){
 }
 function openWeatherMode(){
  if(ownDetail||visibleModeBack())return;
- ownDetail=true;modes.removeAttribute('data-zw-other-mode');modes.setAttribute('data-zw-detail','');
+ ownDetail=true;if(section.parentElement!==modes)modes.append(section);modes.removeAttribute('data-zw-other-mode');modes.setAttribute('data-zw-detail','');
  back.hidden=false;details.open=true;summary.setAttribute('aria-expanded','true');
  section.scrollIntoView({block:'start',behavior:'instant'});
 }
@@ -45,6 +45,7 @@ function closeWeatherMode(restore=true){
  if(!ownDetail)return;
  ownDetail=false;details.open=false;back.hidden=true;summary.setAttribute('aria-expanded','false');
  modes.removeAttribute('data-zw-detail');
+ modes.dispatchEvent(new Event('zyro:weather-closed'));
  if(restore){section.scrollIntoView({block:'nearest',behavior:'instant'});summary.focus({preventScroll:true});}
  scheduleModeVisibility();
 }
