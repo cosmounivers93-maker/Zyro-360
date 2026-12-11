@@ -179,3 +179,22 @@ html[data-theme] body #profileSettingsDrawer button:not(:disabled):active{
 }
 html[data-theme] body #appScreen :is(.bottom-nav .nav-item,.chat-room,.chat-filter,#chatClose,#profileMore,[data-settings-target],#zyroWeather summary):active{opacity:.86}
 html[data-theme] body #appScreen :is(.view,.chat-conversation),html[data-theme] body #profileSettingsDrawer .zyro-settings-pane{scroll-behavior:auto!important}
+
+/* First-frame feedback across ordinary interface controls. No fake success,
+   no delayed click dispatch and no new animations on safety or map controls. */
+html[data-theme] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView) :is(button:not(:disabled),summary,a[href],label:has(input[type=checkbox]:not(:disabled))),
+html[data-theme] body #profileSettingsDrawer :is(button:not(:disabled),summary,a[href]){
+ touch-action:manipulation;transition-property:opacity,transform!important;transition-delay:0ms!important;
+}
+html[data-theme] body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView) :is(button:not(:disabled),summary,a[href],label:has(input[type=checkbox]:not(:disabled))):active,
+html[data-theme] body #profileSettingsDrawer :is(button:not(:disabled),summary,a[href]):active{
+ transition-duration:0ms!important;transition-delay:0ms!important;opacity:.86;
+}
+html[data-theme] body #profileSettingsDrawer{
+ transition:transform 90ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 90ms!important;
+}
+html[data-theme] body #profileSettingsDrawer.is-open{transition:transform 90ms cubic-bezier(.2,.8,.2,1),visibility 0s!important}
+html[data-theme] body #profileSettingsBackdrop{transition:opacity 80ms linear!important}
+@media(prefers-reduced-motion:reduce){
+ html[data-theme] body #profileSettingsDrawer,html[data-theme] body #profileSettingsDrawer.is-open,html[data-theme] body #profileSettingsBackdrop{transition:none!important}
+}
