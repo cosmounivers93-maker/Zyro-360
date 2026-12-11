@@ -78,7 +78,7 @@ function reorderModes(){
  layoutFrame=0;
  if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.hasAttribute('data-zw-other-mode')||modes.classList.contains('zp-open'))return;
  const firstSos=modes.querySelector('.zyro-sos-tile1211');
- const menu=firstSos?.parentElement;
+ const menu=firstSos?.parentElement||modes.querySelector('[data-zyro-mode-neon]')?.parentElement;
  if(!menu||menu===modes||!modes.contains(menu))return;
  const names=['Accompagnami','I miei luoghi','Batteria degli amici','Check-in','Check in','Pick Pocket'];
  const titles=new Map();
@@ -92,11 +92,10 @@ function reorderModes(){
  if(!journey||!places||!friends)return;
  const after=(node,ref)=>{if(node&&ref&&node!==ref&&(node.parentElement!==menu||ref.nextElementSibling!==node))ref.after(node);};
  // The four SOS cards remain contiguous. Weather is first in the actual menu.
- const sos=Array.from(menu.children).find(n=>n.classList.contains('zyro-sos-tile1211'));
- if(weather&&sos){if(weather.parentElement!==menu||weather!==menu.firstElementChild)menu.insertBefore(weather,menu.firstElementChild);}
+ if(weather&&menu.firstElementChild&&weather!==menu.firstElementChild)menu.insertBefore(weather,menu.firstElementChild);
  after(places,journey);
  // Keep any other existing mode in its original relative order.
- const end=[...menu.children].filter(n=>n!==friends&&n!==card&&n!==weather&&(n.classList.contains('zyro-sos-tile1211')||[...titles.values()].includes(n))).at(-1)||checkin||places;
+ const end=[...menu.children].filter(n=>n!==friends&&n!==card&&n!==weather&&(n.classList.contains('zyro-sos-tile1211')||[...titles.values()].includes(n)||n.hasAttribute('data-zyro-mode-neon')||((n.textContent||'').trim().length<180&&!/abbonamento|piano unico/i.test(n.textContent||'')&&!n.querySelector('input,textarea,select,form')&&(n.matches('button,[role=button],a[href]')||n.querySelectorAll('button,[role=button],a[href],summary').length===1)))).at(-1)||checkin||places;
  after(card,end);after(friends,card);
 }
 function scheduleModeOrder(){if(!layoutFrame)layoutFrame=requestAnimationFrame(reorderModes);}
