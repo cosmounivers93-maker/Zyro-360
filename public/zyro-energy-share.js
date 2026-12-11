@@ -117,7 +117,7 @@ function findMenu(preferred){
 function reorderModes(preferred){
  layoutFrame=0;
  if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.classList.contains('zp-open'))return;
- const found=findMenu(preferred?.nodeType===1?preferred:modeMenu);if(!found){
+ const found=findMenu(preferred?.nodeType===1?preferred:modeMenu||(typeof window!=='undefined'?window.ZyroModesMenuParent:null));if(!found){
   // Older builds may put the weather entry outside the generated card list.
   // Keep the new feature accessible there until the real list is mounted.
   const w=document.getElementById('zyroWeather')||weather;
