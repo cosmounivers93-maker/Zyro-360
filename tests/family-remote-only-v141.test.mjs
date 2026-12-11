@@ -39,8 +39,8 @@ test('Premium maintains optional automatic screen lock and other safety features
 });
 test('client disables remote contact switches for non-Family without blocking GPS/SOS',()=>{
  assert.match(client,/\(\(type==='ring'\|\|type==='lock'\)\&\&!family\)/);
- assert.match(client,/Piano unico ZYRO 360: durante un allarme Pick Pocket attivo e con consenso/);
- assert.match(client,/Piano unico ZYRO 360: richiede il permesso di amministratore Android/);
+ assert.match(client,/Solo durante un allarme con Protezione avanzata attiva\. Permesso revocabile/);
+ assert.match(client,/Solo durante un allarme con Protezione avanzata attiva e autorizzazione Android\. Permesso revocabile/);
  assert.match(client,/addToggle\('gps'/);
  assert.match(client,/addToggle\('sos'/);
 });
