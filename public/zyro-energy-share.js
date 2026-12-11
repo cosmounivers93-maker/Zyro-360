@@ -76,7 +76,25 @@ let layoutFrame=0,modeMenu=null;
 const keys=new Map([['accompagnami','journey'],['i miei luoghi','places'],['batteria degli amici','friends'],['check-in','checkin'],['check in','checkin'],['pick pocket','pick'],['sos e destinatari','sos'],['sos rapido','rapid'],['sos shake','shake'],['sos back tap','backtap']]);
 const norm=t=>String(t||'').replace(/[\s\u200b\u200c\u200d\ufeff]+/g,' ').trim().toLowerCase();
 function visible(n){return n.getClientRects().length>0&&getComputedStyle(n).visibility!=='hidden';}
-function findMenu(){
+function findMenu(preferred){
+ // The SOS decorator already identifies the actual installed menu. Reuse
+ // its parent and card accent markers instead of trying to infer its layout.
+ if(preferred&&modes.contains(preferred)){
+  const g=new Map();
+  const colors={blue:'pick',violet:'journey',mint:'checkin',green:'friends',amber:'places'};
+  const sosKeys=['sos','rapid','shake','backtap'];
+  for(const n of preferred.children){
+   if(n===card||n.id==='zyroWeather')continue;
+   const kind=n.dataset?.zyroSosKind,accent=n.dataset?.zyroModeNeon;
+   let key=kind!==undefined?sosKeys[Number(kind)]:colors[accent];
+   if(!key){
+    const walk=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let leaf;
+    while((leaf=walk.nextNode())){key=keys.get(norm(leaf.nodeValue));if(key)break;}
+   }
+   if(key&&!g.has(key))g.set(key,n);
+  }
+  if(g.has('journey')&&g.has('places')&&g.has('friends'))return {parent:preferred,g};
+ }
  const groups=new Map(),walk=document.createTreeWalker(modes,NodeFilter.SHOW_TEXT);let leaf;
  while((leaf=walk.nextNode())){
   const k=keys.get(norm(leaf.nodeValue));if(!k||!leaf.parentElement)continue;
@@ -96,10 +114,10 @@ function findMenu(){
  }
  return best;
 }
-function reorderModes(){
+function reorderModes(preferred){
  layoutFrame=0;
  if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.classList.contains('zp-open'))return;
- const found=findMenu();if(!found){
+ const found=findMenu(preferred?.nodeType===1?preferred:modeMenu);if(!found){
   // Older builds may put the weather entry outside the generated card list.
   // Keep the new feature accessible there until the real list is mounted.
   const w=document.getElementById('zyroWeather')||weather;
@@ -121,7 +139,8 @@ function reorderModes(){
  // Some Android layouts use explicit flex/grid order. Synchronize visual and DOM order.
  const ordered=[...menu.children];
  for(let k=0;k<ordered.length;k++){const n=ordered[k];if(n.style.getPropertyValue('order')!==String(k)||n.style.getPropertyPriority('order')!=='important')n.style.setProperty('order',String(k),'important');}
- card.hidden=false;card.removeAttribute('aria-hidden');
+ card.hidden=false;card.removeAttribute('aria-hidden');card.classList.remove('hidden');
+ modes.dataset.zyroEnergyMenu='ready';
 }
 function scheduleModeOrder(){if(!layoutFrame&&!modes.classList.contains('hidden'))layoutFrame=requestAnimationFrame(reorderModes);}
 new MutationObserver(records=>{
@@ -130,5 +149,6 @@ new MutationObserver(records=>{
 modes.addEventListener('zyro:weather-closed',scheduleModeOrder);
 document.addEventListener('click',e=>{if(e.target.closest?.('.bottom-nav .nav-item')||e.target.closest?.('#modesView'))scheduleModeOrder();},true);
 window.addEventListener('zyro:presence-state',()=>{if(!modeMenu||!modes.contains(modeMenu))scheduleModeOrder();});
+window.ZyroEnergyShare.mountMenu=reorderModes;
 scheduleModeOrder();
 })();
