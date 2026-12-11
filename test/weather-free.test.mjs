@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {weatherPoint,weatherSummary,createWeatherProvider,installWeather} from '../weather-free.mjs';
+const now=Date.parse('2026-12-11T09:00:00Z');
+const raw={properties:{meta:{updated_at:'2026-12-11T06:00:00Z'},timeseries:[
+ {time:'2026-12-11T09:00:00Z',data:{instant:{details:{air_temperature:12,relative_humidity:85,wind_speed:3}},next_1_hours:{summary:{symbol_code:'rain'},details:{precipitation_amount:1}}}},
+ {time:'2026-12-11T12:00:00Z',data:{instant:{details:{air_temperature:13}},next_6_hours:{summary:{symbol_code:'rainandthunder'}}}}
+]}};
+test('coordinates are validated and rounded',()=>{assert.deepEqual(weatherPoint({lat:41.9028,lon:12.4964}),{lat:41.9,lon:12.5});for(const p of [{},{lat:null,lon:2},{lat:91,lon:0},{lat:true,lon:0},{lat:'',lon:0}])assert.equal(weatherPoint(p),null);});
+test('forecast identifies a possible thunderstorm without making up absent values',()=>{const d=weatherSummary(raw,now);assert.equal(d.current.temp,12);assert.equal(d.forecast[1].humidity,null);assert.deepEqual(d.risk,{time:'2026-12-11T12:00:00Z',type:'thunder'});assert.throws(()=>weatherSummary({},now));});
+test('provider caches and deduplicates same coordinates',async()=>{let calls=0;const forecast=createWeatherProvider({clock:()=>now,fetcher:async(url,opts)=>{calls++;assert.equal(url.hostname,'api.met.no');assert.match(opts.headers['User-Agent'],/Zyro360/);return {ok:true,headers:new Headers({expires:'Fri, 11 Dec 2026 10:00:00 GMT'}),json:async()=>raw};}});const p={lat:41.9,lon:12.5};const [a,b]=await Promise.all([forecast(p),forecast(p)]);assert.equal(a,b);await forecast(p);assert.equal(calls,1);});
+test('alert opt in and opt out work for an account with no paid plan',()=>{const routes=new Map(),app={post:(p,...h)=>routes.set('POST '+p,h.at(-1)),get:(p,...h)=>routes.set('GET '+p,h.at(-1))};let saves=0;const user={id:'free',premiumUntil:0};installWeather(app,{requireAuth(){},limit(){},getDb:()=>({users:{free:user}}),save:()=>saves++,sendEventPush:async()=>({accepted:1}),cleanText:s=>String(s||'')});const res={status(n){this.code=n;return this;},json(x){this.body=x;return this;},set(){return this;}};const post=routes.get('POST /api/weather/alerts');post({user,body:{enabled:true,lat:41.9,lon:12.5,label:'Roma'}},res);assert.equal(user.weatherAlerts.label,'Roma');assert.equal(res.body.enabled,true);post({user,body:{enabled:false}},res);assert.equal(user.weatherAlerts,undefined);assert.equal(saves,2);});
