@@ -40,7 +40,7 @@ function setRole(next){
  q('.ze-guide').textContent=role==='give'?'Apri le impostazioni batteria e attiva la ricarica wireless inversa, se disponibile. Appoggia i telefoni schiena contro schiena. Evita di condividere energia sotto il 20%.':'Il telefono ricevente deve supportare la ricarica wireless Qi. Sul telefono donatore attiva la ricarica inversa, poi allinea il retro dei due telefoni. La ricezione Qi di solito non richiede un interruttore.';
  showBattery();
 }
-function open(next='receive'){
+function openAuthorized(next='receive'){
  if(dialog.open)return;
  q('.ze-settings-status').textContent='';
  setRole(next);dialog.showModal();q(".ze-close").focus({preventScroll:true});dialog.scrollTop=0;void connect();
@@ -49,11 +49,29 @@ q('.ze-close').onclick=()=>dialog.close();
 goal.querySelectorAll('[data-ze-goal]').forEach(b=>b.onclick=()=>{if(monitoring)return;const value=Number(b.dataset.zeGoal);if(![5,10,15,20].includes(value))return;goalValue=value;goal.querySelectorAll('[data-ze-goal]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));});
 dialog.addEventListener('close',()=>{++generation;detach();finish();q('.ze-settings-status').textContent='';});
 dialog.querySelectorAll('[data-ze-role]').forEach(b=>b.onclick=()=>setRole(b.dataset.zeRole));
-start.onclick=()=>{if(!battery)return;const p=Math.round(battery.level*100);if(role==='give'&&p<=20){result.textContent='Batteria troppo bassa: non avviare la condivisione.';return;}if(role==='receive'&&p>=100){result.textContent='La batteria risulta già carica.';return;}baseline=p;monitoring=true;start.hidden=true;stop.hidden=false;setGoalDisabled(true);showBattery();};
+start.onclick=async()=>{if(!battery||accessPending)return;accessPending=true;try{if(!await verifyAccess()||!dialog.open||current?.me?.id!==accessOwner||!battery)return;}finally{accessPending=false;}const p=Math.round(battery.level*100);if(role==='give'&&p<=20){result.textContent='Batteria troppo bassa: non avviare la condivisione.';return;}if(role==='receive'&&p>=100){result.textContent='La batteria risulta già carica.';return;}baseline=p;monitoring=true;start.hidden=true;stop.hidden=false;setGoalDisabled(true);showBattery();};
 stop.onclick=()=>{finish(false);result.textContent='Monitoraggio terminato. Se la ricarica inversa è attiva, spegnila manualmente.';};
-card.querySelector('button').onclick=e=>{e.stopPropagation();open();};
+let accessPending=false,accessOwner=null;
+function entitled(){return current?.me?.features?.energyShare===true;}
+function refreshAccess(){
+ const me=current?.me,allowed=entitled(),known=typeof me?.features?.energyShare==='boolean';
+ const label=card.querySelector('.ze-label small');
+ const copy=allowed?'Energy Share · Condividi energia da vicino':known?'Inclusa nell’abbonamento unico · 2,99 €/mese':'Energy Share · Condividi energia da vicino';
+ if(label.textContent!==copy)label.textContent=copy;
+ if(card.dataset.zeLocked!==String(known&&!allowed))card.dataset.zeLocked=String(known&&!allowed);
+ if(dialog.open&&(!allowed||me?.id!==accessOwner)){++generation;detach();finish();dialog.close();}
+}
+async function verifyAccess(){
+ const owner=current?.me?.id;if(!owner)return false;
+ try{const response=await api('/api/energy-share/access',{cache:'no-store'});return response.allowed===true&&current?.me?.id===owner;}
+ catch(e){if(e.status===402&&current?.me?.id===owner){toast('Ricarica Wireless è inclusa nell’abbonamento unico da 2,99 €/mese.');showView('settings');openProfileSettings('premium');}else toast(e.message||'Verifica accesso non riuscita.',true);return false;}
+}
+card.querySelector('button').onclick=async e=>{e.stopPropagation();if(accessPending||dialog.open)return;accessPending=true;const owner=current?.me?.id;try{if(await verifyAccess()&&owner===current?.me?.id){accessOwner=owner;openAuthorized();}}finally{accessPending=false;}};
+window.addEventListener('zyro:presence-state',refreshAccess);
+refreshAccess();
 q('.ze-settings').onclick=async()=>{
  const button=q('.ze-settings'),status=q('.ze-settings-status');
+ if(accessPending)return;accessPending=true;try{if(!await verifyAccess()||!dialog.open||current?.me?.id!==accessOwner)return;}finally{accessPending=false;}
  const manual='Apri Impostazioni → Batteria e cerca Ricarica wireless inversa, Condivisione batteria o Wireless PowerShare. Se la voce manca, verifica la compatibilità del modello.';
  if(typeof zyroNativeRequest!=='function'||typeof window.ZyroNative?.postMessage!=='function'){status.textContent=manual;return;}
  button.disabled=true;
@@ -64,7 +82,7 @@ q('.ze-settings').onclick=async()=>{
  finally{button.disabled=false;}
 };
 window.ZyroEnergyShare={cardHtml(){return '';}}; // Compatibility with older cached chat renderer.
-document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.hidden){++generation;detach();}else void connect();});
+document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.hidden){++generation;detach();}else void (async()=>{if(await verifyAccess()&&dialog.open&&current?.me?.id===accessOwner)void connect();else if(dialog.open)dialog.close();})();});
 
 // Match the visible navigation cards themselves, not version-specific CSS markers.
 let layoutFrame=0,modeMenu=null,lastOrderedChildren=null;
