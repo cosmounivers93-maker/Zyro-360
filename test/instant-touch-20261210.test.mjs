@@ -73,3 +73,26 @@ test('nonurgent tab work runs only after first paint and stale navigation is can
  assert.equal(calls,0);frames.shift()();assert.equal(calls,0);frames.shift()();assert.equal(calls,1);
  vm.runInContext('afterZyroPaint(work,valid)',ctx);frames.shift()();valid=false;frames.shift()();assert.equal(calls,1);
 });
+
+test('SOS grid requires four contiguous distinct existing cards, and ignores other cards',()=>{
+ const start=js.indexOf('function findZyroSosTileGroup('),end=js.indexOf('(function installZyroSosTileGrid()',start);
+ assert.ok(start>=0&&end>start);
+ const find=new Function(js.slice(start,end)+';return findZyroSosTileGroup;')();
+ const root={children:[]};
+ const names=['SOS e destinatari','SOS rapido','SOS Shake','SOS Back Tap'];
+ const card=name=>({textContent:name,parentElement:root,querySelector:()=>null,querySelectorAll:()=>[]});
+ const cards=names.map(card),other=card('Meteo');
+ root.children=[...cards,other];
+ const labels=cards.map((node,i)=>({name:names[i],node}));
+ assert.equal(find(root,labels).parent,root);
+ assert.deepEqual(find(root,labels).items.map(x=>x.card),cards);
+ root.children=[cards[0],other,...cards.slice(1)];
+ assert.equal(find(root,labels),null);
+ assert.equal(find(root,labels.slice(0,3)),null);
+});
+test('press feedback does not synthesize actions or block physical touch',()=>{
+ const start=js.indexOf('(function installZyroPressFeedback()');
+ assert.ok(start>=0);const code=js.slice(start);
+ assert.match(code,/pointerdown/);assert.match(code,/pointercancel/);assert.match(code,/passive:true/);
+ assert.doesNotMatch(code,/\.click\(|preventDefault\(|dispatchEvent\(/);
+});
