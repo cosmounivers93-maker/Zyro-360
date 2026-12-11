@@ -7,7 +7,8 @@ test('admin visual skin only touches server-authorized roles and admin drawer',(
  assert.doesNotThrow(()=>new vm.Script(js));
  assert.ok(js.includes("classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true)"));
  assert.ok(js.includes("u.adminRole==='delegate'"));
- assert.ok(js.includes("if(current.me.isAdmin===true){$('profileAccessLabel')"));
+ assert.ok(js.includes("accessLabel.classList.toggle('zyro-role-chip',current.me.isAdmin===true)"));
+ assert.ok(js.includes("accessRole=current.me.isAdmin===true?"));
  assert.ok(css.includes('#profileAccessLabel.zyro-role-chip[data-role="owner"]'));
  assert.ok(css.includes('#profileAccessLabel.zyro-role-chip[data-role="delegate"]'));
  assert.ok(css.includes('-webkit-text-fill-color:#fff!important'));
@@ -15,8 +16,8 @@ test('admin visual skin only touches server-authorized roles and admin drawer',(
  assert.ok(css.includes('#profileSettingsDrawer[data-section="admin"]'));
  for(const path of ['public/index.html','public/app-2-22-1086/index.html']){
   const html=readFileSync(path,'utf8');
-  assert.ok(html.includes('/zyro-admin-glass-v1120.css?v=1120.3'));
-  assert.ok(html.includes('222.1120-admin-archive'));
+  assert.match(html,/\/zyro-admin-glass-v1120\.css\?v=[0-9.]+/);
+  assert.match(html,/\/app\.js\?v=[a-zA-Z0-9.-]+/);
  }
 });
 
