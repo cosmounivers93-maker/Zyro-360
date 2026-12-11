@@ -40,7 +40,7 @@ export function createWeatherProvider({fetcher=fetch,clock=Date.now}={}){
   try{return await job;}finally{pending.delete(key);}
  };
 }
-export function installWeather(app,{requireAuth,limit,db,save,sendEventPush,cleanText}){
+export function installWeather(app,{requireAuth,limit,getDb,save,sendEventPush,cleanText}){
  const forecast=createWeatherProvider();
  const wrap=fn=>async(req,res)=>{try{await fn(req,res);}catch{res.status(502).json({error:'Servizio meteo temporaneamente non disponibile. Riprova più tardi.'});}};
  app.post('/api/weather/forecast',requireAuth,limit,wrap(async(req,res)=>{
@@ -56,7 +56,9 @@ export function installWeather(app,{requireAuth,limit,db,save,sendEventPush,clea
   if(hit&&hit.until>Date.now())return res.json({items:hit.items});
   if(Date.now()-searchAt<1200)return res.status(429).json({error:'Riprova tra qualche secondo.'});
   searchAt=Date.now();
-  const url=new URL(process.env.ZYRO_DESTINATION_GEOCODER_URL||'https://nominatim.openstreetmap.org/search');
+  const configured=process.env.ZYRO_DESTINATION_GEOCODER_URL;
+  if(!configured)return res.status(503).json({error:'Fornitore di ricerca città non configurato.'});
+  const url=new URL(configured);
   if(url.protocol!=='https:')return res.status(503).json({error:'Ricerca città non disponibile.'});
   url.searchParams.set('q',q);url.searchParams.set('format','jsonv2');url.searchParams.set('limit','5');
   const response=await fetch(url,{headers:{'User-Agent':UA,'Accept-Language':'it'},signal:AbortSignal.timeout(5000)});
@@ -79,6 +81,7 @@ export function installWeather(app,{requireAuth,limit,db,save,sendEventPush,clea
  async function sweep(){
   if(running)return;running=true;
   try{
+   const db=getDb();
    const users=Object.values(db.users).filter(u=>u.weatherAlerts&&!u.bannedAt);
    const ids=new Set(users.map(u=>u.id));for(const id of checked.keys())if(!ids.has(id))checked.delete(id);
    if(!users.length)return;
