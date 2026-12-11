@@ -1434,24 +1434,27 @@ function showView(view){
   if(view!=='chats'&&chatRoom)closeChat();
   activeView=view;
   document.body.classList.toggle('zyro-home-no-brand',view==='home');
-  for(const id of order)$(`${id}View`).classList.toggle('hidden',id!==view);
+  for(const id of order){
+    const panel=$(`${id}View`),hide=id!==view;
+    if(panel.classList.contains('hidden')!==hide)panel.classList.toggle('hidden',hide);
+  }
   // Retain the fixed map layout while another tab is open. Keep the hidden
   // class for all existing view guards; inert also removes focus and input.
   const homePanel=$('homeView');
   const retainHome=view!=='home'&&!!current&&!!stableMap&&stableMapState==='ready';
-  if(retainHome){
+  if(retainHome&&homePanel.getAttribute('aria-hidden')!=='true'){
     homePanel.style.setProperty('display','block','important');
     homePanel.style.setProperty('visibility','hidden','important');
     homePanel.style.setProperty('opacity','0','important');
     homePanel.style.setProperty('pointer-events','none','important');
     homePanel.setAttribute('inert','');
     homePanel.setAttribute('aria-hidden','true');
-  }else{
+  }else if(!retainHome&&homePanel.getAttribute('aria-hidden')==='true'){
     for(const prop of ['display','visibility','opacity','pointer-events'])homePanel.style.removeProperty(prop);
     homePanel.removeAttribute('inert');
     homePanel.removeAttribute('aria-hidden');
   }
-  document.querySelectorAll('.bottom-nav .nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===view));
+  document.querySelectorAll('.bottom-nav .nav-item').forEach(button=>{const on=button.dataset.view===view;if(button.classList.contains('active')!==on)button.classList.toggle('active',on);});
   if(changed)window.scrollTo({top:0,left:0,behavior:'instant'});
   if(changed){
     cancelZyroScreenMotion();
@@ -4495,32 +4498,39 @@ async function init(){
   !document.body.classList.contains('zyro-settings-open') &&
   !Array.from(document.querySelectorAll('[aria-modal="true"]')).some(el=>
    el.getAttribute('aria-hidden')!=='true' && !el.inert && !el.closest('.hidden,[hidden]') && el.getClientRects().length>0);}
+ function swipeSurface(el){
+  if(!available())return false;
+  for(let n=el;n && !n.matches('.view,.bottom-nav');n=n.parentElement){
+   if(n.scrollWidth>n.clientWidth+4 && /auto|scroll/.test(getComputedStyle(n).overflowX))return false;
+  }
+  return true;
+ }
  document.addEventListener('touchstart',e=>{
   // A new physical touch must not be blocked by a previous swipe's ghost-click guard.
-   g=null;suppressUntil=0;if(e.touches.length!==1 || !available())return;
+  // Normal taps and vertical scrolls must never force modal/layout measurements.
+   g=null;suppressUntil=0;if(e.touches.length!==1 || activeView==='settings' || $('appScreen').classList.contains('hidden') || document.body.classList.contains('zyro-settings-open'))return;
   const el=e.target instanceof Element?e.target:e.target.parentElement;
   if(!el?.closest('.view,.bottom-nav') || el.closest('input,textarea,select,[contenteditable="true"],audio,video,#liveMap,[role="slider"]'))return;
   const t=e.touches[0];if(t.clientX<24 || t.clientX>innerWidth-24)return;
-  for(let n=el;n && !n.matches('.view,.bottom-nav');n=n.parentElement){
-   if(n.scrollWidth>n.clientWidth+4 && /auto|scroll/.test(getComputedStyle(n).overflowX))return;
-  }
-  g={id:t.identifier,x:t.clientX,y:t.clientY,time:performance.now(),view:activeView,axis:null};
+  if(el.closest('[aria-modal="true"],.zw-hours'))return;
+  g={id:t.identifier,x:t.clientX,y:t.clientY,time:performance.now(),view:activeView,axis:null,target:el};
  },{passive:true,capture:true});
  document.addEventListener('touchmove',e=>{
   if(!g)return;const t=e.touches.length===1&&e.touches[0].identifier===g.id?e.touches[0]:null;
   if(e.touches.length!==1 || !t){g=null;return;}
   const dx=t.clientX-g.x,dy=t.clientY-g.y;
   if(!g.axis && Math.max(Math.abs(dx),Math.abs(dy))>10){
-   if(Math.abs(dx)>Math.abs(dy)*1.35)g.axis='x';else{g=null;return;}
+   if(Math.abs(dx)>Math.abs(dy)*1.35&&swipeSurface(g.target))g.axis='x';else{g=null;return;}
   }
   // CSS touch-action:pan-y handles horizontal gestures; no scroll-blocking preventDefault.
  },{passive:true,capture:true});
  document.addEventListener('touchcancel',()=>{g=null;},{passive:true,capture:true});
  document.addEventListener('touchend',e=>{
-  const s=g;g=null;if(!s || e.touches.length || !available() || activeView!==s.view)return;
+  const s=g;g=null;if(!s || e.touches.length || activeView!==s.view)return;
   const t=Array.from(e.changedTouches).find(t=>t.identifier===s.id);if(!t)return;
   const dx=t.clientX-s.x,dy=t.clientY-s.y;
   if(performance.now()-s.time>1200 || Math.abs(dx)<46 || Math.abs(dx)<Math.abs(dy)*1.35)return;
+  if(s.axis==='x'?!available():!swipeSurface(s.target))return;
   const next=order[order.indexOf(activeView)+(dx<0?1:-1)];if(!next)return;
   suppressUntil=performance.now()+400;showView(next);
  },{passive:true,capture:true});
