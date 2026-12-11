@@ -3187,7 +3187,8 @@ function v15ContactsHtml(selected,tag){const contacts=uniqueContacts();
 function v15Time(time){return Number.isFinite(time)?new Date(time).toLocaleString('it-IT',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—';}
 function renderV15(){if(!current)return;
  const me=current.me;
- $('premiumStatus').textContent=me.creatorPremium?'👑 Zyro Creator · Accesso completo a tutte le funzioni.':me.premiumActive?(me.premiumGiftLifetime?'Accesso gratuito a vita · tutte le funzioni attive.':`Abbonamento attivo fino al ${v15Time(me.premiumUntil)}.`):(current.billingReady?'Pagamento e rinnovo gestiti da Google Play.':'Acquisti al momento non disponibili.');
+ const writeText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+ writeText($('premiumStatus'),me.creatorPremium?'👑 Zyro Creator · Accesso completo a tutte le funzioni.':me.premiumActive?(me.premiumGiftLifetime?'Accesso gratuito a vita · tutte le funzioni attive.':`Abbonamento attivo fino al ${v15Time(me.premiumUntil)}.`):(current.billingReady?'Pagamento e rinnovo gestiti da Google Play.':'Acquisti al momento non disponibili.'));
  $('premiumStatus').classList.toggle('ok',!!me.premiumActive);
  renderBillingActions();
  for(const [container,selected,tag] of [['journeyRecipients',journeySelected,'journey-to'],['checkinRecipients',checkinSelected,'checkin-to']]){
@@ -3198,15 +3199,15 @@ function renderV15(){if(!current)return;
  const journeyOptions=$('zyroJourneyOptions');
  // While a trip is active, show its two stop actions immediately below the
  // section title. Do not leave them beneath the long destination form.
- journeyOptions.hidden=onJ;
- if(onJ)journeyOptions.open=false;
+ if(journeyOptions.hidden!==onJ)journeyOptions.hidden=onJ;
+ if(onJ&&journeyOptions.open)journeyOptions.open=false;
  $('journeyInactive').classList.toggle('hidden',onJ);
  $('journeyActive').classList.toggle('hidden',!onJ);
  // The owner's confirmed arrival remains visible after the active controls close.
  let arrivedBanner=$('journeyArrivedBanner2160');
  if(!arrivedBanner){arrivedBanner=document.createElement('div');arrivedBanner.id='journeyArrivedBanner2160';arrivedBanner.setAttribute('role','status');arrivedBanner.style.cssText='padding:15px;margin:12px 0;border-radius:17px;border:1px solid #b6e2d2;background:linear-gradient(135deg,#f3fff9,#d6f1e7);color:#176447;font-weight:700;line-height:1.5';$('journeyActive').insertAdjacentElement('afterend',arrivedBanner);}
- const arrived=j?.status==='arrived';arrivedBanner.hidden=!arrived;arrivedBanner.style.display=arrived?'block':'none';
- if(arrived)arrivedBanner.textContent='✓ Destinazione raggiunta · '+(j.arrivalSource==='gps'?'Arrivo rilevato automaticamente dal GPS':'Arrivo confermato')+(j.arrivedAt?' · '+v15Time(j.arrivedAt):'');else arrivedBanner.textContent='';
+ const arrived=j?.status==='arrived';if(arrivedBanner.hidden===arrived)arrivedBanner.hidden=!arrived;const arrivedDisplay=arrived?'block':'none';if(arrivedBanner.style.display!==arrivedDisplay)arrivedBanner.style.display=arrivedDisplay;
+ writeText(arrivedBanner,arrived?'✓ Destinazione raggiunta · '+(j.arrivalSource==='gps'?'Arrivo rilevato automaticamente dal GPS':'Arrivo confermato')+(j.arrivedAt?' · '+v15Time(j.arrivedAt):''):'');
  const begin=$('journeyActivate2115');
  if(begin){begin.hidden=!waitingJ||!j.responseCounts?.accepted;begin.disabled=!waitingJ||!j.responseCounts?.accepted||journeyActionBusy2115;}
  $('journeyArrived').hidden=!!waitingJ;
@@ -5326,11 +5327,11 @@ window.addEventListener('zyro:presence-state',()=>{tick();if(activeView==='chats
   if(!tile.isConnected&&by('zyroSettingsMenu'))by('zyroSettingsMenu').append(tile);
   if(!pane.isConnected&&by('zyroSettingsPanels'))by('zyroSettingsPanels').append(pane);
   if(!notice.isConnected&&by('appScreen'))by('appScreen').append(notice);
-  tile.hidden=!owner();tile.style.display=owner()?'':'none';
-  if(!owner()){pw.value='';pane.hidden=true;if(typeof activeSettingsPane!=='undefined'&&activeSettingsPane==='announcements2147')showProfileSettingsMenu();}
-  if(typeof activeSettingsPane!=='undefined'&&activeSettingsPane!=='announcements2147')pw.value='';
+  const isOwner=owner(),tileDisplay=isOwner?'':'none';if(tile.hidden===isOwner)tile.hidden=!isOwner;if(tile.style.display!==tileDisplay)tile.style.display=tileDisplay;
+  if(!isOwner){if(pw.value)pw.value='';if(!pane.hidden)pane.hidden=true;if(typeof activeSettingsPane!=='undefined'&&activeSettingsPane==='announcements2147')showProfileSettingsMenu();}
+  if(typeof activeSettingsPane!=='undefined'&&activeSettingsPane!=='announcements2147'&&pw.value)pw.value='';
   const next=data.find(n=>n.expires>Date.now()),show=!!id&&!!next&&!document.hidden&&activeView==='home'&&!m?.sos&&!current?.alerts?.length&&!by('profileSettingsDrawer')?.classList.contains('is-open');
-  notice.hidden=!show;notice.style.display=show?'':'none';
+  if(notice.hidden===show)notice.hidden=!show;const noticeDisplay=show?'':'none';if(notice.style.display!==noticeDisplay)notice.style.display=noticeDisplay;
   const sig=JSON.stringify([id,next]);
   if(!show||sig===signature)return;signature=sig;
   notice.replaceChildren(el('strong','AVVISO UFFICIALE · ZYRO 360','zr2147-eyebrow'),el('h3',next.title),el('p',next.body));
@@ -5590,18 +5591,32 @@ function findZyroSosTileGroup(root,labels){
  const root=document.getElementById('modesView');if(!root)return;
  const names=new Set(['SOS e destinatari','SOS rapido','SOS Shake','SOS Back Tap']);
  let group=null,frame=0;
+ const accents=new Map([['Pick Pocket','blue'],['Accompagnami','violet'],['Check-in','mint'],['Check in','mint'],['Batteria degli amici','green'],['I miei luoghi','amber']]);
+ const normalizeTileText=s=>String(s||'').replace(/[\s\u200b\u200c\u200d\ufeff]+/g,' ').trim();
+ function decorateOtherModes(){
+  if(!group)return;
+  for(const card of group.parent.children){
+   if(card.classList.contains('zyro-sos-tile1211')||card.id==='zyroWeather')continue;
+   if(normalizeTileText(card.textContent).length>240||card.querySelector('input,textarea,select,form'))continue;
+   if(card.querySelectorAll('button,a[href],[role="button"],summary').length>1)continue;
+   const walker=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);let leaf,accent;
+   while((leaf=walker.nextNode())){accent=accents.get(normalizeTileText(leaf.nodeValue));if(accent)break;}
+   if(accent&&card.dataset.zyroModeNeon!==accent)card.dataset.zyroModeNeon=accent;
+  }
+ }
  function clear(){
   if(!group)return;
   group.parent.classList.remove('zyro-sos-grid1211');
+  for(const child of group.parent.children)if(child.dataset.zyroModeNeon)delete child.dataset.zyroModeNeon;
   for(const {card} of group.items){
    card.classList.remove('zyro-sos-tile1211');delete card.dataset.zyroSosKind;
-   for(const node of card.querySelectorAll('.zyro-sos-tile-copy1211,.zyro-sos-tile-icon1211,.zyro-sos-tile-arrow1211,.zyro-sos-tile-title1211,.zyro-sos-tile-description1211,.zyro-sos-tile-state1211'))node.classList.remove('zyro-sos-tile-copy1211','zyro-sos-tile-icon1211','zyro-sos-tile-arrow1211','zyro-sos-tile-title1211','zyro-sos-tile-description1211','zyro-sos-tile-state1211');
+   for(const node of card.querySelectorAll('.zyro-sos-tile-copy1211,.zyro-sos-tile-icon1211,.zyro-sos-tile-arrow1211,.zyro-sos-tile-title1211,.zyro-sos-tile-description1211,.zyro-sos-tile-state1211,.zyro-sos-empty1211'))node.classList.remove('zyro-sos-tile-copy1211','zyro-sos-tile-icon1211','zyro-sos-tile-arrow1211','zyro-sos-tile-title1211','zyro-sos-tile-description1211','zyro-sos-tile-state1211','zyro-sos-empty1211');
   }
   group=null;
  }
  function sync(){
   frame=0;if(root.hidden||root.classList.contains('hidden')||root.hasAttribute('data-zw-other-mode')||root.hasAttribute('data-zw-detail'))return;
-  if(group&&root.contains(group.parent)&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node)&&x.card.classList.contains('zyro-sos-tile1211'))&&group.parent.classList.contains('zyro-sos-grid1211'))return;
+  if(group&&root.contains(group.parent)&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node)&&x.card.classList.contains('zyro-sos-tile1211'))&&group.parent.classList.contains('zyro-sos-grid1211')){decorateOtherModes();return;}
   clear();
   const labels=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let text;
   while((text=walker.nextNode())){
@@ -5625,14 +5640,21 @@ function findZyroSosTileGroup(root,labels){
    }
    const icon=children.find(x=>x!==copy&&(x.matches('svg,img')||x.querySelector('svg,img')));
    if(icon)icon.classList.add('zyro-sos-tile-icon1211');
+   if(card.dataset.zyroSosKind==='0'){
+    // A blank, noninteractive status placeholder is not a second action.
+    for(const el of card.querySelectorAll('span,small,div')){
+     if(el===copy||el===icon||el.contains(node)||(icon&&el.contains(icon))||el.querySelector('svg,img,button,a,input,select,textarea,[role],[tabindex],[aria-label],[aria-live]')||el.matches('[role],[tabindex],[aria-label],[aria-live],[id],[onclick]'))continue;
+     if(!normalizeTileText(el.textContent)&&!el.children.length)el.classList.add('zyro-sos-empty1211');
+    }
+   }
    const last=children.at(-1);
    if(last&&last!==copy&&last!==icon&&(/^[›»→❯>]+$/.test(last.textContent.trim())||last.matches('svg')||last.querySelector('svg')))last.classList.add('zyro-sos-tile-arrow1211');
   }
-  group.parent.classList.add('zyro-sos-grid1211');
+  group.parent.classList.add('zyro-sos-grid1211');decorateOtherModes();
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(sync);}
  new MutationObserver(records=>{
-  if(group&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node)))return;
+  if(group&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node))){if(records.some(r=>r.target===group.parent))schedule();return;}
   if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1&&[...names].some(name=>n.textContent.includes(name)))))schedule();
   else if(group&&!root.contains(group.parent))schedule();
  }).observe(root,{childList:true,subtree:true});

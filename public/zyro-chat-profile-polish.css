@@ -302,3 +302,44 @@ html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zy
  overflow:visible!important;
 }
 html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-state1211:empty{display:none!important}
+
+/* Compact square SOS cards and larger pictograms. Only menu cards are restyled. */
+html[data-theme] body #appScreen #modesView#modesView:not([data-zw-other-mode]):not([data-zw-detail]) .zyro-sos-tile1211:not([hidden]):not(.hidden):not([style*="display:none"]):not([style*="display: none"]){
+ width:min(100%,150px)!important;max-width:150px!important;min-height:142px!important;
+ height:auto!important;aspect-ratio:1/1!important;justify-self:center;align-self:stretch;gap:3px!important;
+ padding:6px 5px 7px!important;justify-content:center!important;overflow:visible!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="0"],
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="2"]{justify-self:end}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="1"],
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="3"]{justify-self:start}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211>.zyro-sos-tile-icon1211{
+ width:45px!important;height:45px!important;min-width:45px!important;min-height:45px!important;max-width:45px!important;max-height:45px!important;flex:0 0 45px!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 :is(.zyro-sos-tile-icon1211:is(svg,img),.zyro-sos-tile-icon1211 svg,.zyro-sos-tile-icon1211 img){
+ width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-copy1211{gap:3px!important;justify-content:flex-start!important;flex:1 1 auto!important}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-title1211{font-size:clamp(12px,3.55vw,14px)!important;line-height:1.15!important;min-height:2.3em!important}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-description1211{font-size:11px!important;line-height:1.15!important;min-height:0!important}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-state1211{margin:auto auto 0!important;min-height:18px!important;padding:2px 6px!important;font-size:10px!important}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="0"] .zyro-sos-empty1211{display:none!important}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-arrow1211{display:none!important}
+/* Each non-SOS mode keeps its current shape and palette, with a matching static rim. */
+html[data-theme] body #appScreen #modesView [data-zyro-mode-neon="blue"]{--zm-neon:#329ce6;--zm-halo:#329ce62b}
+html[data-theme] body #appScreen #modesView [data-zyro-mode-neon="violet"]{--zm-neon:#a16be8;--zm-halo:#a16be82b}
+html[data-theme] body #appScreen #modesView [data-zyro-mode-neon="mint"]{--zm-neon:#24bba6;--zm-halo:#24bba62b}
+html[data-theme] body #appScreen #modesView [data-zyro-mode-neon="green"]{--zm-neon:#79bc48;--zm-halo:#79bc482b}
+html[data-theme] body #appScreen #modesView [data-zyro-mode-neon="amber"]{--zm-neon:#eea040;--zm-halo:#eea0402b}
+html[data-theme] body #appScreen #modesView#modesView:not([data-zw-other-mode]):not([data-zw-detail]) [data-zyro-mode-neon]{
+ border:1.5px solid var(--zm-neon)!important;box-shadow:0 0 6px var(--zm-halo),inset 0 0 3px var(--zm-halo)!important;
+}
+html[data-theme] body #appScreen #modesView#modesView #zyroWeather .zw-shell:not([open]){
+ border:1.5px solid #46b9e8!important;box-shadow:0 0 6px #46b9e835,inset 0 0 3px #46b9e82b!important;
+}
+/* Do not animate expensive shadows or filters during ordinary navigation. */
+html[data-theme] body #appScreen #modesView :is(.zyro-sos-tile1211,[data-zyro-mode-neon]),html[data-theme] body #appScreen #modesView #zyroWeather summary{
+ transition-property:opacity!important;transition-duration:65ms!important;transition-delay:0ms!important;
+ touch-action:manipulation;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html[data-theme] body #appScreen #modesView :is(.zyro-sos-tile1211,[data-zyro-mode-neon]):active{transition-duration:0ms!important}
