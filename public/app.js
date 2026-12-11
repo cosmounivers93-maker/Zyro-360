@@ -5594,7 +5594,7 @@ function findZyroSosTileGroup(root,labels){
   if(!group)return;
   group.parent.classList.remove('zyro-sos-grid1211');
   for(const {card} of group.items){
-   card.classList.remove('zyro-sos-tile1211');
+   card.classList.remove('zyro-sos-tile1211');delete card.dataset.zyroSosKind;
    for(const node of card.querySelectorAll('.zyro-sos-tile-copy1211,.zyro-sos-tile-icon1211,.zyro-sos-tile-arrow1211,.zyro-sos-tile-title1211,.zyro-sos-tile-description1211,.zyro-sos-tile-state1211'))node.classList.remove('zyro-sos-tile-copy1211','zyro-sos-tile-icon1211','zyro-sos-tile-arrow1211','zyro-sos-tile-title1211','zyro-sos-tile-description1211','zyro-sos-tile-state1211');
   }
   group=null;
@@ -5610,6 +5610,7 @@ function findZyroSosTileGroup(root,labels){
   group=findZyroSosTileGroup(root,labels);if(!group)return;
   for(const {card,node} of group.items){
    card.classList.add('zyro-sos-tile1211');
+   card.dataset.zyroSosKind=String(group.items.findIndex(item=>item.card===card));
    const children=Array.from(card.children),copy=children.find(x=>x===node||x.contains(node));
    if(copy)copy.classList.add('zyro-sos-tile-copy1211');
    node.classList.add('zyro-sos-tile-title1211');
