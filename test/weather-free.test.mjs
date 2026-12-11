@@ -13,3 +13,11 @@ test('alert opt in and opt out work for an account with no paid plan',()=>{const
 
 import {searchWeatherCities} from '../weather-city-search.mjs';
 test('local city lookup supports Italian and foreign cities without a geocoder key',()=>{const roma=searchWeatherCities('Roma, Italia');assert.ok(roma.some(x=>Math.abs(x.lat-41.9)<0.2&&Math.abs(x.lon-12.5)<0.2));const london=searchWeatherCities('Londra');assert.ok(london.some(x=>Math.abs(x.lat-51.5)<0.2&&Math.abs(x.lon+0.12)<0.2));assert.deepEqual(searchWeatherCities('zzzzzzzzzzzzzzzz'),[]);assert.ok(searchWeatherCities('Roma').length<=5);});
+
+import {nearestWeatherCity} from '../weather-city-search.mjs';
+test('GPS locality uses the local archive and returns an approximate label',()=>{
+ const rome=searchWeatherCities('Roma, Italia').find(x=>Math.abs(x.lat-41.9)<.2&&Math.abs(x.lon-12.5)<.2);
+ assert.ok(rome);const result=nearestWeatherCity(rome);assert.ok(result?.label);assert.equal(result.approximate,true);
+ assert.equal(nearestWeatherCity({lat:999,lon:0}),null);
+ assert.equal(nearestWeatherCity({lat:0,lon:0}),null);
+});
