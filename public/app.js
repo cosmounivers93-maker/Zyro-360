@@ -3187,7 +3187,8 @@ function v15ContactsHtml(selected,tag){const contacts=uniqueContacts();
 function v15Time(time){return Number.isFinite(time)?new Date(time).toLocaleString('it-IT',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—';}
 function renderV15(){if(!current)return;
  const me=current.me;
- setZyroTextIfChanged($('premiumStatus'),me.creatorPremium?'👑 Zyro Creator · Accesso completo a tutte le funzioni.':me.premiumActive?(me.premiumGiftLifetime?'Accesso gratuito a vita · tutte le funzioni attive.':`Abbonamento attivo fino al ${v15Time(me.premiumUntil)}.`):(current.billingReady?'Pagamento e rinnovo gestiti da Google Play.':'Acquisti al momento non disponibili.'));
+ const writeText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+ writeText($('premiumStatus'),me.creatorPremium?'👑 Zyro Creator · Accesso completo a tutte le funzioni.':me.premiumActive?(me.premiumGiftLifetime?'Accesso gratuito a vita · tutte le funzioni attive.':`Abbonamento attivo fino al ${v15Time(me.premiumUntil)}.`):(current.billingReady?'Pagamento e rinnovo gestiti da Google Play.':'Acquisti al momento non disponibili.'));
  $('premiumStatus').classList.toggle('ok',!!me.premiumActive);
  renderBillingActions();
  for(const [container,selected,tag] of [['journeyRecipients',journeySelected,'journey-to'],['checkinRecipients',checkinSelected,'checkin-to']]){
@@ -3206,7 +3207,7 @@ function renderV15(){if(!current)return;
  let arrivedBanner=$('journeyArrivedBanner2160');
  if(!arrivedBanner){arrivedBanner=document.createElement('div');arrivedBanner.id='journeyArrivedBanner2160';arrivedBanner.setAttribute('role','status');arrivedBanner.style.cssText='padding:15px;margin:12px 0;border-radius:17px;border:1px solid #b6e2d2;background:linear-gradient(135deg,#f3fff9,#d6f1e7);color:#176447;font-weight:700;line-height:1.5';$('journeyActive').insertAdjacentElement('afterend',arrivedBanner);}
  const arrived=j?.status==='arrived';if(arrivedBanner.hidden===arrived)arrivedBanner.hidden=!arrived;const arrivedDisplay=arrived?'block':'none';if(arrivedBanner.style.display!==arrivedDisplay)arrivedBanner.style.display=arrivedDisplay;
- setZyroTextIfChanged(arrivedBanner,arrived?'✓ Destinazione raggiunta · '+(j.arrivalSource==='gps'?'Arrivo rilevato automaticamente dal GPS':'Arrivo confermato')+(j.arrivedAt?' · '+v15Time(j.arrivedAt):''):'');
+ writeText(arrivedBanner,arrived?'✓ Destinazione raggiunta · '+(j.arrivalSource==='gps'?'Arrivo rilevato automaticamente dal GPS':'Arrivo confermato')+(j.arrivedAt?' · '+v15Time(j.arrivedAt):''):'');
  const begin=$('journeyActivate2115');
  if(begin){begin.hidden=!waitingJ||!j.responseCounts?.accepted;begin.disabled=!waitingJ||!j.responseCounts?.accepted||journeyActionBusy2115;}
  $('journeyArrived').hidden=!!waitingJ;
@@ -5642,7 +5643,7 @@ function findZyroSosTileGroup(root,labels){
    if(card.dataset.zyroSosKind==='0'){
     // A blank, noninteractive status placeholder is not a second action.
     for(const el of card.querySelectorAll('span,small,div')){
-     if(el===copy||el===icon||el.contains(node)||el.contains(icon)||el.querySelector('svg,img,button,a,input,select,textarea,[role],[tabindex],[aria-label],[aria-live]')||el.matches('[role],[tabindex],[aria-label],[aria-live],[id],[onclick]'))continue;
+     if(el===copy||el===icon||el.contains(node)||(icon&&el.contains(icon))||el.querySelector('svg,img,button,a,input,select,textarea,[role],[tabindex],[aria-label],[aria-live]')||el.matches('[role],[tabindex],[aria-label],[aria-live],[id],[onclick]'))continue;
      if(!normalizeTileText(el.textContent)&&!el.children.length)el.classList.add('zyro-sos-empty1211');
     }
    }
