@@ -269,3 +269,36 @@ html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211::after{
 @media(max-width:350px){
  html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211:not([hidden]):not(.hidden){min-height:158px!important;padding-inline:5px!important}
 }
+
+/* Static neon rim only: no continuous animation, blur filter, or new layers. */
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="0"]{--zs-neon:#ec518a;--zs-halo:#ec518a45}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="1"]{--zs-neon:#fa456c;--zs-halo:#fa456c45}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="2"]{--zs-neon:#df4bc5;--zs-halo:#df4bc545}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="3"]{--zs-neon:#aa65ed;--zs-halo:#aa65ed45}
+html[data-theme] body #appScreen #modesView#modesView:not([data-zw-other-mode]):not([data-zw-detail]) .zyro-sos-tile1211:not([hidden]):not(.hidden):not([style*="display:none"]):not([style*="display: none"]){
+ border:1.5px solid var(--zs-neon,#ec518a)!important;
+ box-shadow:0 0 7px var(--zs-halo,#ec518a45),inset 0 0 4px var(--zs-halo,#ec518a45)!important;
+ gap:4px!important;padding:8px 7px 8px!important;justify-content:center!important;
+ min-height:158px!important;height:auto!important;max-height:none!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211>.zyro-sos-tile-icon1211{
+ width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;
+ max-width:38px!important;max-height:38px!important;flex:0 0 38px!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-copy1211{
+ flex:1 1 auto!important;min-height:0!important;gap:3px!important;justify-content:center!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-title1211{min-height:0!important;line-height:1.15!important;padding:0!important}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-description1211{min-height:0!important;line-height:1.2!important}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-state1211{
+ flex:none!important;margin:4px auto 0!important;min-height:20px!important;padding:3px 8px!important;
+}
+ /* Remove only empty, noninteractive decorative placeholders in the first
+    configuration card. Preserve the real status and all existing actions. */
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="0"] .zyro-sos-tile-copy1211 :is(span,small,div):empty:not([role]):not([tabindex]):not([aria-label]):not([aria-live]):not(.zyro-sos-tile-icon1211){
+ display:none!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211[data-zyro-sos-kind="0"] .zyro-sos-tile-copy1211{
+ overflow:visible!important;
+}
+html[data-theme] body #appScreen #modesView#modesView .zyro-sos-tile1211 .zyro-sos-tile-state1211:empty{display:none!important}
