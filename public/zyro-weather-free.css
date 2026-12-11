@@ -91,3 +91,26 @@ html body #modesView #zyroWeather .zw-temp{font-size:clamp(38px,13vw,54px)!impor
 html body #modesView #zyroWeather .zw-metrics{line-height:1.5}
 html body #modesView #zyroWeather [hidden],
 html body #modesView #zyroWeather :is(.zw-results,.zw-status,.zw-alert-state,.zw-metrics):empty{display:none!important}
+
+/* Airy sky palette with readable, state-specific text, no expensive backdrop blur. */
+html body #modesView #zyroWeather .zw-hero{
+ background:radial-gradient(ellipse at 75% 5%,#fff5cf 0,transparent 45%),linear-gradient(145deg,#f0faff,#bce0f8 65%,#e0e5fb)!important;
+ border:1px solid #b1d5ee!important;box-shadow:inset 0 1px 0 #fff8;
+}
+html body #modesView #zyroWeather .zw-hero:is([data-sky=night],[data-sky=partlynight]){background:linear-gradient(145deg,#d9e3fa,#b9c9ee,#dcdcf5)!important}
+html body #modesView #zyroWeather .zw-hero:is([data-sky=storm],[data-sky=rain],[data-sky=cloud],[data-sky=fog]){background:linear-gradient(145deg,#eff5fb,#bed1e6,#dce5f4)!important}
+html body #modesView #zyroWeather .zw-hero[data-sky=snow]{background:linear-gradient(145deg,#f5fcff,#cfe6f3,#e7edf9)!important}
+html body #appScreen #modesView #zyroWeather .zw-hero :is(.zw-place,.zw-temp,.zw-condition,.zw-metrics){color:#173e65!important;-webkit-text-fill-color:#173e65!important;text-shadow:none!important}
+html body #modesView #zyroWeather .zw-hero .zw-temp{letter-spacing:-2px;font-weight:800!important}
+html body #modesView #zyroWeather .zw-hero .zw-cloud path{stroke:#90b3d0;stroke-width:1.6}
+html body #modesView #zyroWeather .zw-hero .zw-rain{stroke:#237ba9}
+html body #modesView #zyroWeather .zw-hero .zw-fog{stroke:#7796ae}
+html body #modesView #zyroWeather .zw-hero .zw-moon>path{stroke:#a1895d;stroke-width:1.3}
+html body #modesView #zyroWeather .zw-hero .zw-snow{stroke:#7199b8;stroke-width:1.3}
+html body #modesView #zyroWeather .zw-mini{overflow:hidden;padding:0!important;background:linear-gradient(145deg,#fff8df,#d9effc)!important}
+html body #modesView #zyroWeather .zw-mini svg{display:block;width:100%;height:100%;max-width:48px;max-height:48px}
+html body #modesView:not(.hidden) #zyroWeather .zw-mini-sun{animation:zw-mini-sway 5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+html body #modesView:not(.hidden) #zyroWeather .zw-mini-cloud{animation:zw-mini-float 4s ease-in-out infinite alternate}
+@keyframes zw-mini-sway{to{transform:rotate(22deg) translateY(-2px)}}
+@keyframes zw-mini-float{to{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){html body #modesView #zyroWeather :is(.zw-mini-sun,.zw-mini-cloud){animation:none!important}}
