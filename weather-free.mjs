@@ -1,3 +1,4 @@
+import {searchWeatherCities} from './weather-city-search.mjs';
 // Free weather feature; independent of location sharing and subscription entitlements.
 const UA='Zyro360/1.0 (+https://zyro-360.onrender.com/)';
 const MIN=60000, HOUR=60*MIN;
@@ -48,24 +49,9 @@ export function installWeather(app,{requireAuth,limit,getDb,save,sendEventPush,c
   if(!point)return res.status(400).json({error:'Posizione non valida.'});
   res.set('Cache-Control','no-store').json(await forecast(point));
  }));
- const searchCache=new Map();let searchAt=0;
  app.post('/api/weather/search',requireAuth,limit,wrap(async(req,res)=>{
   const q=cleanText(req.body?.query,100);if(q.length<2)return res.status(400).json({error:'Inserisci una città.'});
-  if(process.env.ZYRO_DESTINATION_GEOCODER_ENABLED!=='true')return res.status(503).json({error:'Ricerca città non ancora configurata.'});
-  const key=q.toLowerCase(),hit=searchCache.get(key);
-  if(hit&&hit.until>Date.now())return res.json({items:hit.items});
-  if(Date.now()-searchAt<1200)return res.status(429).json({error:'Riprova tra qualche secondo.'});
-  searchAt=Date.now();
-  const configured=process.env.ZYRO_DESTINATION_GEOCODER_URL;
-  if(!configured)return res.status(503).json({error:'Fornitore di ricerca città non configurato.'});
-  const url=new URL(configured);
-  if(url.protocol!=='https:')return res.status(503).json({error:'Ricerca città non disponibile.'});
-  url.searchParams.set('q',q);url.searchParams.set('format','jsonv2');url.searchParams.set('limit','5');
-  const response=await fetch(url,{headers:{'User-Agent':UA,'Accept-Language':'it'},signal:AbortSignal.timeout(5000)});
-  if(!response.ok)throw Error('Geocoder');
-  const raw=await response.json();const items=(Array.isArray(raw)?raw:[]).map(x=>{const p=weatherPoint(x);return p?{...p,label:cleanText(x.display_name,160)}:null;}).filter(Boolean).slice(0,5);
-  searchCache.set(key,{items,until:Date.now()+24*HOUR});if(searchCache.size>1000)searchCache.delete(searchCache.keys().next().value);
-  res.json({items});
+  res.set('Cache-Control','no-store').json({items:searchWeatherCities(q)});
  }));
  app.get('/api/weather/alerts',requireAuth,(req,res)=>{const a=req.user.weatherAlerts;res.set('Cache-Control','no-store').json({enabled:!!a,place:a?{lat:a.lat,lon:a.lon,label:a.label}:null});});
  app.post('/api/weather/alerts',requireAuth,limit,(req,res)=>{
