@@ -42,7 +42,7 @@ function setRole(next){
 function open(next='receive'){
  if(dialog.open)return;
  q('.ze-settings-status').textContent='';
- setRole(next);dialog.showModal();void connect();
+ setRole(next);dialog.showModal();dialog.scrollTop=0;void connect();
 }
 q('.ze-close').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{++generation;detach();finish();q('.ze-settings-status').textContent='';});
@@ -65,7 +65,7 @@ window.ZyroEnergyShare={cardHtml(){return '';}}; // Compatibility with older cac
 document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.hidden){++generation;detach();}else void connect();});
 
 // Match the visible navigation cards themselves, not version-specific CSS markers.
-let layoutFrame=0,modeMenu=null;
+let layoutFrame=0,modeMenu=null,lastOrderedChildren=null;
 const keys=new Map([['accompagnami','journey'],['i miei luoghi','places'],['batteria degli amici','friends'],['check-in','checkin'],['check in','checkin'],['pick pocket','pick'],['sos e destinatari','sos'],['sos rapido','rapid'],['sos shake','shake'],['sos back tap','backtap']]);
 const norm=t=>String(t||'').replace(/[\s\u200b\u200c\u200d\ufeff]+/g,' ').trim().toLowerCase();
 function visible(n){return n.getClientRects().length>0&&getComputedStyle(n).visibility!=='hidden';}
@@ -110,6 +110,7 @@ function findMenu(preferred){
 function reorderModes(preferred){
  layoutFrame=0;
  if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.classList.contains('zp-open'))return;
+ if(modeMenu&&modes.contains(modeMenu)&&lastOrderedChildren&&modeMenu.children.length===lastOrderedChildren.length&&lastOrderedChildren.every((n,i)=>modeMenu.children[i]===n)&&!modes.hasAttribute('data-zw-other-mode')&&!card.hidden)return;
  const found=findMenu(preferred?.nodeType===1?preferred:modeMenu||(typeof window!=='undefined'?window.ZyroModesMenuParent:null));if(!found){
   // Older builds may put the weather entry outside the generated card list.
   // Keep the new feature accessible there until the real list is mounted.
@@ -134,13 +135,14 @@ function reorderModes(preferred){
  for(let k=0;k<ordered.length;k++){const n=ordered[k];if(n.style.getPropertyValue('order')!==String(k)||n.style.getPropertyPriority('order')!=='important')n.style.setProperty('order',String(k),'important');}
  card.hidden=false;card.removeAttribute('aria-hidden');card.classList.remove('hidden');
  modes.dataset.zyroEnergyMenu='ready';
+ lastOrderedChildren=Array.from(menu.children);
 }
 function scheduleModeOrder(){if(!layoutFrame&&!modes.classList.contains('hidden'))layoutFrame=requestAnimationFrame(reorderModes);}
 new MutationObserver(records=>{
  if(records.some(r=>r.target===modes||r.target===modeMenu||r.type==='childList'&&(!modeMenu||!modes.contains(modeMenu))&&[...r.addedNodes].some(n=>n.nodeType===1)))scheduleModeOrder();
 }).observe(modes,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','data-zw-detail','data-zw-other-mode']});
-modes.addEventListener('zyro:weather-closed',scheduleModeOrder);
-document.addEventListener('click',e=>{if(e.target.closest?.('.bottom-nav .nav-item')||e.target.closest?.('#modesView'))scheduleModeOrder();},true);
+modes.addEventListener('zyro:weather-closed',()=>{lastOrderedChildren=null;scheduleModeOrder();});
+// Structural mutations and mode visibility already schedule layout. Never rescan on ordinary taps.
 window.addEventListener('zyro:presence-state',()=>{if(!modeMenu||!modes.contains(modeMenu))scheduleModeOrder();});
 window.ZyroEnergyShare.mountMenu=reorderModes;
 scheduleModeOrder();
