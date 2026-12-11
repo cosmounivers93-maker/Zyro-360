@@ -2852,7 +2852,7 @@ app.post('/api/calls/:action',requireAuth,(req,res)=>{
  res.json({ok:true,call:result.call});
 });
 setInterval(()=>{const minute=Math.floor(now()/60000);for(const [key,value] of callRate)if(value.minute<minute-1)callRate.delete(key);},60000).unref();
-installWeather(app,{requireAuth,limit,db,save,sendEventPush,cleanText});
+installWeather(app,{requireAuth,limit,getDb:()=>db,save,sendEventPush,cleanText});
 app.use(express.static(path.join(root,'public'),{maxAge:0, etag:true}));
 app.get('*', (req,res) => res.sendFile(path.join(root,'public','index.html')));
 const server = http.createServer(app);
