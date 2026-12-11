@@ -1424,11 +1424,18 @@ function animateZyroScreen(node,direction=0){
     animation.onfinish=()=>{if(sectionAnimation?.animation===animation)sectionAnimation=null;};
   }catch{/* Navigation remains immediate if animation is unavailable. */}
 }
+// Let the browser paint the newly selected screen before nonessential work.
+let zyroNavGeneration=0;
+function afterZyroPaint(work,valid=()=>true){
+ requestAnimationFrame(()=>{if(valid())requestAnimationFrame(()=>{if(valid())work();});});
+}
 function showView(view){
   const order=['home','circles','modes','chats','settings'];
   if(!order.includes(view))return;
   const previousView=activeView;
   const changed=previousView!==view;
+  const generation=++zyroNavGeneration,owner=current?.me?.id;
+  const stillHere=()=>generation===zyroNavGeneration&&activeView===view&&current?.me?.id===owner&&!document.hidden;
   const warmHome=view==='home'&&!!stableMap&&stableMapState==='ready';
   if(view!=='settings')closeProfileSettings();
   if(view!=='chats'&&chatRoom)closeChat();
@@ -1462,7 +1469,7 @@ function showView(view){
     if(view!=='home'&&!chatRoom)animateZyroScreen($(`${view}View`),
       view==='chats'?0:order.indexOf(view)>order.indexOf(previousView)?1:-1);
   }
-  if(view==='settings'&&current?.me?.isAdmin&&!adminLoaded)void action(adminLoad);
+  if(view==='settings'&&current?.me?.isAdmin&&!adminLoaded)afterZyroPaint(()=>{if(current?.me?.isAdmin&&!adminLoaded)void action(adminLoad);},stillHere);
   if(view==='chats'&&!chatRoom&&current){
     // Always rebuild from accepted circle memberships. Android can resume with a
     // previous search, category or cached DOM that hides otherwise valid chats.
@@ -1483,13 +1490,16 @@ function showView(view){
     renderChatRooms();
     // Also recheck server membership when the tab is tapped again, not only
     // after switching tabs. This repairs stale WebView/WS state without logout.
-    void refresh().catch(error=>console.warn('Impossibile aggiornare le chat:',error.message)).finally(()=>{
-      if(activeView==='chats'&&!chatRoom){
-        renderChatRooms();
-        void refreshChatDirectory().catch(error=>console.warn('Elenco chat temporaneamente non disponibile:',error.message));
-        window.ZyroChatRefreshBadges?.();
-      }
-    });
+    afterZyroPaint(()=>{
+      if(chatRoom)return;
+      void refresh().catch(error=>console.warn('Impossibile aggiornare le chat:',error.message)).finally(()=>{
+        if(stillHere()&&!chatRoom){
+          renderChatRooms();
+          void refreshChatDirectory().catch(error=>console.warn('Elenco chat temporaneamente non disponibile:',error.message));
+          window.ZyroChatRefreshBadges?.();
+        }
+      });
+    },stillHere);
   }
 
   // A warm Home is revealed immediately; update live markers in the existing
@@ -3478,7 +3488,7 @@ function showProfileSettingsMenu(){
  const wasDetail=activeSettingsPane!==null&&!$('zyroSettingsDetail').hidden;
  positionInviteFriend2164();
  activeSettingsPane=null;delete $('profileSettingsDrawer').dataset.section;$('zyroSettingsMenu').hidden=false;$('zyroSettingsDetail').hidden=true;
- document.querySelectorAll('.zyro-settings-pane').forEach(x=>x.hidden=true);
+ document.querySelectorAll('.zyro-settings-pane').forEach(x=>{if(!x.hidden)x.hidden=true;});
  if(wasDetail&&$('profileSettingsDrawer').classList.contains('is-open'))animateZyroScreen($('zyroSettingsMenu'));
 }
 
@@ -3813,7 +3823,7 @@ function showProfileSettingsPane(name){
  const pane=document.querySelector('.zyro-settings-pane[data-pane="'+name+'"]');if(!pane)return;
  const paneChanged=activeSettingsPane!==name||$('zyroSettingsDetail').hidden;
  $('profileSettingsDrawer').dataset.section=name;activeSettingsPane=name;$('zyroSettingsMenu').hidden=true;$('zyroSettingsDetail').hidden=false;
- document.querySelectorAll('.zyro-settings-pane').forEach(x=>x.hidden=x!==pane);
+ document.querySelectorAll('.zyro-settings-pane').forEach(x=>{const hide=x!==pane;if(x.hidden!==hide)x.hidden=hide;});
  const selected=document.querySelector('[data-settings-target="'+name+'"]');
  setZyroTextIfChanged($('settingsDrawerHeading'),selected?.querySelector('span:nth-child(2)')?.firstChild?.textContent?.trim()||'Impostazioni');
  $('profileSettingsDrawer').scrollTop=0;
@@ -4904,6 +4914,11 @@ const ZyroSupport2100=(()=>{
 
 // Decorative illustrations only; never simulate an actual alert or change SOS controls.
 function installSosIllustrations2101(){
+ // This is decorative; do not rebuild strings or inspect inserted artwork on every timer tick.
+ const needsArt=['zyroQuickSos2006','zyroShakeSos2001'].some(id=>{
+  const panel=document.getElementById(id);return panel&&!panel.querySelector(':scope > .zyro-sos-art2101');
+ });
+ if(!needsArt)return;
  const phone='<rect x="61" y="12" width="58" height="96" rx="14" fill="#183653"/><rect x="65" y="16" width="50" height="88" rx="11" fill="#f9fcff"/><rect x="80" y="22" width="20" height="4" rx="2" fill="#a3b3c7"/><rect x="78" y="96" width="24" height="3" rx="1.5" fill="#a3b3c7"/>';
  const quick='<g class="zyro2101-quick-phone">'+phone+'<rect x="70" y="32" width="40" height="53" rx="6" fill="#e1e9fa"/><rect x="74" y="38" width="12" height="10" rx="3" fill="#b3c5e1"/><rect x="94" y="38" width="12" height="10" rx="3" fill="#b3c5e1"/><rect x="74" y="53" width="32" height="24" rx="6" fill="#d6315d"/><text x="90" y="68" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-size="10" font-weight="800">SOS</text></g><circle class="zyro2101-tap" cx="105" cy="72" r="13" fill="#da4975" opacity=".3"/><g class="zyro2101-tap-hand"><path d="M108 100V75c0-6-8-6-8 0v9l-4-3c-4-2-7 2-4 6l12 15q5 7 15 3l8-5V83q-1-5-6-3-2-6-7-2v-3q-1-5-6-3" fill="#fff4f7" stroke="#a92b57" stroke-width="1.8" stroke-linejoin="round"/></g><path d="M39 32v32m-6-6 6 6 6-6" fill="none" stroke="#6375bd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
  const shake='<g class="zyro2101-shake-phone">'+phone+'<path d="M90 39l17 8v14c0 12-10 20-17 24-7-4-17-12-17-24V47z" fill="#d6315d"/><text x="90" y="63" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-size="11" font-weight="800">SOS</text></g><g fill="none" stroke="#d6315d" stroke-width="3" stroke-linecap="round" class="zyro2101-shake-waves"><path d="M47 42q-10 16 0 32m-10-37q-15 21 0 42M133 42q10 16 0 32m10-37q15 21 0 42"/></g>';
