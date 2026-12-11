@@ -5560,3 +5560,91 @@ function recoveryChatCard2175(m){
   });
  });
 })();
+
+/* SOS configuration tiles: adapt the existing Android mode menu, never recreate its actions. */
+function findZyroSosTileGroup(root,labels){
+ const names=['SOS e destinatari','SOS rapido','SOS Shake','SOS Back Tap'];
+ const groups=new Map();
+ for(const {name,node} of labels){
+  if(!names.includes(name))continue;
+  for(let card=node;card&&card!==root;card=card.parentElement){
+   const parent=card.parentElement;if(!parent)break;
+   // Small navigation cards only, not the live settings panels or emergency controls.
+   if((card.textContent||'').trim().length>220||card.querySelector('input,textarea,select,form'))continue;
+   if(card.querySelectorAll('button,a[href],[role="button"],summary').length>1)continue;
+   let byName=groups.get(parent);if(!byName)groups.set(parent,byName=new Map());
+   if(!byName.has(name))byName.set(name,{card,node});
+  }
+ }
+ for(const [parent,byName] of groups){
+  if(byName.size!==4)continue;
+  const items=names.map(n=>byName.get(n));if(new Set(items.map(x=>x.card)).size!==4)continue;
+  const children=Array.from(parent.children),positions=items.map(x=>children.indexOf(x.card)).sort((a,b)=>a-b);
+  if(positions[0]<0||positions[3]-positions[0]!==3)continue;
+  // Do not reparent the cards: existing delegated handlers and DOM order are preserved.
+  return {parent,items};
+ }
+ return null;
+}
+(function installZyroSosTileGrid(){
+ const root=document.getElementById('modesView');if(!root)return;
+ const names=new Set(['SOS e destinatari','SOS rapido','SOS Shake','SOS Back Tap']);
+ let group=null,frame=0;
+ function clear(){
+  if(!group)return;
+  group.parent.classList.remove('zyro-sos-grid1211');
+  for(const {card} of group.items){
+   card.classList.remove('zyro-sos-tile1211');
+   for(const node of card.querySelectorAll('.zyro-sos-tile-copy1211,.zyro-sos-tile-icon1211,.zyro-sos-tile-arrow1211'))node.classList.remove('zyro-sos-tile-copy1211','zyro-sos-tile-icon1211','zyro-sos-tile-arrow1211');
+  }
+  group=null;
+ }
+ function sync(){
+  frame=0;if(root.hidden||root.classList.contains('hidden')||root.hasAttribute('data-zw-other-mode')||root.hasAttribute('data-zw-detail'))return;
+  if(group&&root.contains(group.parent)&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node)&&x.card.classList.contains('zyro-sos-tile1211'))&&group.parent.classList.contains('zyro-sos-grid1211'))return;
+  clear();
+  const labels=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let text;
+  while((text=walker.nextNode())){
+   const name=text.nodeValue.trim().replace(/\s+/g,' ');if(names.has(name))labels.push({name,node:text.parentElement});
+  }
+  group=findZyroSosTileGroup(root,labels);if(!group)return;
+  for(const {card,node} of group.items){
+   card.classList.add('zyro-sos-tile1211');
+   const children=Array.from(card.children),copy=children.find(x=>x===node||x.contains(node));
+   if(copy)copy.classList.add('zyro-sos-tile-copy1211');
+   const icon=children.find(x=>x!==copy&&(x.matches('svg,img')||x.querySelector('svg,img')));
+   if(icon)icon.classList.add('zyro-sos-tile-icon1211');
+   const last=children.at(-1);
+   if(last&&last!==copy&&last!==icon&&(/^[›»→❯>]+$/.test(last.textContent.trim())||last.matches('svg')||last.querySelector('svg')))last.classList.add('zyro-sos-tile-arrow1211');
+  }
+  group.parent.classList.add('zyro-sos-grid1211');
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(sync);}
+ new MutationObserver(records=>{
+  if(group&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node)))return;
+  if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1&&[...names].some(name=>n.textContent.includes(name)))))schedule();
+  else if(group&&!root.contains(group.parent))schedule();
+ }).observe(root,{childList:true,subtree:true});
+ new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['class','hidden','data-zw-other-mode','data-zw-detail']});
+ schedule();
+})();
+
+/* Immediate physical-press feedback, without dispatching a click or changing confirmation logic. */
+(function installZyroPressFeedback(){
+ const selector='#appScreen button:not(:disabled),#appScreen summary,#appScreen a[href],#appScreen [role="button"],#appScreen .zyro-sos-tile1211,#profileSettingsDrawer button:not(:disabled),#profileSettingsDrawer summary';
+ let pressed=null,pointer=null,timer=0,started=0;
+ function clear(){clearTimeout(timer);timer=0;pressed?.classList.remove('zyro-pressed1211');pressed=null;pointer=null;}
+ document.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||event.button!==0)return;
+  clear();const node=event.target.closest?.(selector);
+  if(!node||node.closest('[disabled],[aria-disabled="true"],[inert],#liveMap')||node.matches('input,textarea,select'))return;
+  pressed=node;pointer=event.pointerId;started=performance.now();node.classList.add('zyro-pressed1211');
+ },{capture:true,passive:true});
+ document.addEventListener('pointerup',event=>{
+  if(event.pointerId!==pointer)return;
+  timer=setTimeout(clear,Math.max(0,75-(performance.now()-started)));
+ },{capture:true,passive:true});
+ document.addEventListener('pointercancel',event=>{if(event.pointerId===pointer)clear();},{capture:true,passive:true});
+ window.addEventListener('blur',clear);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+})();
