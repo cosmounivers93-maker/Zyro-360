@@ -21,3 +21,15 @@ test('GPS locality uses the local archive and returns an approximate label',()=>
  assert.equal(nearestWeatherCity({lat:999,lon:0}),null);
  assert.equal(nearestWeatherCity({lat:0,lon:0}),null);
 });
+
+test('weather mode is isolated from other selected modes and keeps its own back navigation',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const js=await readFile(new URL('../public/zyro-weather-free.js',import.meta.url),'utf8');
+ const css=await readFile(new URL('../public/zyro-weather-free.css',import.meta.url),'utf8');
+ assert.match(js,/function visibleModeBack\(/);
+ assert.match(js,/function openWeatherMode\(/);
+ assert.match(js,/function closeWeatherMode\(/);
+ assert.ok(css.includes('[data-zw-other-mode]:not([data-zw-detail]) #zyroWeather{display:none!important}'));
+ assert.ok(css.includes('[data-zw-detail]>:not(#zyroWeather){display:none!important}'));
+ const vm=await import('node:vm');new vm.Script(js);
+});
