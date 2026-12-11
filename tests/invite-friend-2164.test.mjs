@@ -21,7 +21,9 @@ test('Invite friend settings entry, pane and buttons',()=>{
  assert.equal((html.match(/data-settings-target="inviteFriend"/g)||[]).length,1);
  assert.match(html,/Invita un amico<small>Condividi Zyro 360 con chi vuoi/);
  assert.match(app,/else if\(key==='inviteFriend'\)\{buildInviteFriend2164\(pane\);\}/);
- assert.match(app,/function showProfileSettingsMenu\(\)\{\s*positionInviteFriend2164\(\);/);
+ const menu=app.slice(app.indexOf('function showProfileSettingsMenu(){'),app.indexOf('function permissionState('));
+ assert.match(menu,/positionInviteFriend2164\(\);/);
+ assert.match(menu,/activeSettingsPane=null/);
  assert.match(app,/premium\.after\(card\)/);
  for(const label of ['Condividi invito','Copia link'])assert.ok(app.includes(label));
 });
