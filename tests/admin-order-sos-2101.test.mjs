@@ -45,5 +45,5 @@ test('Support tab is exclusive, closed filter and exact animation selectors pres
  for(const p of panels.values()){assert.equal(p.children.length,1);assert.match(p.children[0].innerHTML,/<svg/);}
  assert.match(panels.get('zyroQuickSos2006').children[0].innerHTML,/zyro2101-tap/);
  assert.match(panels.get('zyroShakeSos2001').children[0].innerHTML,/zyro2101-shake-phone/);
- for(const p of ['public/index.html','public/app-2-22-1086/index.html']){const h=readFileSync(p,'utf8');assert.match(h,/prefers-reduced-motion:reduce/);assert.match(h,/2101-admin-order/);}
+ for(const p of ['public/index.html','public/app-2-22-1086/index.html']){const h=readFileSync(p,'utf8');assert.match(h,/prefers-reduced-motion:reduce/);assert.match(h,/\.zyro2101-tap\{animation:zyro2101Tap/);assert.match(h,/\.zyro2101-shake-phone\{animation:zyro2101Shake/);}
 });
