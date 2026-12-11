@@ -1321,7 +1321,6 @@ function openChat(type,id){
   // The current group-circle codes are managed exclusively from Cerchie. Keep legacy G-code invitations for existing chat-only groups.
   $('chatGroupInviteButton')?.classList.toggle('hidden',!(type==='circle'&&circle?.kind==='chat'&&circle?.mine));
   $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
-  animateZyroScreen($('chatConversation'));
   loadChat().catch(e=>toast(e.message,true));
 }
 const journeyChatBusy2113=new Set();
@@ -1466,8 +1465,7 @@ function showView(view){
   if(changed){
     cancelZyroScreenMotion();
     // A live map and fixed conversation must not be moved or rescaled.
-    if(view!=='home'&&!chatRoom)animateZyroScreen($(`${view}View`),
-      view==='chats'?0:order.indexOf(view)>order.indexOf(previousView)?1:-1);
+    // Reveal the selected view at once; no heading animation on navigation.
   }
   if(view==='settings'&&current?.me?.isAdmin&&!adminLoaded)afterZyroPaint(()=>{if(current?.me?.isAdmin&&!adminLoaded)void action(adminLoad);},stillHere);
   if(view==='chats'&&!chatRoom&&current){
@@ -5596,7 +5594,7 @@ function findZyroSosTileGroup(root,labels){
  function decorateOtherModes(){
   if(!group)return;
   for(const card of group.parent.children){
-   if(card.classList.contains('zyro-sos-tile1211')||card.id==='zyroWeather')continue;
+   if(card.classList.contains('zyro-sos-tile1211')||card.id==='zyroWeather'||card.dataset.zyroModeNeon)continue;
    if(normalizeTileText(card.textContent).length>240||card.querySelector('input,textarea,select,form'))continue;
    if(card.querySelectorAll('button,a[href],[role="button"],summary').length>1)continue;
    const walker=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);let leaf,accent;
@@ -5616,7 +5614,7 @@ function findZyroSosTileGroup(root,labels){
  }
  function sync(){
   frame=0;if(root.hidden||root.classList.contains('hidden')||root.hasAttribute('data-zw-other-mode')||root.hasAttribute('data-zw-detail'))return;
-  if(group&&root.contains(group.parent)&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node)&&x.card.classList.contains('zyro-sos-tile1211'))&&group.parent.classList.contains('zyro-sos-grid1211')){decorateOtherModes();return;}
+  if(group&&root.contains(group.parent)&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node)&&x.card.classList.contains('zyro-sos-tile1211'))){decorateOtherModes();return;}
   clear();
   const labels=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let text;
   while((text=walker.nextNode())){
@@ -5650,10 +5648,12 @@ function findZyroSosTileGroup(root,labels){
    const last=children.at(-1);
    if(last&&last!==copy&&last!==icon&&(/^[›»→❯>]+$/.test(last.textContent.trim())||last.matches('svg')||last.querySelector('svg')))last.classList.add('zyro-sos-tile-arrow1211');
   }
-  group.parent.classList.add('zyro-sos-grid1211');decorateOtherModes();
+  // Native menu retains its original layout; the marker only colors the cards.
+  decorateOtherModes();
  }
- function schedule(){if(!frame)frame=requestAnimationFrame(sync);}
+ function schedule(){if(!frame&&!root.hidden&&!root.classList.contains('hidden')&&!root.hasAttribute('data-zw-other-mode')&&!root.hasAttribute('data-zw-detail'))frame=requestAnimationFrame(sync);}
  new MutationObserver(records=>{
+  if(root.hidden||root.classList.contains('hidden')||root.hasAttribute('data-zw-other-mode')||root.hasAttribute('data-zw-detail'))return;
   if(group&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node))){if(records.some(r=>r.target===group.parent))schedule();return;}
   if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1&&[...names].some(name=>n.textContent.includes(name)))))schedule();
   else if(group&&!root.contains(group.parent))schedule();
@@ -5664,18 +5664,18 @@ function findZyroSosTileGroup(root,labels){
 
 /* Immediate physical-press feedback, without dispatching a click or changing confirmation logic. */
 (function installZyroPressFeedback(){
- const selector='#appScreen button:not(:disabled),#appScreen summary,#appScreen a[href],#appScreen [role="button"],#appScreen .zyro-sos-tile1211,#profileSettingsDrawer button:not(:disabled),#profileSettingsDrawer summary';
- let pressed=null,pointer=null,timer=0,started=0;
- function clear(){clearTimeout(timer);timer=0;pressed?.classList.remove('zyro-pressed1211');pressed=null;pointer=null;}
+ const selector='#appScreen button:not(:disabled),#appScreen summary,#appScreen a[href],#appScreen [role="button"],#appScreen .zyro-sos-tile1211,#appScreen [data-zyro-mode-neon],#profileSettingsDrawer button:not(:disabled),#profileSettingsDrawer summary';
+ let pressed=null,pointer=null;
+ function clear(){pressed?.classList.remove('zyro-pressed1211');pressed=null;pointer=null;}
  document.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||event.button!==0)return;
   clear();const node=event.target.closest?.(selector);
   if(!node||node.closest('[disabled],[aria-disabled="true"],[inert],#liveMap')||node.matches('input,textarea,select'))return;
-  pressed=node;pointer=event.pointerId;started=performance.now();node.classList.add('zyro-pressed1211');
+  pressed=node;pointer=event.pointerId;node.classList.add('zyro-pressed1211');
  },{capture:true,passive:true});
  document.addEventListener('pointerup',event=>{
   if(event.pointerId!==pointer)return;
-  timer=setTimeout(clear,Math.max(0,75-(performance.now()-started)));
+  clear();
  },{capture:true,passive:true});
  document.addEventListener('pointercancel',event=>{if(event.pointerId===pointer)clear();},{capture:true,passive:true});
  window.addEventListener('blur',clear);
