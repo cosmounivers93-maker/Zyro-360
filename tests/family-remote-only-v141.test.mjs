@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {advancedTheftAccess} from '../pick-advanced-access.mjs';
 const server=fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
 const client=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
@@ -8,8 +9,12 @@ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8')
 test('the Family plan alone grants ring or lock from another account',()=>{
  assert.match(server,/pickAdvanced:premiumActive\(user\),remoteControl:familyActive\(user\)/);
  const section=server.slice(server.indexOf('function remoteAccessFor('),server.indexOf('function sosAudioAccessFor('));
- assert.match(section,/ring\.includes\(id\) && familyActive\(owner\)/);
- assert.match(section,/lock\.includes\(id\) && familyActive\(owner\)/);
+ assert.match(section,/advancedTheftAccess\(owner,id,alert,Boolean\(owner&&sharedCircle\(owner.id,id\)\),Boolean\(owner&&familyActive\(owner\)\)\)/);
+ const owner={id:'owner',pickRemoteEnabled:true,pickRemoteRingContacts:['a'],pickRemoteLockContacts:['b']};
+ const alert={active:true,kind:'pickpocket',userId:'owner',advancedProtection:true,recipients:['a','b']};
+ assert.deepEqual(advancedTheftAccess(owner,'a',alert,true,true),{ring:true,lock:false});
+ assert.deepEqual(advancedTheftAccess(owner,'b',alert,true,true),{ring:false,lock:true});
+ for(const id of ['a','b']){assert.deepEqual(advancedTheftAccess(owner,id,alert,true,false),{ring:false,lock:false});assert.deepEqual(advancedTheftAccess(owner,id,{...alert,advancedProtection:false},true,true),{ring:false,lock:false});}
  assert.ok(!section.includes('premiumActive(owner)'));
 });
 test('server refuses Premium and Free requests, command consumption and opt-in',()=>{
@@ -18,9 +23,9 @@ test('server refuses Premium and Free requests, command consumption and opt-in',
  const grants=server.slice(server.indexOf("app.post('/api/settings/contact-access'"),server.indexOf("// Per-account opt-in"));
  const legacy=server.slice(server.indexOf("app.post('/api/pickpocket/remote/settings'"),server.indexOf("app.post('/api/pickpocket/remote/request'"));
  assert.match(req,/!familyActive\(owner\)/);
- assert.match(req,/remoteAccessFor\(owner,req\.user\.id\)\[action\]/);
+ assert.match(req,/remoteAccessFor\(owner,req\.user\.id,alert\)\[action\]/);
  assert.match(consume,/familyActive\(req\.user\)/);
- assert.match(consume,/remoteAccessFor\(req\.user,command\.by\)\[command\.action\]/);
+ assert.match(consume,/remoteAccessFor\(req\.user,command\.by,alert\)\[command\.action\]/);
  assert.match(grants,/remoteRing===true\|\|req\.body\.remoteLock===true\)&&!familyActive\(req\.user\)/);
  assert.match(legacy,/req\.body\?\.enabled===true&&!familyActive\(req\.user\)/);
  assert.match(server,/remoteControl:familyActive\(user\)/);
@@ -42,7 +47,7 @@ test('client disables remote contact switches for non-Family without blocking GP
 test('single 2,99 store plan lists remote and local Pick Pocket, not old tiers',()=>{
  assert.match(html,/id="zyroUnicoTitle">ZYRO 360/);
  assert.match(html,/2,99 €/);
- assert.match(html,/Pick Pocket avanzata e blocco schermo locale/);
+ assert.match(html,/protezione avanzata con blocco schermo locale/);
  assert.match(html,/Squillo e blocco da remoto/);
  assert.doesNotMatch(html,/id="zyroFamilyTitle"/);
 });
