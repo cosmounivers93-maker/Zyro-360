@@ -79,11 +79,11 @@ function visible(n){return n.getClientRects().length>0&&getComputedStyle(n).visi
 function findMenu(){
  const groups=new Map(),walk=document.createTreeWalker(modes,NodeFilter.SHOW_TEXT);let leaf;
  while((leaf=walk.nextNode())){
-  const k=keys.get(norm(leaf.nodeValue));if(!k||!leaf.parentElement||!visible(leaf.parentElement))continue;
+  const k=keys.get(norm(leaf.nodeValue));if(!k||!leaf.parentElement)continue;
   for(let n=leaf.parentElement;n&&n!==modes;n=n.parentElement){
    const p=n.parentElement;if(!p||!modes.contains(p))break;
    if(!visible(n)||n.querySelector('input,textarea,select,form')||norm(n.textContent).length>300)continue;
-   if(n.querySelectorAll('button,a[href],[role="button"],summary').length>1)continue;
+   // Nested decorative controls must not exclude an otherwise valid card. Reject only containers with multiple mode titles below.
    let g=groups.get(p);if(!g)groups.set(p,g=new Map());
    if(!g.has(k))g.set(k,n);
   }
@@ -99,7 +99,13 @@ function findMenu(){
 function reorderModes(){
  layoutFrame=0;
  if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.classList.contains('zp-open'))return;
- const found=findMenu();if(!found)return;
+ const found=findMenu();if(!found){
+  // Older builds may put the weather entry outside the generated card list.
+  // Keep the new feature accessible there until the real list is mounted.
+  const w=document.getElementById('zyroWeather')||weather;
+  if(w?.isConnected&&visible(w)&&!modes.hasAttribute('data-zw-other-mode')&&w.nextElementSibling!==card)w.after(card);
+  return;
+ }
  const {parent:menu,g}=found;modeMenu=menu;
  // A visible list is stronger evidence than stale native back-button markers.
  modes.removeAttribute('data-zw-other-mode');
@@ -113,8 +119,8 @@ function reorderModes(){
  if(last.nextElementSibling!==card)last.after(card);
  if(card.nextElementSibling!==friends)card.after(friends);
  // Some Android layouts use explicit flex/grid order. Synchronize visual and DOM order.
- const ordered=[...menu.children].filter(n=>n===w||n===card||[...g.values()].includes(n));
- for(let k=0;k<ordered.length;k++){const n=ordered[k];if(n.style.getPropertyValue('order')!==String(k))n.style.setProperty('order',String(k),'important');}
+ const ordered=[...menu.children];
+ for(let k=0;k<ordered.length;k++){const n=ordered[k];if(n.style.getPropertyValue('order')!==String(k)||n.style.getPropertyPriority('order')!=='important')n.style.setProperty('order',String(k),'important');}
  card.hidden=false;card.removeAttribute('aria-hidden');
 }
 function scheduleModeOrder(){if(!layoutFrame&&!modes.classList.contains('hidden'))layoutFrame=requestAnimationFrame(reorderModes);}
