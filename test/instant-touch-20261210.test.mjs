@@ -41,3 +41,24 @@ test('new physical tap immediately after swipe is accepted, synthetic click is b
  time+=50;handlers.touchstart({touches:[t(200)],target:el});
  handlers.click(click);assert.equal(blocked,1);
 });
+
+test('ordinary taps and vertical scrolling do not scan modal geometry',()=>{
+ const start=js.indexOf('// V41: swipe on page content'),end=js.indexOf('// Resume visual map updates',start);
+ const handlers={},cls={contains:()=>false};let scans=0,nav=[];
+ class E{closest(s){return s==='.view,.bottom-nav'?this:null;}matches(){return true;}}
+ const el=new E(),t=(x,y)=>({identifier:1,clientX:x,clientY:y});
+ const ctx=vm.createContext({Element:E,innerWidth:400,activeView:'home',performance:{now:()=>10},
+  document:{body:{classList:cls},querySelectorAll:()=>{scans++;return [];},addEventListener:(name,fn)=>handlers[name]=fn},
+  $:()=>({classList:cls}),showView:v=>nav.push(v)});
+ vm.runInContext(js.slice(start,end),ctx);
+ handlers.touchstart({touches:[t(200,100)],target:el});
+ handlers.touchend({touches:[],changedTouches:[t(200,100)]});
+ handlers.touchstart({touches:[t(200,100)],target:el});
+ handlers.touchmove({touches:[t(201,200)]});
+ handlers.touchend({touches:[],changedTouches:[t(201,200)]});
+ assert.equal(scans,0);assert.deepEqual(nav,[]);
+ handlers.touchstart({touches:[t(200,100)],target:el});
+ handlers.touchmove({touches:[t(100,100)]});
+ handlers.touchend({touches:[],changedTouches:[t(100,100)]});
+ assert.ok(scans>0);assert.deepEqual(nav,['circles']);
+});
