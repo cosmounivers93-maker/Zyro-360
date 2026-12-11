@@ -90,8 +90,6 @@ function reorderModes(){
  }
  const journey=titles.get('Accompagnami'),places=titles.get('I miei luoghi'),friends=titles.get('Batteria degli amici'),checkin=titles.get('Check-in')||titles.get('Check in');
  if(!journey||!places||!friends)return;
- const weather=document.getElementById('zyroWeather');
- const before=(node,ref)=>{if(node&&ref&&node!==ref&&(node.parentElement!==menu||node.nextElementSibling!==ref))menu.insertBefore(node,ref);};
  const after=(node,ref)=>{if(node&&ref&&node!==ref&&(node.parentElement!==menu||ref.nextElementSibling!==node))ref.after(node);};
  // The four SOS cards remain contiguous. Weather is first in the actual menu.
  const sos=Array.from(menu.children).find(n=>n.classList.contains('zyro-sos-tile1211'));
