@@ -23,6 +23,10 @@ function visibleModeBack(){
   modeBack=[...modes.querySelectorAll('button,a,[role="button"]')].find(isModeBack)||null;
  }
  if(!modeBack)return false;
+ // A visible generated menu takes precedence over a stale back control.
+ const menu=window.ZyroModesMenuParent;
+ const first=menu?.querySelector('.zyro-sos-tile1211');
+ if(menu&&modes.contains(menu)&&first&&first.getClientRects().length>0&&getComputedStyle(first).visibility!=='hidden')return false;
  return modeBack.getClientRects().length>0&&getComputedStyle(modeBack).visibility!=='hidden';
 }
 function syncModeVisibility(){
