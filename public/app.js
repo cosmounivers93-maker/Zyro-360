@@ -1505,7 +1505,7 @@ function showView(view){
   // A warm Home is revealed immediately; update live markers in the existing
   // renderer without a second resize or a second animation-frame delay.
   if(view==='home'&&(changed||!stableMap)){
-    if(warmHome)afterZyroPaint(renderMap,stillHere);
+    if(warmHome)renderMap();
     else requestAnimationFrame(()=>{if(activeView==='home')renderMap();});
   }
 }
