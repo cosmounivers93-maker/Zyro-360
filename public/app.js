@@ -5595,7 +5595,7 @@ function findZyroSosTileGroup(root,labels){
   group.parent.classList.remove('zyro-sos-grid1211');
   for(const {card} of group.items){
    card.classList.remove('zyro-sos-tile1211');
-   for(const node of card.querySelectorAll('.zyro-sos-tile-copy1211,.zyro-sos-tile-icon1211,.zyro-sos-tile-arrow1211'))node.classList.remove('zyro-sos-tile-copy1211','zyro-sos-tile-icon1211','zyro-sos-tile-arrow1211');
+   for(const node of card.querySelectorAll('.zyro-sos-tile-copy1211,.zyro-sos-tile-icon1211,.zyro-sos-tile-arrow1211,.zyro-sos-tile-title1211,.zyro-sos-tile-description1211,.zyro-sos-tile-state1211'))node.classList.remove('zyro-sos-tile-copy1211','zyro-sos-tile-icon1211','zyro-sos-tile-arrow1211','zyro-sos-tile-title1211','zyro-sos-tile-description1211','zyro-sos-tile-state1211');
   }
   group=null;
  }
@@ -5612,6 +5612,16 @@ function findZyroSosTileGroup(root,labels){
    card.classList.add('zyro-sos-tile1211');
    const children=Array.from(card.children),copy=children.find(x=>x===node||x.contains(node));
    if(copy)copy.classList.add('zyro-sos-tile-copy1211');
+   node.classList.add('zyro-sos-tile-title1211');
+   const descriptionPatterns=/^(Salva i contatti da avvisare|Un tocco dalla tendina Android|Tre scuotimenti forti e leggermente distanziati|Tre colpetti decisi)$/i;
+   const statePatterns=/^(Configura|Premium|Non attivo|Non attiva|Attivo|Attiva|Disabilitato|Abilitato|Disattivato|Disattiva|Abbonamento richiesto)$/i;
+   const walker=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);let leaf;
+   while((leaf=walker.nextNode())){
+    const value=leaf.nodeValue.trim().replace(/\s+/g,' '),el=leaf.parentElement;
+    if(el===card||el===node||el.contains(node))continue;
+    if(descriptionPatterns.test(value))el.classList.add('zyro-sos-tile-description1211');
+    if(statePatterns.test(value))el.classList.add('zyro-sos-tile-state1211');
+   }
    const icon=children.find(x=>x!==copy&&(x.matches('svg,img')||x.querySelector('svg,img')));
    if(icon)icon.classList.add('zyro-sos-tile-icon1211');
    const last=children.at(-1);
