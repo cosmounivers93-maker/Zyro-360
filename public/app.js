@@ -5810,7 +5810,7 @@ q('.ze-settings').onclick=async()=>{
  }catch{status.textContent='Il collegamento diretto richiede una versione Android di Zyro compatibile. '+manual;}
  finally{button.disabled=false;}
 };
-window.ZyroEnergyShare={};
+window.ZyroEnergyShare={cardHtml(){return '';}}; // Compatibility with older cached chat renderer.
 document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.hidden){++generation;detach();}else void connect();});
 
 // Match the visible navigation cards themselves, not version-specific CSS markers.
