@@ -5,7 +5,7 @@ const source=readFileSync(new URL('../public/zyro-energy-share.js',import.meta.u
 const code=source.slice(source.indexOf('let layoutFrame=0,modeMenu=null;'),source.indexOf('function scheduleModeOrder()'));
 function fixture(){
  class Node{
-  constructor(text='',id=''){this.text=text;this.id=id;this.children=[];this.parentElement=null;this.hidden=false;this.attrs=new Map();this.classList={contains:()=>false};const styles=new Map();this.style={getPropertyValue:k=>styles.get(k)?.[0]||'',getPropertyPriority:k=>styles.get(k)?.[1]||'',setProperty:(k,v,p)=>styles.set(k,[v,p])};}
+  constructor(text='',id=''){this.text=text;this.id=id;this.children=[];this.parentElement=null;this.hidden=false;this.attrs=new Map();this.dataset={};this.nodeType=1;this.classList={contains:()=>false,remove:()=>{}};const styles=new Map();this.style={getPropertyValue:k=>styles.get(k)?.[0]||'',getPropertyPriority:k=>styles.get(k)?.[1]||'',setProperty:(k,v,p)=>styles.set(k,[v,p])};}
   get textContent(){return [this.text,...this.children.map(n=>n.textContent)].join(' ');}
   get isConnected(){return !!this.parentElement;}
   get nextElementSibling(){return this.parentElement?.children[this.parentElement.children.indexOf(this)+1]||null;}
@@ -38,3 +38,15 @@ test('visible installed menu: weather first, places immediately after journey, w
  assert.equal(f.weather.style.getPropertyValue('order'),'0');
 });
 test('weather detail is not moved while open',()=>{const f=fixture();f.modes.attrs.set('data-zw-detail','');f.reorder();assert.equal(f.weather.parentElement,f.modes);});
+
+test('direct SOS decorator hook uses the existing card markers and preserves mode order',()=>{
+ const f=fixture();
+ const accents=['blue','violet','mint','green','amber'];
+ f.menu.children.forEach((n,i)=>{if(i<4)n.dataset.zyroSosKind=String(i);else n.dataset.zyroModeNeon=accents[i-4];});
+ f.reorder(f.menu);
+ assert.equal(f.menu.children[0],f.weather);
+ assert.equal(f.menu.children.at(-1).dataset.zyroModeNeon,'green');
+ assert.equal(f.menu.children.at(-2),f.card);
+ assert.equal(f.menu.children.find(n=>n.dataset.zyroModeNeon==='violet').nextElementSibling.dataset.zyroModeNeon,'amber');
+ assert.equal(f.modes.dataset.zyroEnergyMenu,'ready');
+});
