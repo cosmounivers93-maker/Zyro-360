@@ -62,3 +62,14 @@ test('ordinary taps and vertical scrolling do not scan modal geometry',()=>{
  handlers.touchend({touches:[],changedTouches:[t(100,100)]});
  assert.ok(scans>0);assert.deepEqual(nav,['circles']);
 });
+
+test('nonurgent tab work runs only after first paint and stale navigation is cancelled',()=>{
+ const start=js.indexOf('function afterZyroPaint('),end=js.indexOf('function showView(view)',start);
+ assert.ok(start>=0&&end>start);
+ const frames=[];let calls=0,valid=true;
+ const ctx=vm.createContext({requestAnimationFrame:f=>frames.push(f),work:()=>calls++,valid:()=>valid});
+ vm.runInContext(js.slice(start,end),ctx);
+ vm.runInContext('afterZyroPaint(work,valid)',ctx);
+ assert.equal(calls,0);frames.shift()();assert.equal(calls,0);frames.shift()();assert.equal(calls,1);
+ vm.runInContext('afterZyroPaint(work,valid)',ctx);frames.shift()();valid=false;frames.shift()();assert.equal(calls,1);
+});
