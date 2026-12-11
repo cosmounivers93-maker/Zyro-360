@@ -11,3 +11,18 @@ html body #zyroEnergyDialog{box-sizing:border-box;position:fixed;inset:0;margin:
 #zyroEnergyDialog .ze-roles{display:grid;grid-template-columns:1fr 1fr;gap:7px}#zyroEnergyDialog .ze-roles button[aria-pressed=true],#zyroEnergyDialog .ze-start,#zyroEnergyDialog .ze-chat-actions button:first-child{background:linear-gradient(115deg,#276caa,#6550b8);color:white;border-color:transparent}
 #zyroEnergyDialog .ze-guide,#zyroEnergyDialog .ze-note,#zyroEnergyDialog .ze-state,#zyroEnergyDialog .ze-result{font-size:13px;line-height:1.45;margin:10px 0;color:#3b5176}#zyroEnergyDialog .ze-note{font-size:12px}#zyroEnergyDialog .ze-readout{background:#fff;border:1px solid #d5e0f6;border-radius:15px;padding:12px;display:grid;gap:5px}#zyroEnergyDialog .ze-readout span{font-size:13px}#zyroEnergyDialog .ze-level{font-size:30px;color:#2d5a99}#zyroEnergyDialog .ze-meter{width:100%;height:10px;accent-color:#2787b3}#zyroEnergyDialog .ze-readout p{margin:0}#zyroEnergyDialog .ze-goal{display:grid;gap:5px;margin:10px 0;font-size:13px}#zyroEnergyDialog select{background:#fff;color:#284b88;border:1px solid #adbae3;border-radius:10px;padding:8px}#zyroEnergyDialog .ze-start,#zyroEnergyDialog .ze-stop,#zyroEnergyDialog .ze-chat-actions button{width:100%}#zyroEnergyDialog .ze-chat-actions{display:grid;gap:7px;margin-top:8px}#zyroEnergyDialog button:disabled{opacity:.55}#chatMessages .ze-incoming{display:block;margin-top:7px;padding:8px 11px;border:1px solid #a8bdf3;border-radius:12px;background:#eff4ff;color:#284b88;font-weight:700;touch-action:manipulation}
 @media(prefers-reduced-motion:reduce){#zyroEnergyDialog[open] .ze-left,#zyroEnergyDialog[open] .ze-right,#zyroEnergyDialog[open] .ze-pulse{animation:none!important}}
+/* Match the installed menu's full-width cards, including when nested. */
+html body #appScreen #modesView:not(.hidden):not(.zp-open):not([data-zw-detail]):not([data-zw-other-mode]) #zyroEnergyCard{
+ display:block!important;visibility:visible!important;opacity:1!important;grid-column:1/-1!important;width:100%!important;min-width:0!important;margin:0 0 10px!important;
+}
+html body #appScreen #modesView #zyroEnergyCard .ze-card{
+ box-sizing:border-box!important;display:flex!important;align-items:center!important;text-align:left!important;width:100%!important;min-height:100px!important;gap:12px!important;padding:14px!important;
+ border:1.5px solid #7698dc!important;border-radius:22px!important;background:linear-gradient(125deg,#eaf5ff,#ede7fd)!important;color:#344a85!important;box-shadow:0 0 10px #7f9fe222!important;
+}
+html body #appScreen #modesView #zyroEnergyCard .ze-icon{display:grid!important;place-items:center!important;width:48px!important;height:48px!important;background:#ffffffc9!important;border-radius:14px!important;flex:0 0 48px!important}
+html body #appScreen #modesView #zyroEnergyCard .ze-label strong{font-size:17px!important;color:#344a85!important}
+html body #appScreen #modesView #zyroEnergyCard .ze-label small{font-size:13px!important;color:#344761!important;white-space:normal!important}
+html body #appScreen #modesView #zyroEnergyCard .ze-arrow{color:#405e9b!important}
+html body #appScreen #modesView #zyroWeather{grid-column:1/-1!important}
+html body #appScreen #modesView #zyroWeather:not(:has(.zw-shell[open])){margin:0 0 10px!important}
+html body #appScreen #modesView:is(.zp-open,[data-zw-detail],[data-zw-other-mode]) #zyroEnergyCard{display:none!important}
