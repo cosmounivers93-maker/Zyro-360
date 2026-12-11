@@ -595,6 +595,16 @@ html body #zyroEnergyDialog .ze-settings{width:100%!important;min-height:44px!im
 html body #zyroEnergyDialog .ze-settings-status{font-size:12px!important;line-height:1.45!important;color:#38525e!important;margin:0 0 12px!important;}
 html body #zyroEnergyDialog .ze-settings-status:empty{display:none!important;}
 </style>
+<style id="zyroFastTouch11">
+/* Preserve map gestures and safety animations. Only navigation and ordinary surfaces. */
+html body #appScreen .bottom-nav .nav-item{touch-action:manipulation!important;transition:opacity 65ms ease-out!important;}
+html body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView) :is(button,summary,a[href],[role="button"]),html body #profileSettingsDrawer :is(button,summary,a[href],[role="button"]),html body #zyroEnergyDialog button{touch-action:manipulation!important;transition-property:opacity!important;transition-duration:65ms!important;transition-delay:0ms!important;}
+html body #appScreen :is(#circlesView,#modesView,#chatsView,#settingsView) :is(button,summary,[role="button"]):not(:disabled):active,html body #profileSettingsDrawer button:not(:disabled):active{opacity:.83;transition-duration:0ms!important;}
+html body #appScreen .bottom-nav,html body #appScreen .topbar,html body #profileSettingsDrawer,html body #profileSettingsBackdrop,html body #appScreen :is(#modesView,#settingsView,#circlesView,#chatsView) :is(.panel,.circle-card,.chat-room,[data-zyro-mode-neon],.zyro-sos-tile1211){-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+html body #profileSettingsDrawer,html body #profileSettingsBackdrop{transition:none!important;animation:none!important;}
+html body #profileSettingsDrawer :is(#zyroSettingsMenu,#zyroSettingsDetail,.zyro-settings-pane){animation:none!important;transition:none!important;scroll-behavior:auto!important;}
+html body #zyroEnergyDialog .ze-head{position:sticky!important;top:-16px!important;z-index:2;background:#f7fbfa!important;padding:8px 0!important;}
+</style>
 </head>
 <body class="zyro-await-intro">
 <script src="/zyro-startup-watchdog-v1.js?v=1" async></script>
@@ -1172,11 +1182,11 @@ html body #zyroEnergyDialog .ze-settings-status:empty{display:none!important;}
 </div>
 <link rel="stylesheet" href="/zyro-places-consent.css?v=4">
 <link rel="stylesheet" href="/zyro-invite-2166.css?v=2168">
-<script src="/app.js?v=zyro-find-chat-2175-uipriority1211-energy10" defer></script>
+<script src="/app.js?v=zyro-find-chat-2175-uipriority1211-energy11" defer></script>
 <link rel="stylesheet" href="/zyro-weather-free.css?v=2">
-<script src="/zyro-weather-free.js?v=3" defer></script>
+<script src="/zyro-weather-free.js?v=4" defer></script>
 
-<script src="/zyro-energy-share.js?v=10" defer></script>
+<script src="/zyro-energy-share.js?v=11" defer></script>
 <script src="/zyro-places-consent.js?v=3" defer></script>
 <script src="/zyro-contact-profiles-v2005.js?v=2048" defer></script>
 <script src="/zyro-moderation-v1.js?v=2101" defer></script>
