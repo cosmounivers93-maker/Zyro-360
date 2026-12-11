@@ -37,3 +37,57 @@
 #modesView #zyroWeather .zw-credit{font-size:11px!important;line-height:1.55;overflow-wrap:anywhere}
 #modesView #zyroWeather .zw-credit a{color:#165b8c!important;text-decoration:underline}
 @media(max-width:360px){#modesView #zyroWeather .zw-shell>summary{gap:8px;padding:12px 10px}#modesView #zyroWeather .zw-mini{flex-basis:40px;width:40px;height:40px}#modesView #zyroWeather .zw-content{padding-inline:10px}#modesView #zyroWeather .zw-shell>summary b{font-size:15px!important}}
+
+
+/* Mobile weather: the hour strip must never determine the parent grid's intrinsic width. */
+html body #modesView #zyroWeather,
+html body #modesView #zyroWeather .zw-shell,
+html body #modesView #zyroWeather .zw-content,
+html body #modesView #zyroWeather .zw-content > *,
+html body #modesView #zyroWeather :is(.zw-forecast,.zw-hours,.zw-days,.zw-alerts,.zw-search,.zw-search>div,.zw-results) {
+  box-sizing:border-box!important;min-width:0!important;max-width:100%!important;width:100%!important;
+}
+html body #modesView #zyroWeather :is(.zw-content,.zw-alerts,.zw-search,.zw-results,.zw-days){
+  display:grid;grid-template-columns:minmax(0,1fr)!important;
+}
+html body #modesView #zyroWeather .zw-forecast{display:block;min-inline-size:0!important;max-inline-size:100%!important}
+html body #modesView #zyroWeather .zw-hours{
+  display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;
+  contain:inline-size;overscroll-behavior-inline:contain;touch-action:pan-x pan-y;scroll-snap-type:x proximity;
+  -webkit-overflow-scrolling:touch;justify-content:flex-start!important;
+}
+html body #modesView #zyroWeather .zw-hours>div{
+  flex:0 0 64px!important;width:64px!important;min-width:64px!important;max-width:64px!important;
+  padding:10px 4px;scroll-snap-align:start;text-align:center;gap:6px;
+}
+html body #modesView #zyroWeather .zw-hours>div>span{white-space:nowrap!important;max-width:100%}
+html body #modesView #zyroWeather .zw-days>div{
+  display:grid!important;grid-template-columns:minmax(0,1fr) 30px minmax(0,auto)!important;
+  align-items:center;gap:6px;min-width:0!important;width:100%!important;max-width:100%!important;padding:10px;
+}
+html body #modesView #zyroWeather .zw-days>div>span{min-width:0!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere}
+html body #modesView #zyroWeather .zw-days>div>span:nth-child(2){font-size:20px;text-align:center}
+html body #modesView #zyroWeather .zw-days>div>span:last-child{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+html body #modesView #zyroWeather .zw-search>div{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:8px;
+}
+html body #modesView #zyroWeather .zw-search input{width:100%!important;min-width:0!important;max-width:100%!important}
+html body #modesView #zyroWeather .zw-search button.zw-btn{width:auto!important;min-width:0!important;padding:10px 12px}
+html body #appScreen #modesView #zyroWeather button.zw-locate{
+  background:#e4f3ff!important;border:1px solid #87b7db!important;
+  color:#164b76!important;-webkit-text-fill-color:#164b76!important;
+  display:flex!important;justify-content:center;align-items:center;font-weight:750!important;
+}
+html body #appScreen #modesView #zyroWeather button.zw-locate:active{background:#c9e6fa!important}
+html body #modesView #zyroWeather :is(.zw-btn,.zw-result){min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere;text-align:center}
+html body #modesView #zyroWeather .zw-result{text-align:left}
+html body #modesView #zyroWeather :is(.zw-credit,.zw-forecast small,.zw-alerts p,.zw-status,.zw-alert-state,.zw-place,.zw-condition,.zw-metrics){
+  display:block;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+html body #modesView #zyroWeather .zw-hero{text-align:center!important;min-width:0!important;max-width:100%!important;min-height:210px;padding:8px 10px 16px}
+html body #modesView #zyroWeather .zw-art{width:100%!important;max-width:100%!important;text-align:center;height:105px}
+html body #modesView #zyroWeather .zw-art svg{display:block;margin:0 auto;width:165px;height:105px;max-width:100%!important}
+html body #modesView #zyroWeather .zw-temp{font-size:clamp(38px,13vw,54px)!important}
+html body #modesView #zyroWeather .zw-metrics{line-height:1.5}
+html body #modesView #zyroWeather [hidden],
+html body #modesView #zyroWeather :is(.zw-results,.zw-status,.zw-alert-state,.zw-metrics):empty{display:none!important}
