@@ -54,7 +54,7 @@ dialog.addEventListener('close',()=>{++generation;detach();finish();contextRoom=
 dialog.querySelectorAll('[data-ze-role]').forEach(b=>b.onclick=()=>setRole(b.dataset.zeRole));
 start.onclick=()=>{if(!battery)return;const p=Math.round(battery.level*100);if(role==='give'&&p<=20){result.textContent='Batteria troppo bassa: non avviare la condivisione.';return;}if(role==='receive'&&p>=100){result.textContent='La batteria risulta già carica.';return;}baseline=p;monitoring=true;start.hidden=true;stop.hidden=false;goal.querySelector('select').disabled=true;showBattery();};
 stop.onclick=()=>{finish(false);result.textContent='Monitoraggio terminato. Se la ricarica inversa è attiva, spegnila manualmente.';};
-card.querySelector('button').onclick=()=>open();
+card.querySelector('button').onclick=e=>{e.stopPropagation();open();};
 const quick=conversation.querySelector('.quick-messages');
 if(quick){
  const old=[...quick.querySelectorAll('button')].find(b=>/carica.*batteria/i.test(b.textContent));
@@ -70,4 +70,41 @@ dialog.querySelectorAll('[data-ze-send]').forEach(btn=>btn.onclick=async()=>{
 window.ZyroEnergyShare={cardHtml(m){return m?.text===request&&m.from!==current?.me?.id&&chatRoom?.type!=='circle'?'<button type="button" class="ze-incoming" data-ze-incoming>⚡ Apri richiesta ricarica</button>':'';}};
 conversation.addEventListener('click',e=>{if(e.target.closest('[data-ze-incoming]')&&chatRoom&&chatRoom.type!=='circle')open('give',true,true);});
 document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.hidden){++generation;detach();}else void connect();});
+
+// Installed Android builds render a separate menu inside modesView. Use its
+// real cards, without recreating their handlers or touching protected panels.
+let layoutFrame=0;
+function reorderModes(){
+ layoutFrame=0;
+ if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.hasAttribute('data-zw-other-mode')||modes.classList.contains('zp-open'))return;
+ const firstSos=modes.querySelector('.zyro-sos-tile1211');
+ const menu=firstSos?.parentElement;
+ if(!menu||menu===modes||!modes.contains(menu))return;
+ const names=['Accompagnami','I miei luoghi','Batteria degli amici','Check-in','Check in','Pick Pocket'];
+ const titles=new Map();
+ for(const child of menu.children){
+  if(child===card||child.id==='zyroWeather'||child.classList.contains('zyro-sos-tile1211'))continue;
+  if(child.querySelector('input,textarea,select,form')||(child.textContent||'').trim().length>240)continue;
+  const walk=document.createTreeWalker(child,NodeFilter.SHOW_TEXT);let leaf;
+  while((leaf=walk.nextNode())){const name=leaf.nodeValue.replace(/\s+/g,' ').trim();if(names.includes(name)){titles.set(name,child);break;}}
+ }
+ const journey=titles.get('Accompagnami'),places=titles.get('I miei luoghi'),friends=titles.get('Batteria degli amici'),checkin=titles.get('Check-in')||titles.get('Check in');
+ if(!journey||!places||!friends)return;
+ const weather=document.getElementById('zyroWeather');
+ const before=(node,ref)=>{if(node&&ref&&node!==ref&&(node.parentElement!==menu||node.nextElementSibling!==ref))menu.insertBefore(node,ref);};
+ const after=(node,ref)=>{if(node&&ref&&node!==ref&&(node.parentElement!==menu||ref.nextElementSibling!==node))ref.after(node);};
+ // The four SOS cards remain contiguous. Weather is first in the actual menu.
+ const sos=Array.from(menu.children).find(n=>n.classList.contains('zyro-sos-tile1211'));
+ if(weather&&sos){if(weather.parentElement!==menu||weather!==menu.firstElementChild)menu.insertBefore(weather,menu.firstElementChild);}
+ after(places,journey);
+ // Keep any other existing mode in its original relative order.
+ const end=[...menu.children].filter(n=>n!==friends&&n!==card&&n!==weather&&(n.classList.contains('zyro-sos-tile1211')||[...titles.values()].includes(n))).at(-1)||checkin||places;
+ after(card,end);after(friends,card);
+}
+function scheduleModeOrder(){if(!layoutFrame)layoutFrame=requestAnimationFrame(reorderModes);}
+new MutationObserver(records=>{
+ if(records.some(r=>r.target===modes||r.type==='childList'&&([...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1))||r.type==='attributes'&&r.target.classList?.contains('zyro-sos-tile1211')))scheduleModeOrder();
+}).observe(modes,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','data-zw-detail','data-zw-other-mode']});
+modes.addEventListener('zyro:weather-closed',scheduleModeOrder);
+scheduleModeOrder();
 })();
