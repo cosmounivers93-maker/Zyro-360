@@ -359,7 +359,7 @@ function connectSocket(){
     wsLastMessageAt=Date.now();
     let m;try{m=JSON.parse(event.data);}catch{return;}
     if(m.type==='presence-pong')return;
-    if(m.type==='state'){setState(m.data);if(current?.me?.isAdmin && !adminLoaded)scheduleAdminUsersRefresh();}
+    if(m.type==='state'){setState(m.data,true);if(current?.me?.isAdmin && !adminLoaded)scheduleAdminUsersRefresh();}
     if(m.type==='listen-request') await action(()=>sendOffer(m.from));
     if(m.type==='rtc') await action(()=>handleRTC(m.from,m.signal));
     if(m.type==='audio-relay-start') await action(startAudioRelaySender);
@@ -426,10 +426,50 @@ function verifySocketPresence(){
 }
 function wsSend(message){if(socket?.readyState!==WebSocket.OPEN)return false;socket.send(JSON.stringify(message));return true;}
 function connection(up){$('connectionText').textContent=up?'Collegato':'Non collegato';$('connectionDot').classList.toggle('connected',up);}
-function setState(data){
+// WebSocket snapshots can arrive while a finger is scrolling or tapping.
+ // Keep safety, permissions and the visible screen synchronous; render only
+ // offscreen lists after a paint, using the latest account state.
+const zyroOffscreenJobs=new Map();
+let zyroOffscreenScheduled=false;
+function flushZyroOffscreen(){
+ zyroOffscreenScheduled=false;
+ const next=zyroOffscreenJobs.entries().next();
+ if(next.done)return;
+ const [name,job]=next.value;zyroOffscreenJobs.delete(name);
+ if(current?.me?.id===job.owner){
+  try{job.render();}catch(error){console.warn('Offscreen UI:',name,error.message);}
+ }
+ scheduleZyroOffscreen();
+}
+function scheduleZyroOffscreen(){
+ if(zyroOffscreenScheduled||!zyroOffscreenJobs.size)return;
+ zyroOffscreenScheduled=true;
+ if(document.hidden)setTimeout(flushZyroOffscreen,0);
+ else requestAnimationFrame(()=>setTimeout(flushZyroOffscreen,0));
+}
+function renderZyroList(name,view,render,defer){
+ zyroOffscreenJobs.delete(name);
+ if(defer&&activeView!==view&&!document.hidden){
+  zyroOffscreenJobs.set(name,{owner:current.me.id,render});
+  scheduleZyroOffscreen();
+ }else render();
+}
+function flushZyroVisibleLists(view){
+ for(const [name,job] of zyroOffscreenJobs){
+  if((view==='circles'&&name==='circles')||
+     (view==='settings'&&['invites','reports','invitees'].includes(name))||
+     (view==='chats'&&name==='chats')){
+   zyroOffscreenJobs.delete(name);
+   if(current?.me?.id===job.owner)job.render();
+  }
+ }
+}
+function setState(data,fromSocket=false){
   if(!data?.me)return;
   const prev = current;
   current=data;
+  if(prev?.me?.id!==data.me.id)zyroOffscreenJobs.clear();
+  const deferLists=fromSocket&&prev?.me?.id===data.me.id;
   // Never reuse the authenticated chat directory after a profile switch.
   if(prev?.me?.id!==data.me.id){window.ZyroVoice2119?.cancel();restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
   if(data.billingReady&&window.ZyroBillingSupported&&prev?.me?.id!==data.me.id)void zyroNativeRequest('billing-sync').catch(()=>{});
@@ -455,7 +495,13 @@ function setState(data){
   if(prev?.me?.id!==data.me.id || prev?.me?.sharing!==data.me.sharing)queueGpsBackgroundRecovery2181();
   queueMicrotask(showZyroTour2079);
  queueMicrotask(showSubscriptionThanks2095);
-  renderHome();renderCircles();renderProfileInvites();renderSettings();renderQuickSOSSettings();renderPickControls();renderSOSRecipients();renderChatRooms();renderV15();renderAdminAccess();renderReportContacts();renderInvitedPeople();window.ZyroModeration?.onState(data.me);window.dispatchEvent(new Event('zyro:presence-state'));
+  renderHome();renderSettings();renderQuickSOSSettings();renderPickControls();renderSOSRecipients();renderV15();renderAdminAccess();
+  renderZyroList('circles','circles',renderCircles,deferLists);
+  renderZyroList('invites','settings',renderProfileInvites,deferLists);
+  renderZyroList('chats','chats',renderChatRooms,deferLists);
+  renderZyroList('reports','settings',renderReportContacts,deferLists);
+  renderZyroList('invitees','settings',renderInvitedPeople,deferLists);
+  window.ZyroModeration?.onState(data.me);window.dispatchEvent(new Event('zyro:presence-state'));
   if (data.me.alertKind === 'pickpocket' && !theftTriggered) { theftTriggered=true; pickArmed=false; showTheftOverlay('È presente un allarme antifurto. Puoi fermarlo con la password.'); startSiren(); }
   if (data.me.alertKind !== 'pickpocket' && theftTriggered && !theftIsPending) {
     theftTriggered=false; hideTheftOverlay(); stopSiren();
@@ -912,7 +958,7 @@ function renderHome(){
   setZyroTextIfChanged($('sosTitle'),pick?'Protezione antifurto attiva':sos?'SOS attivo · allarme registrato':'Hai bisogno di aiuto?');
   setZyroTextIfChanged($('sosDescription'),pick?'La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.':sos?(contacts.length?'Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.':'Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.'):'SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.');
   $('sosButton').disabled=!!me.sos;
-  $('sosButton').setAttribute('aria-label',me.sos?'Allarme già attivo':'Invia SOS rapido ai contatti autorizzati');
+  const sosLabel=me.sos?'Allarme già attivo':'Invia SOS rapido ai contatti autorizzati';if($('sosButton').getAttribute('aria-label')!==sosLabel)$('sosButton').setAttribute('aria-label',sosLabel);
   $('sosActiveActions').classList.toggle('hidden',!sos);
   $('sosInactiveNote').classList.toggle('hidden',!!me.sos);
   const micState=$('sosAudioState');
@@ -1467,6 +1513,7 @@ function showView(view){
     // A live map and fixed conversation must not be moved or rescaled.
     // Reveal the selected view at once; no heading animation on navigation.
   }
+  if(changed&&current)flushZyroVisibleLists(view);
   if(view==='settings'&&current?.me?.isAdmin&&!adminLoaded)afterZyroPaint(()=>{if(current?.me?.isAdmin&&!adminLoaded)void action(adminLoad);},stillHere);
   if(view==='chats'&&!chatRoom&&current){
     // Always rebuild from accepted circle memberships. Android can resume with a
@@ -4599,7 +4646,7 @@ function renderBillingActions(){
   const panel=b.closest('#premiumPanel[data-single2195]');
   if(panel){panel.dataset.subRole2196=creator?'creator':gift?'gift':current?.me?.premiumActive?'active':'regular';b.hidden=creator||gift;}
   b.disabled=creator||gift||!(android&&ready);
-  b.textContent=creator?'👑 Zyro Creator · Accesso completo':gift?'✓ Accesso completo a vita':!ready?'Acquisti non disponibili':android?(current.me.premiumActive?'Gestisci abbonamento':'Attiva ZYRO 360 · 2,99 €/mese'):'Acquista dall’app Android';
+  setZyroTextIfChanged(b,creator?'👑 Zyro Creator · Accesso completo':gift?'✓ Accesso completo a vita':!ready?'Acquisti non disponibili':android?(current.me.premiumActive?'Gestisci abbonamento':'Attiva ZYRO 360 · 2,99 €/mese'):'Acquista dall’app Android');
  });
 }
 async function openPlayBilling(){
