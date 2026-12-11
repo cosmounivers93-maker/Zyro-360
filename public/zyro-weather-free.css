@@ -114,3 +114,16 @@ html body #modesView:not(.hidden) #zyroWeather .zw-mini-cloud{animation:zw-mini-
 @keyframes zw-mini-sway{to{transform:rotate(22deg) translateY(-2px)}}
 @keyframes zw-mini-float{to{transform:translateX(4px)}}
 @media(prefers-reduced-motion:reduce){html body #modesView #zyroWeather :is(.zw-mini-sun,.zw-mini-cloud){animation:none!important}}
+
+/* One weather mode, never a secondary card inside another selected mode. */
+html body #appScreen #modesView[data-zw-other-mode]:not([data-zw-detail]) #zyroWeather{display:none!important}
+html body #appScreen #modesView[data-zw-detail]>:not(#zyroWeather){display:none!important}
+html body #appScreen #modesView[data-zw-detail]:not(.hidden)>#zyroWeather{display:block!important}
+html body #appScreen #modesView #zyroWeather .zw-back{
+ width:100%;margin:0 0 12px;padding:12px 14px;min-height:44px;
+ border:1px solid #c4d7e8;border-radius:14px;background:linear-gradient(125deg,#f6fcff,#e6ecfa)!important;
+ color:#344777!important;-webkit-text-fill-color:#344777!important;text-align:left;font:inherit;font-weight:750!important;
+ touch-action:manipulation;transition-property:opacity!important;transition-duration:80ms!important;
+}
+html body #appScreen #modesView #zyroWeather .zw-back:active{opacity:.83;transition-duration:0ms!important}
+html body #appScreen #modesView #zyroWeather .zw-back[hidden]{display:none!important}
