@@ -5654,9 +5654,17 @@ function findZyroSosTileGroup(root,labels){
  function schedule(){if(!frame&&!root.hidden&&!root.classList.contains('hidden')&&!root.hasAttribute('data-zw-other-mode')&&!root.hasAttribute('data-zw-detail'))frame=requestAnimationFrame(sync);}
  new MutationObserver(records=>{
   if(root.hidden||root.classList.contains('hidden')||root.hasAttribute('data-zw-other-mode')||root.hasAttribute('data-zw-detail'))return;
-  if(group&&group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node))){if(records.some(r=>r.target===group.parent))schedule();return;}
+  if(group){
+   // Ignore live status and unrelated detail changes without scanning all cards.
+   if(!root.contains(group.parent)){schedule();return;}
+   if(!records.some(r=>r.target===group.parent||group.parent.contains(r.target)))return;
+   if(group.items.every(x=>x.card.parentElement===group.parent&&x.card.contains(x.node))){
+    if(records.some(r=>r.target===group.parent))schedule();
+    return;
+   }
+   schedule();return;
+  }
   if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1&&[...names].some(name=>n.textContent.includes(name)))))schedule();
-  else if(group&&!root.contains(group.parent))schedule();
  }).observe(root,{childList:true,subtree:true});
  new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['class','hidden','data-zw-other-mode','data-zw-detail']});
  schedule();
@@ -5671,6 +5679,9 @@ function findZyroSosTileGroup(root,labels){
   if(!event.isPrimary||event.button!==0)return;
   clear();const node=event.target.closest?.(selector);
   if(!node||node.closest('[disabled],[aria-disabled="true"],[inert],#liveMap')||node.matches('input,textarea,select'))return;
+  // Mode rows already use CSS :active. Avoid two DOM mutations per tap
+  // that also wake the native/Weather mode observers.
+  if(node.closest('#modesView'))return;
   pressed=node;pointer=event.pointerId;node.classList.add('zyro-pressed1211');
  },{capture:true,passive:true});
  document.addEventListener('pointerup',event=>{
