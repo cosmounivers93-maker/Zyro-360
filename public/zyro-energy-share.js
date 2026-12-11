@@ -73,13 +73,14 @@ document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(docu
 
 // Installed Android builds render a separate menu inside modesView. Use its
 // real cards, without recreating their handlers or touching protected panels.
-let layoutFrame=0;
+let layoutFrame=0,modeMenu=null;
 function reorderModes(){
  layoutFrame=0;
  if(modes.hidden||modes.classList.contains('hidden')||modes.hasAttribute('data-zw-detail')||modes.hasAttribute('data-zw-other-mode')||modes.classList.contains('zp-open'))return;
  const firstSos=modes.querySelector('.zyro-sos-tile1211');
  const menu=firstSos?.parentElement||modes.querySelector('[data-zyro-mode-neon]')?.parentElement;
  if(!menu||menu===modes||!modes.contains(menu))return;
+ modeMenu=menu;
  const names=['Accompagnami','I miei luoghi','Batteria degli amici','Check-in','Check in','Pick Pocket'];
  const titles=new Map();
  for(const child of menu.children){
@@ -100,8 +101,8 @@ function reorderModes(){
 }
 function scheduleModeOrder(){if(!layoutFrame)layoutFrame=requestAnimationFrame(reorderModes);}
 new MutationObserver(records=>{
- if(records.some(r=>r.target===modes||r.type==='childList'&&([...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1))||r.type==='attributes'&&r.target.classList?.contains('zyro-sos-tile1211')))scheduleModeOrder();
+ if(records.some(r=>r.target===modes||r.target===modeMenu||r.type==='attributes'&&r.target.classList?.contains('zyro-sos-tile1211')||r.type==='childList'&&(!modeMenu||!modes.contains(modeMenu))&&[...r.addedNodes].some(n=>n.nodeType===1)))scheduleModeOrder();
 }).observe(modes,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','data-zw-detail','data-zw-other-mode']});
-modes.addEventListener('zyro:weather-closed',scheduleModeOrder);
+modes.addEventListener('zyro:weather-closed',reorderModes);
 scheduleModeOrder();
 })();
