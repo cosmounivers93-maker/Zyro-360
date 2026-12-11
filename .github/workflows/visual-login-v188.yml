@@ -47,18 +47,20 @@ jobs:
                 card:style('#authScreen .auth-card').backgroundColor,
                 button:style('#authScreen #authSubmit').backgroundImage,
                 title:document.querySelector('#authScreen .auth-brand').textContent.trim(),
-                subtitle:document.querySelector('#appScreen .zyro-brand-caption')?.textContent.trim(),
+                header:document.querySelector('#appScreen .topbar .zyro-brand-title')?.textContent.trim() || '',
+                loginHeading:document.querySelector('#authScreen .auth-card h1')?.textContent.trim() || '',
                 stylesheet:[...document.styleSheets].some(s=>s.href?.includes('zyro-approved-glass-v188.css'))
               };
             });
             console.log(JSON.stringify(data,null,2));
+            await page.screenshot({path:'visual-evidence/zyro-login-188.png',fullPage:true});
             if(!data.stylesheet||!data.logo.includes('zyro-icon-192-v37.png')||
-               !data.bg.includes('linear-gradient')||!data.subtitle.includes('Tu e la tua cerchia')||
+               !data.bg.includes('linear-gradient')||!/^ZYRO\s*360$/.test(data.header)||
+               !data.loginHeading.includes('La tua cerchia.')||!data.loginHeading.includes('La tua tranquillità.')||
                !data.title.includes('ZYRO')||!data.button.includes('linear-gradient')){
               throw Error('La pagina Render non mostra tutta la grafica approvata');
             }
-            await page.screenshot({path:'visual-evidence/zyro-login-188.png',fullPage:true});
-            console.log('PASS: grafica login 1.88 effettivamente distribuita dal server');
+            console.log('PASS: grafica login e intestazione corrente effettivamente distribuite dal server');
           }finally{await browser.close();}
           EOF
       - name: Salva schermata reale per revisione
