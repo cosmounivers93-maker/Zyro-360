@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../public/zyro-energy-share.js',import.meta.url),'utf8');
-const code=source.slice(source.indexOf('let layoutFrame=0,modeMenu=null;'),source.indexOf('function scheduleModeOrder()'));
+const code=source.slice(source.indexOf('let layoutFrame=0,modeMenu=null'),source.indexOf('function scheduleModeOrder()'));
 function fixture(){
  class Node{
   constructor(text='',id=''){this.text=text;this.id=id;this.children=[];this.parentElement=null;this.hidden=false;this.attrs=new Map();this.dataset={};this.nodeType=1;this.classList={contains:()=>false,remove:()=>{}};const styles=new Map();this.style={getPropertyValue:k=>styles.get(k)?.[0]||'',getPropertyPriority:k=>styles.get(k)?.[1]||'',setProperty:(k,v,p)=>styles.set(k,[v,p])};}
@@ -23,9 +23,10 @@ function fixture(){
  modes.append(menu);modes.append(weather);modes.append(card);
  const names=['SOS e destinatari','SOS rapido','SOS Shake','SOS Back Tap','Pick Pocket','Accompagnami','Check-in','Batteria degli amici','I miei luoghi'];
  for(const name of names){const row=new Node(),copy=new Node();copy.append(new Node(name));copy.append(new Node('Configura'));row.append(copy);menu.append(row);}
- const doc={getElementById:id=>id===weather.id?weather:null,createTreeWalker(root){const list=[];function visit(n){if(n.text)list.push({nodeValue:n.text,parentElement:n});n.children.forEach(visit);}visit(root);return {nextNode:()=>list.shift()||null};}};
+ let scans=0;
+ const doc={getElementById:id=>id===weather.id?weather:null,createTreeWalker(root){scans++;const list=[];function visit(n){if(n.text)list.push({nodeValue:n.text,parentElement:n});n.children.forEach(visit);}visit(root);return {nextNode:()=>list.shift()||null};}};
  const reorder=new Function('modes','weather','card','document','NodeFilter','getComputedStyle',code+'\nreturn reorderModes;')(modes,weather,card,doc,{SHOW_TEXT:4},()=>({visibility:'visible'}));
- return {modes,menu,weather,card,reorder,names};
+ return {modes,menu,weather,card,reorder,names,scans:()=>scans};
 }
 test('Energy Share script parses',()=>assert.doesNotThrow(()=>new Function(source)));
 test('visible installed menu: weather first, places immediately after journey, wireless before last friends card',()=>{
@@ -50,3 +51,5 @@ test('direct SOS decorator hook uses the existing card markers and preserves mod
  assert.equal(f.menu.children.find(n=>n.dataset.zyroModeNeon==='violet').nextElementSibling.dataset.zyroModeNeon,'amber');
  assert.equal(f.modes.dataset.zyroEnergyMenu,'ready');
 });
+
+test('unchanged menu skips repeated layout scans',()=>{const f=fixture();f.reorder();const n=f.scans();f.reorder();f.reorder(f.menu);assert.equal(f.scans(),n);});
