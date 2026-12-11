@@ -1335,10 +1335,10 @@ function journeyChatCard2113(m){
 }
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
-  const oldHeight=node.scrollHeight,oldTop=node.scrollTop;
   const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}${recoveryChatCard2175(m)}</article>`).join('');
   const markup=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
   if(node._zyro2121Markup===markup&&node._zyro2121Room===chatHistory.room&&node.children.length)return;
+  const oldTop=node.scrollTop,oldHeight=preserveTop?node.scrollHeight:0;
   node._zyro2121Markup=markup;node._zyro2121Room=chatHistory.room;
   node.innerHTML=markup;
   $('chatOlder')?.addEventListener('click',()=>loadChat(true).catch(e=>toast(e.message,true)));
@@ -4416,7 +4416,8 @@ async function init(){
   $('avatarRemove').addEventListener('click',()=>action(async()=>{await post('/api/profile/avatar',{avatar:null});await refresh();toast('Foto profilo rimossa.');}));
   document.querySelectorAll('[data-chat-filter]').forEach(b=>b.addEventListener('click',()=>{chatCategory=b.dataset.chatFilter;document.querySelectorAll('[data-chat-filter]').forEach(t=>{const on=t===b;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));});renderChatRooms();}));
   $('chatManageCircles')?.addEventListener('click',()=>showView('circles'));
-  $('chatSearch').addEventListener('input',e=>{chatSearch=e.target.value.trim();renderChatRooms();});
+  let chatSearchFrame=0;
+  $('chatSearch').addEventListener('input',e=>{chatSearch=e.target.value.trim();if(chatSearchFrame)return;chatSearchFrame=requestAnimationFrame(()=>{chatSearchFrame=0;if(current&&activeView==='chats')renderChatRooms();});});
   $('chatGroupInviteButton').addEventListener('click',()=>void action(makeChatGroupInvite));
   $('chatGroupCopy').addEventListener('click',()=>void action(async()=>{
     await copyInvite($('chatGroupInviteCode').textContent,'Codice del gruppo copiato.');
@@ -4436,7 +4437,8 @@ async function init(){
   $('adminArchiveToggle').addEventListener('click',()=>{if(!current?.me?.isAdmin||adminTab==='recovery')return;adminArchivedView=!adminArchivedView;renderAdminLists();if(adminTab==='support'){ZyroSupport2100.renderStaff(true);void ZyroSupport2100.loadStaff(true);}else void action(adminLoad);});
   $('adminArchiveAll').addEventListener('click',()=>action(adminArchiveAll));
   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>showAdminTab(b.dataset.adminTab)));
-  $('adminFilter').addEventListener('input',renderAdminUsers);
+  let adminFilterFrame=0;
+  $('adminFilter').addEventListener('input',()=>{if(adminFilterFrame)return;adminFilterFrame=requestAnimationFrame(()=>{adminFilterFrame=0;if(current?.me?.isAdmin)renderAdminUsers();});});
   $('copyMyId').addEventListener('click',async()=>{if(!current)return;try{await copyAccountId(current.me.profileId);toast('ID profilo copiato.');}catch{toast('Copia non disponibile. Seleziona il codice e copialo manualmente.',true);}});
   $('pushButton').addEventListener('click',()=>action(enablePush));
   $('pushTestButton').addEventListener('click',()=>action(sendPushTest));
