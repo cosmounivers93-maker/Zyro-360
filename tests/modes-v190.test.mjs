@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {privateContactBlocked} from '../contact-profile-core.mjs';
 
 const server = fs.readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
 const client = fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
@@ -32,7 +33,10 @@ function safetyFixture({deadline=-1000, authorized=true, withJourney=false}={}){
   },
   console:{error:()=>{}}
  };
- const overdueCheck=vm.runInNewContext(server.slice(safetyStart,safetyEnd)+'\noverdueCheck',env);
+ env.privateContactBlocked=privateContactBlocked;
+ const checkinHelpers=server.slice(server.indexOf('const checkinDecision2125='),server.indexOf('const publicCheckin ='));
+ assert.match(checkinHelpers,/const checkinPeer2125=/);
+ const overdueCheck=vm.runInNewContext(checkinHelpers+'\n'+server.slice(safetyStart,safetyEnd)+'\noverdueCheck',env);
  return {db,pushes,events,tick:overdueCheck,flush:()=>new Promise(r=>setImmediate(r)),setTime:v=>{time=v}};
 }
 
@@ -76,10 +80,11 @@ test('GPS arrival requires movement outside destination and at least two accurat
  const section=server.slice(server.indexOf("app.post('/api/position'"),server.indexOf('const configuredPush',server.indexOf("app.post('/api/position'")));
  assert.match(section,/observedOutsideDestination/);
  assert.match(section,/accuracy<=60/);
- assert.match(section,/t-j.lastNearAt>=8000/);
+ assert.match(section,/fixAt-j.lastNearAt>=8000/);
  assert.match(section,/j.nearCount>=2/);
  assert.match(section,/status='arrived'/);
- assert.match(section,/è arrivato a destinazione/);
+ assert.match(section,/journeyRecipientPush|notifyJourney/);
+ assert.match(server,/è arrivato a destinazione/);
  const start=server.slice(server.indexOf("app.post('/api/journey/start'"),server.indexOf("app.post('/api/journey/respond'"));
  assert.match(start,/autoArrival:!!point/);
 });

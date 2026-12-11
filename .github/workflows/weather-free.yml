@@ -1,0 +1,21 @@
+name: Zyro free weather checks
+on:
+  push:
+    branches: [feature/meteo-gratis-20261211]
+  pull_request:
+    paths: ['weather-free.mjs','public/zyro-weather-free.*','public/index.html','server.mjs','test/weather-free.test.mjs']
+permissions:
+  contents: read
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs && node --check weather-free.mjs && node --check public/zyro-weather-free.js
+      - run: npm install --no-audit --no-fund
+      - run: node --test test/weather-free.test.mjs
+      - run: npm test

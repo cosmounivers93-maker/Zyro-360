@@ -10,7 +10,7 @@ const setup=new Function('document','matchMedia',source.slice(start,end)+'\nretu
 function fixture(){
  const flags={hidden:false,reduced:false};
  const motion=setup({get hidden(){return flags.hidden;}},()=>({matches:flags.reduced}));
- const make=()=>({calls:[],animate(frames,opts){
+ const make=()=>({calls:[],querySelector(){return this;},animate(frames,opts){
    const anim={cancelled:0,cancel(){this.cancelled++;}};
    this.calls.push({frames,opts,anim});return anim;
  }});
@@ -18,13 +18,13 @@ function fixture(){
 }
 test('directional navigation is lightweight and brief',()=>{
  const {motion,x}=fixture();motion.animateZyroScreen(x,1);
- assert.equal(x.calls[0].frames[0].transform,'translate3d(6px,0,0)');
- assert.equal(x.calls[0].opts.duration,180);
+ assert.equal(x.calls[0].frames[0].transform,'translate3d(3px,2px,0)');
+ assert.equal(x.calls[0].opts.duration,100);
 });
 test('rapid navigation cancels prior transition and ignores late completion',()=>{
  const {motion,x,y}=fixture();motion.animateZyroScreen(x,1);motion.animateZyroScreen(y);
  assert.equal(x.calls[0].anim.cancelled,1);
- assert.ok(!('transform' in y.calls[0].frames[0]));
+ assert.equal(y.calls[0].frames[0].transform,'translate3d(0px,2px,0)');
  x.calls[0].anim.onfinish();assert.equal(motion.get().node,y);
  motion.cancelZyroScreenMotion(x);assert.equal(motion.get().node,y);
  y.calls[0].anim.onfinish();assert.equal(motion.get(),null);
@@ -33,7 +33,7 @@ test('reduced motion, hidden app and unsupported animation are safe',()=>{
  const {motion,x,flags}=fixture();flags.reduced=true;motion.animateZyroScreen(x);
  flags.reduced=false;flags.hidden=true;motion.animateZyroScreen(x);
  assert.equal(x.calls.length,0);flags.hidden=false;
- assert.doesNotThrow(()=>motion.animateZyroScreen({animate(){throw Error('unsupported');}}));
+ assert.doesNotThrow(()=>motion.animateZyroScreen({querySelector(){return this;},animate(){throw Error('unsupported');}}));
  assert.equal(motion.get(),null);
 });
 test('live Home stays immediate and explicit chat re-tap preserves cache repair',()=>{
