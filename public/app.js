@@ -353,6 +353,7 @@ function connectSocket(){
     if(current?.me?.isAdmin)scheduleAdminUsersRefresh();
     if(localStream)ws.send(JSON.stringify({type:'audio-ready',ready:true}));
     if(listeningTo)retryListenAfterReconnect();
+    if(chatRoom)void loadChat().catch(()=>{});
   };
   ws.onmessage=async(event)=>{
     if(socket!==ws)return;
@@ -373,7 +374,7 @@ function connectSocket(){
     if(m.type==='admin-report-reply' && current?.me?.isAdmin){toast('Nuova risposta a una segnalazione.');void action(adminLoad);}
     if(m.type==='support-message'||m.type==='support-new')ZyroSupport2100.notify(m.type);
     if(m.type==='report-message') { if(current?.me?.isAdmin)void action(adminLoad); else void window.ZyroModeration?.loadInbox(true); }
-    if(m.type==='chat-new' && chatRoom) { if(m.chatType===chatRoom.type && (chatRoom.type==='circle' ? m.target===chatRoom.id : m.from===chatRoom.id || m.from===current?.me?.id))void loadChat(); }
+    if(m.type==='chat-new' && chatRoom) { if(m.chatType===chatRoom.type && (chatRoom.type==='circle' ? m.target===chatRoom.id : m.from===chatRoom.id || m.from===current?.me?.id))void loadChat().catch(()=>{}); }
     if(m.type==='chat-new'){
       window.dispatchEvent(new CustomEvent('zyro:chat-new',{detail:m}));
       if(activeView==='chats'&&!chatRoom)void refreshChatDirectory().catch(()=>{});
@@ -469,7 +470,7 @@ function setState(data,fromSocket=false){
   if(!data?.me)return;
   const prev = current;
   current=data;
-  if(prev?.me?.id!==data.me.id)zyroOffscreenJobs.clear();
+  if(prev?.me?.id!==data.me.id){zyroOffscreenJobs.clear();resetChatMemory();if(prev?.me?.id&&chatRoom)closeChat();}
   const deferLists=fromSocket&&prev?.me?.id===data.me.id;
   // Never reuse the authenticated chat directory after a profile switch.
   if(prev?.me?.id!==data.me.id){window.ZyroVoice2119?.cancel();restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
@@ -1281,6 +1282,7 @@ async function refreshChatDirectory(){
     (room?.type==='direct'||room?.type==='circle')&&
     typeof room.id==='string'&&room.id.length>0
   );
+  validateChatMemoryDirectory(verifiedChatRooms);
   renderChatRooms();
 }
 const roomArrow=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
@@ -1342,11 +1344,82 @@ function renderChatRooms(){
 }
 // ZYRO 360 V15.3: full-screen chat and paginated history without deleting older messages.
 let chatHistory={room:'',messages:[],nextBefore:null};
+const chatRecentMemory=new Map();
+let chatMemoryOwner='',chatRequest=null;
+function resetChatMemory(){
+  chatRecentMemory.clear();chatMemoryOwner='';
+  chatRequest?.controller?.abort();chatRequest=null;
+}
+function chatMemoryAccount(){
+  const owner=current?.me?.id||'';
+  if(owner!==chatMemoryOwner){chatRecentMemory.clear();chatMemoryOwner=owner;}
+  return owner;
+}
+function forgetChatMemory(type,id){chatRecentMemory.delete(type+':'+id);}
+function validateChatMemoryDirectory(rooms){
+  const owner=chatMemoryAccount();if(!owner)return;
+  const allowed=new Map(rooms.filter(r=>!r.hidden).map(r=>[r.type+':'+r.id,r]));
+  for(const [key,value] of chatRecentMemory){
+    const room=allowed.get(key);
+    if(!room || (room.lastAt!=null && value.lastAt!==room.lastAt))chatRecentMemory.delete(key);
+  }
+}
+function rememberChatPage(key,response){
+  if(!chatMemoryAccount())return;
+  // Session-only, short-lived, bounded cache; no browser storage or audio bytes.
+  const messages=response.messages;
+  if(JSON.stringify(messages).length>600000){chatRecentMemory.delete(key);return;}
+  chatRecentMemory.delete(key);
+  chatRecentMemory.set(key,{messages:structuredClone(messages),nextBefore:response.nextBefore,lastAt:messages.at(-1)?.at??null,expires:Date.now()+45000});
+  while(chatRecentMemory.size>6)chatRecentMemory.delete(chatRecentMemory.keys().next().value);
+}
+function getRecentChatPage(type,id){
+  if(!chatMemoryAccount())return null;
+  const key=type+':'+id,entry=chatRecentMemory.get(key);
+  if(!entry)return null;
+  const authorized=type==='circle'?(current.circles||[]).some(c=>c.id===id):uniqueContacts().some(u=>u.id===id);
+  if(!authorized||entry.expires<=Date.now()){chatRecentMemory.delete(key);return null;}
+  if(verifiedChatOwner===current.me.id&&verifiedChatRooms?.some(r=>r.type===type&&r.id===id&&r.hidden)){chatRecentMemory.delete(key);return null;}
+  return {room:key,messages:structuredClone(entry.messages),nextBefore:entry.nextBefore,cached:true};
+}
+function showChatLoadFailure(error,room,owner){
+  if(chatRoom!==room||current?.me?.id!==owner)return;
+  if([401,403,404].includes(error.status)){
+    forgetChatMemory(room.type,room.id);
+    chatHistory={room:room.type+':'+room.id,messages:[],nextBefore:null};
+  }else if(chatHistory.messages.length&&!chatHistory.cached){
+    toast('Sincronizzazione messaggi non riuscita. Riprova tra poco.',true);return;
+  }
+  // Do not continue displaying unverified cached messages after a failed request.
+  chatHistory={room:room.type+':'+room.id,messages:[],nextBefore:null};
+  const node=$('chatMessages');node.replaceChildren();
+  const status=document.createElement('p');status.className='chat-empty';status.textContent=error.message||'Impossibile caricare i messaggi.';
+  const retry=document.createElement('button');retry.type='button';retry.className='chat-older';retry.textContent='Riprova';
+  retry.addEventListener('click',()=>{if(chatRoom===room){node.innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';void loadChat().catch(()=>{});}});
+  node.append(status,retry);
+}
+async function requestChatPage(route,request){
+  for(let attempt=0;attempt<2;attempt++){
+    if(request.cancelled||chatRequest!==request)throw Error('Richiesta annullata.');
+    const controller=new AbortController();request.controller=controller;
+    const timeout=setTimeout(()=>controller.abort(),6500);
+    try{
+      const data=await api(route,{signal:controller.signal,cache:'no-store'});
+      if(!Array.isArray(data.messages)||!(data.nextBefore===null||Number.isInteger(data.nextBefore)))throw Error('Risposta messaggi non valida.');
+      return data;
+    }catch(error){
+      if(request.cancelled||chatRequest!==request||[401,403,404,400].includes(error.status)||attempt===1)throw error;
+      await new Promise(resolve=>setTimeout(resolve,350));
+    }finally{clearTimeout(timeout);}
+  }
+}
 function closeChat(){
   cancelZyroScreenMotion($('chatConversation'));
   window.ZyroVoice2119?.cancel();
+  if(chatRequest){chatRequest.cancelled=true;chatRequest.controller?.abort();chatRequest=null;}
   chatRoom=null;
   chatHistory={room:'',messages:[],nextBefore:null};
+  $('chatMessages').replaceChildren();
   $('chatConversation').classList.add('hidden');
   $('chatGroupInviteButton')?.classList.add('hidden');
   if($('chatGroupInviteResult'))$('chatGroupInviteResult').hidden=true;
@@ -1367,8 +1440,10 @@ function openChat(type,id){
   $('chatSubtitle').textContent=type==='circle'?'Chat di gruppo · accesso riservato':'Chat riservata ai partecipanti';
   // The current group-circle codes are managed exclusively from Cerchie. Keep legacy G-code invitations for existing chat-only groups.
   $('chatGroupInviteButton')?.classList.toggle('hidden',!(type==='circle'&&circle?.kind==='chat'&&circle?.mine));
-  $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
-  loadChat().catch(e=>toast(e.message,true));
+  const cached=getRecentChatPage(type,id);
+  if(cached){chatHistory=cached;renderChatHistory({stickToBottom:true});}
+  else $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
+  void loadChat().catch(()=>{});
 }
 const journeyChatBusy2113=new Set();
 function journeyChatCard2113(m){
@@ -1393,20 +1468,52 @@ function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   else node.scrollTop=oldTop;
 }
 async function loadChat(older=false){
-  const r=chatRoom;if(!r||!current)return;
-  const roomKey=`${r.type}:${r.id}`;
-  if(older && (chatHistory.room!==roomKey||chatHistory.nextBefore===null))return;
-  const before=older?`?before=${chatHistory.nextBefore}`:'';
+  const r=chatRoom,owner=current?.me?.id;if(!r||!owner)return;
+  const roomKey=r.type+':'+r.id;
+  if(older&&(chatHistory.room!==roomKey||chatHistory.nextBefore===null||chatHistory.cached))return;
+  // Coalesce overlapping refreshes, but run a fresh request after the current
+  // one if a new message arrives while it is in flight.
+  if(chatRequest?.room===r&&chatRequest.owner===owner){
+    const pending=chatRequest;
+    if(older===pending.older){
+      if(!older)pending.refreshAgain=true;
+      return pending.promise;
+    }
+    await pending.promise.catch(()=>{});
+    if(chatRoom!==r||current?.me?.id!==owner)return;
+    return loadChat(older);
+  }
+  const before=older?'?before='+chatHistory.nextBefore:'';
   const node=$('chatMessages');
-  const wasNearBottom=!older && (node.scrollHeight-node.scrollTop-node.clientHeight<105 || chatHistory.messages.length===0);
-  const response=await api(`/api/chat/${encodeURIComponent(r.type)}/${encodeURIComponent(r.id)}${before}`);
-  if(chatRoom!==r||chatHistory.room!==roomKey)return;
-  const byId=new Map(chatHistory.messages.map(m=>[m.id,m]));
-  for(const m of response.messages)byId.set(m.id,m);
-  chatHistory.messages=[...byId.values()].sort((a,b)=>a.at-b.at || a.id.localeCompare(b.id));
-  if(older||chatHistory.messages.length===response.messages.length)chatHistory.nextBefore=response.nextBefore;
-  renderChatHistory({stickToBottom:wasNearBottom&&!older,preserveTop:older});
-  if(!older)window.dispatchEvent(new Event('zyro:chat-read'));
+  const wasNearBottom=!older&&(node.scrollHeight-node.scrollTop-node.clientHeight<105||chatHistory.messages.length===0);
+  const request={room:r,owner,older,controller:null,cancelled:false,refreshAgain:false,promise:null};
+  chatRequest=request;
+  request.promise=(async()=>{
+    try{
+      const response=await requestChatPage('/api/chat/'+encodeURIComponent(r.type)+'/'+encodeURIComponent(r.id)+before,request);
+      if(chatRoom!==r||current?.me?.id!==owner||chatHistory.room!==roomKey||request.cancelled)return;
+      // The first verified page replaces cached history, including any messages
+      // cleared by the same account on another device.
+      const wasCached=chatHistory.cached;
+      const byId=new Map((wasCached?[]:chatHistory.messages).map(m=>[m.id,m]));
+      for(const m of response.messages)byId.set(m.id,m);
+      chatHistory.messages=[...byId.values()].sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+      chatHistory.cached=false;
+      if(older||wasCached||chatHistory.messages.length===response.messages.length)chatHistory.nextBefore=response.nextBefore;
+      if(!older)rememberChatPage(roomKey,response);
+      renderChatHistory({stickToBottom:wasNearBottom&&!older,preserveTop:older});
+      if(!older)window.dispatchEvent(new Event('zyro:chat-read'));
+    }catch(error){
+      if(!request.cancelled&&chatRoom===r&&current?.me?.id===owner)showChatLoadFailure(error,r,owner);
+      throw error;
+    }finally{
+      if(chatRequest===request){
+        chatRequest=null;
+        if(request.refreshAgain&&!request.cancelled&&chatRoom===r&&current?.me?.id===owner)void loadChat().catch(()=>{});
+      }
+    }
+  })();
+  return request.promise;
 }
 async function sendChat(text,image,quick=false){
  if(!chatRoom)return;const room=chatRoom,who=current?.me?.id;
@@ -4520,15 +4627,15 @@ async function init(){
         try{if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});}catch{}
         pickArmed=false;window.removeEventListener('devicemotion',motionListener);
         clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;
-        current=null;ZyroSupport2100.reset();window.ZyroModeration?.reset();socket?.close();socket=null;clearTimeout(wsRetry);clearInterval(refreshTimer);
+        resetChatMemory();current=null;ZyroSupport2100.reset();window.ZyroModeration?.reset();socket?.close();socket=null;clearTimeout(wsRetry);clearInterval(refreshTimer);
         location.replace('/');
       }finally{button.disabled=false;$('deleteAccountPassword').value='';}
     });
   });
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
-    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-find-chat-2175').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();resetChatMemory();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-chat-fast-1212').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);

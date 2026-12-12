@@ -34,6 +34,7 @@ async function refresh(){
  try{
   const data=await summary();
   if(id!==account())return;
+  if(typeof validateChatMemoryDirectory==='function')validateChatMemoryDirectory(data);
   cache=new Map(data.filter(x=>['circle','direct'].includes(x.type)&&typeof x.id==='string').map(x=>[roomKey(x.type,x.id),x]));
   decorate();
  }catch(e){
@@ -142,6 +143,7 @@ function askToClear(type,id){
     headers:{'Content-Type':'application/json'},body:'{}'
    });
    if(!response.ok){const body=await response.json().catch(()=>({}));throw Error(body.error||'Impossibile eliminare la conversazione.');}
+   if(typeof forgetChatMemory==='function')forgetChatMemory(type,id);
    if(typeof chatRoom!=='undefined'&&chatRoom?.type===type&&chatRoom?.id===id&&typeof closeChat==='function')closeChat();
    close();notify('Conversazione eliminata solo per te.');
    await refresh();
