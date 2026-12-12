@@ -1968,12 +1968,12 @@ function overdueCheck(){
    }).finally(()=>journeySosPushInFlight.delete(j.id));
  }
 }
+app.get('/api/premium/status',requireAuth,(req,res)=>res.json({active:premiumActive(req.user),plan:premiumPlan(req.user),features:planFeatures(req.user),billingReady:billingReady(),expiresAt:premiumExpiry(req.user)}));
 app.get('/api/energy-share/access',requireAuth,(req,res)=>{
  res.set('Cache-Control','no-store');
  if(!energyShareEntitled(req.user))return res.status(402).json({error:'Ricarica Wireless è inclusa nell’abbonamento unico Zyro 360 da 2,99 €/mese.'});
  res.json({allowed:true});
 });
-app.get('/api/premium/status',requireAuth,(req,res)=>res.json({active:premiumActive(req.user),plan:premiumPlan(req.user),features:planFeatures(req.user),billingReady:billingReady(),expiresAt:premiumExpiry(req.user)}));
 app.get('/api/billing/bootstrap',requireAuth,(req,res)=>{
  res.set('Cache-Control','no-store');
  if(!billingReady())return res.status(503).json({error:'Gli acquisti non sono ancora disponibili.'});
