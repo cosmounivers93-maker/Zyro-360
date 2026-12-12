@@ -42,12 +42,19 @@ function stopLiveCamera(){
  if(session){session.stream?.getTracks().forEach(track=>track.stop());if(session.video)session.video.srcObject=null;}
 }
 function activeCamera(session){return liveCamera===session&&chatRoom===session.room&&current?.me?.id===session.owner&&dialog===session.overlay;}
-function cameraFrameData(video){
- const w=video.videoWidth,h=video.videoHeight;if(!w||!h)throw Error('Fotocamera non ancora pronta.');
- const scale=Math.min(1,1920/Math.max(w,h)),canvas=document.createElement('canvas');
- canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+function cameraCrop45(w,h){
+ if(!w||!h)throw Error('Fotocamera non ancora pronta.');
+ const cropWidth=Math.min(w,h*4/5),cropHeight=cropWidth*5/4;
+ const units=Math.floor(Math.min(cropWidth/4,cropHeight/5,384));
+ if(units<1)throw Error('Risoluzione non disponibile.');
+ return {x:(w-cropWidth)/2,y:(h-cropHeight)/2,w:cropWidth,h:cropHeight,outW:units*4,outH:units*5};
+}
+function cameraFrameData(video,mirror=false){
+ const crop=cameraCrop45(video.videoWidth,video.videoHeight),canvas=document.createElement('canvas');
+ canvas.width=crop.outW;canvas.height=crop.outH;
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Impossibile elaborare la foto.');
- ctx.drawImage(video,0,0,canvas.width,canvas.height);
+ if(mirror){ctx.translate(canvas.width,0);ctx.scale(-1,1);}
+ ctx.drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,canvas.width,canvas.height);
  for(const q of [.94,.9,.83,.76,.68,.60,.50,.40,.30]){
   const data=canvas.toDataURL('image/jpeg',q);
   if(data.startsWith('data:image/jpeg;base64,')&&data.length<=1040000)return data;
@@ -65,12 +72,12 @@ async function openLiveCamera(facing='environment',strictFacing=false){
  const capture=button('Scatta foto',()=>{
   if(!activeCamera(session)||capture.disabled||document.hidden)return;
   try{
-   const data=cameraFrameData(video);
+   const data=cameraFrameData(video,session.facing==='user');
    draft={kind:'photo',data,once:false};stopLiveCamera();preview();photoPreview(card);
   }catch(e){status.textContent=e.message;}
  },icons.camera);
  capture.classList.add('zcm-capture');capture.disabled=true;
- const stage=el('div','zcm-photo-stage'),controls=el('footer','zcm-camera-controls'),actions=el('div','zcm-camera-actions');
+ const stage=el('div','zcm-photo-stage zcm-stage-45'),controls=el('footer','zcm-camera-controls'),actions=el('div','zcm-camera-actions');
  const switchCamera=button(facing==='user'?'Passa alla fotocamera posteriore':'Passa alla fotocamera frontale',()=>{
   if(!activeCamera(session)||switchCamera.disabled||document.hidden)return;
   switchCamera.disabled=true;capture.disabled=true;
@@ -80,7 +87,7 @@ async function openLiveCamera(facing='environment',strictFacing=false){
  },'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="m8 6 2-3h4l2 3M9 12a3.5 3.5 0 0 1 6-1l1 2m0-3v3h-3m2 2a3.5 3.5 0 0 1-6 1l-1-2m0 3v-3h3"/>');
  switchCamera.classList.add('zcm-camera-switch');switchCamera.disabled=true;
  const spacer=el('div','zcm-camera-spacer');
- actions.append(spacer,capture,switchCamera);stage.append(video);controls.append(status,actions);card.append(stage,controls);
+ actions.append(spacer,capture,switchCamera);const frame=el('div','zcm-frame-45');frame.append(video);stage.append(frame);controls.append(status,actions);card.append(stage,controls);
  try{
   // Native Android authorizes only this explicit video-only capture request.
   if(typeof hasZyroNativeBridge==='function'&&hasZyroNativeBridge()){
@@ -96,7 +103,7 @@ async function openLiveCamera(facing='environment',strictFacing=false){
   if(!activeCamera(session))return;
   const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:strictFacing?{exact:facing}:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});
   if(!activeCamera(session)||document.hidden){stream.getTracks().forEach(t=>t.stop());if(activeCamera(session))closeDialog();return;}
-  session.stream=stream;session.facing=stream.getVideoTracks()[0]?.getSettings?.().facingMode||facing;lastCameraFacing=session.facing;video.srcObject=stream;
+  session.stream=stream;session.facing=stream.getVideoTracks()[0]?.getSettings?.().facingMode||facing;lastCameraFacing=session.facing;video.setAttribute('data-zcm-facing',session.facing);video.srcObject=stream;
   await video.play();
   if(!activeCamera(session))return;
   const ready=()=>{if(activeCamera(session)&&video.videoWidth&&video.videoHeight){capture.disabled=false;switchCamera.disabled=false;status.textContent=session.facing==='user'?'Fotocamera frontale · Inquadra e scatta.':'Inquadra e scatta.';}};
@@ -311,5 +318,11 @@ html[data-theme] body .zcm-photo-screen .zcm-camera-actions .zcm-camera-switch{d
 .zcm-photo-screen .zcm-camera-switch svg{width:26px;height:26px;}
 html[data-theme="light"] body .zcm-photo-screen .zcm-camera-actions .zcm-camera-switch{background:linear-gradient(145deg,#fff,#e3defb)!important;border-color:#bac2e7!important;color:#5147a1!important;-webkit-text-fill-color:#5147a1!important;box-shadow:0 3px 12px #6365c626!important;}
 html[data-theme] body .zcm-photo-screen .zcm-camera-actions .zcm-camera-switch:disabled{opacity:.5!important;}
+
+/* Exact portrait 4:5 viewfinder: the canvas uses the same centered cover crop. */
+.zcm-photo-screen .zcm-stage-45{container-type:size;}
+.zcm-photo-screen .zcm-frame-45{width:min(100%,80cqh);aspect-ratio:4/5;max-width:100%;max-height:100%;position:relative;overflow:hidden;border-radius:16px;background:#10152b;}
+html[data-theme] body .zcm-photo-screen .zcm-frame-45>video.zcm-live-video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important;object-fit:cover!important;object-position:center!important;border-radius:0!important;margin:0!important;}
+html[data-theme] body .zcm-photo-screen .zcm-frame-45>video[data-zcm-facing="user"]{transform:scaleX(-1)!important;}
 `;document.head.append(style);form.classList.add('zcm-enhanced');update();
 })();
