@@ -503,7 +503,9 @@ function setState(data,fromSocket=false){
   const prev = current;
   current=data;
   if(prev?.me?.id!==data.me.id){zyroOffscreenJobs.clear();resetChatMemory();if(prev?.me?.id&&chatRoom)closeChat();}
-  const deferLists=fromSocket&&prev?.me?.id===data.me.id;
+  // Same-account REST refreshes can also arrive during a touch or navigation.
+  // The visible list stays synchronous; other tabs use the existing idle queue.
+  const deferLists=prev?.me?.id===data.me.id;
   // Never reuse the authenticated chat directory after a profile switch.
   if(prev?.me?.id!==data.me.id){window.ZyroVoice2119?.cancel();restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;restoreHomeGpsCamera();verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
   if(data.billingReady&&window.ZyroBillingSupported&&prev?.me?.id!==data.me.id)void zyroNativeRequest('billing-sync').catch(()=>{});
@@ -979,6 +981,19 @@ async function adminReview(reportId){
 function uniqueContacts(){const contacts=new Map();for(const c of current?.circles||[])for(const m of c.members)if(m.id!==current.me.id)contacts.set(m.id,m);return [...contacts.values()];}
 function when(ts){if(!ts)return 'Nessuna posizione';const diff=Date.now()-ts;if(diff<60000)return 'Aggiornata ora';if(diff<3600000)return `${Math.round(diff/60000)} min fa`;return `${Math.round(diff/3600000)} ore fa`;}
 function locationUrl(p){return `https://www.openstreetmap.org/?mlat=${encodeURIComponent(p.lat)}&mlon=${encodeURIComponent(p.lon)}#map=16/${encodeURIComponent(p.lat)}/${encodeURIComponent(p.lon)}`;}
+// GPS callbacks must not rebuild contact cards, alert markup or event listeners.
+// Server state changes still run the complete Home renderer.
+function renderHomeGpsText(){
+ if(!current)return;
+ const me=current.me,pick=me.alertKind==='pickpocket',sos=!!me.sos&&!pick;
+ const liveGPS=me.sharing||(pick&&me.theftShare);
+  setZyroTextIfChanged($('myLocationText'), sos?'SOS attivo. Posizione condivisa solo se già autorizzata.':(liveGPS ? (geolocationError || (lastCoords?`GPS attivo · ${lastCoords.lat.toFixed(4)}, ${lastCoords.lon.toFixed(4)}`:'Ricerca posizione GPS...')):'Condivisione disattivata'));
+}
+function renderHomeGpsOnly(){
+ if(!current)return;
+ renderHomeGpsText();
+ renderMap();
+}
 function renderHome(){
   if(!current)return;
   const me=current.me, contacts=uniqueContacts(), pick=me.alertKind==='pickpocket', sos=!!me.sos&&!pick;
@@ -987,8 +1002,7 @@ function renderHome(){
   $('shareToggle').checked=!!me.sharing; $('shareToggle').disabled=!!me.sos;
   $('shareToggle').closest('.zyro-command-share')?.classList.toggle('is-sharing',!!me.sharing);
   setZyroTextIfChanged($('shareState'),me.sharing?'LIVE':'OFF');
-  const liveGPS=me.sharing||(pick&&me.theftShare);
-  setZyroTextIfChanged($('myLocationText'), sos?'SOS attivo. Posizione condivisa solo se già autorizzata.':(liveGPS ? (geolocationError || (lastCoords?`GPS attivo · ${lastCoords.lat.toFixed(4)}, ${lastCoords.lon.toFixed(4)}`:'Ricerca posizione GPS...')):'Condivisione disattivata'));
+  renderHomeGpsText();
   $('sosCard').classList.toggle('is-active',!!me.sos);
   setZyroTextIfChanged($('sosTitle'),pick?'Protezione antifurto attiva':sos?'SOS attivo · allarme registrato':'Hai bisogno di aiuto?');
   setZyroTextIfChanged($('sosDescription'),pick?'La modalità Pick Pocket è scattata. Puoi interromperla con la password nella schermata antifurto.':sos?(contacts.length?'Allarme SOS registrato. L’app attiva l’invio degli avvisi ai destinatari autorizzati; controlla la ricezione sui loro dispositivi, perché rete e permessi possono influire.':'Nessun destinatario SOS autorizzato: l’avviso non raggiunge altri telefoni. Chiama il 112 in emergenza.'):'SOS rapido disponibile con l’abbonamento unico ZYRO 360 da 2,99 €/mese; accesso gratuito per l’account creatore autorizzato. In emergenza chiama il 112.');
@@ -1953,7 +1967,7 @@ function updateGeo(oldOn,newOn){
        const delay=geoRetryDelay;geoRetryDelay=Math.min(30000,delay*2);
        geoRetryTimer=setTimeout(()=>{geoRetryTimer=null;if(current?.me?.id===owner&&geoTrackingWanted())updateGeo(null,true);},delay);
      }
-     renderHome();
+     renderHomeGpsOnly();
    };
    try{
      watchId=navigator.geolocation.watchPosition(async(p)=>{
@@ -1971,7 +1985,7 @@ function updateGeo(oldOn,newOn){
        if(first)ownCentered=false;
        rememberHomeGpsCamera(p,first?(homeGpsHint?.zoom??16):(stableMap?.zoom??16));
        aimHeading();geolocationError='';
-       renderHome();
+       renderHomeGpsOnly();
        const canShare=!!current?.me?.sharing || !!current?.me?.sos;
        const fixAt=Number(p.timestamp);
        if(canShare && !ultraGeoPostPending && !gpsNativeOwnsDelivery2199()
@@ -2766,7 +2780,7 @@ function toWorld(lat,lon,z){
   return {x:(Number(lon)+180)/360*worldWidth(z),y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*worldWidth(z)};
 }
 function fromWorld(x,y,z){const w=worldWidth(z);return {lat:Math.atan(Math.sinh(Math.PI*(1-2*clamp(y,0,w)/w)))*180/Math.PI,lon:(((x/w)%1+1)%1)*360-180};}
-function mapStatus(message){const el=$('mapStatus');if(el)el.textContent=message;}
+function mapStatus(message){setZyroTextIfChanged($('mapStatus'),message);}
 function mapLink(){const link=$('mapOpenGoogle');if(!link)return;link.href=mapValidPoint(lastCoords)?`https://www.openstreetmap.org/?mlat=${encodeURIComponent(lastCoords.lat)}&mlon=${encodeURIComponent(lastCoords.lon)}#map=16/${encodeURIComponent(lastCoords.lat)}/${encodeURIComponent(lastCoords.lon)}`:'https://www.openstreetmap.org/';}
 function mapShowFailure(message){$('mapUnavailable')?.classList.remove('hidden');if($('mapFailureText'))$('mapFailureText').textContent=message;mapStatus('Cartografia non raggiungibile. Il GPS continua a funzionare.');mapLink();}
 function mapHideFailure(){$('mapUnavailable')?.classList.add('hidden');}
@@ -3142,9 +3156,11 @@ class ZyroRasterMap{
    if(dx>world/2)dx-=world;if(dx< -world/2)dx+=world;
    const x=w/2+dx,y=h/2+pos.y-center.y;present.add(p.id);
    let pin=this.pinNodes.get(p.id);if(!pin){pin=stableMarker(p.own,p.p.heading,p.user,p.alert);pin.classList.add('zyro-raster-pin');this.pinNodes.set(p.id,pin);this.pinLayer.appendChild(pin);}
-   pin.style.transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0) ${p.own?'translate(-50%,-50%)':'translate(-50%,-22px)'}`;
-   pin.style.display=(x< -70||x>w+70||y< -70||y>h+70)?'none':'';
-   pin.classList.toggle('zyro-contact-alert',!!p.alert);
+   const transform=`translate3d(${Math.round(x)}px,${Math.round(y)}px,0) ${p.own?'translate(-50%,-50%)':'translate(-50%,-22px)'}`;
+   const display=(x< -70||x>w+70||y< -70||y>h+70)?'none':'';
+   if(pin._zyroMapTransform!==transform){pin._zyroMapTransform=transform;pin.style.transform=transform;}
+   if(pin._zyroMapDisplay!==display){pin._zyroMapDisplay=display;pin.style.display=display;}
+   if(pin.classList.contains('zyro-contact-alert')!==!!p.alert)pin.classList.toggle('zyro-contact-alert',!!p.alert);
    updateMapAvatar(pin,p.user,p.own);
    if(!p.own)updateContactSpeedBadge(pin,p.user,p.p.updatedAt);
    if(p.own)updateGlassHeading(pin,p.p.heading);
@@ -3166,7 +3182,7 @@ function applyZyroTheme(next,persist=true){
 function ensureStableMap(){
  if(!current||$('homeView').classList.contains('hidden'))return;
  requestHomeMapLocationOnce();
- if(stableMap){stableMap.resize();return;}
+ if(stableMap){if(!stableMap.sizeObserver)stableMap.resize();return;}
  const el=$('zyroVectorMap');if(!el||el.clientWidth<20||el.clientHeight<20)return;
  stableMapState='loading';mapHideFailure();mapStatus('Caricamento strade...');
  const hint=current.me.sharing===true?homeGpsHint:null;
