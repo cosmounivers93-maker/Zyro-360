@@ -157,7 +157,7 @@ const premiumActive = user => premiumPlan(user)!=='free';
 // Transitional unified entitlement: an ACTIVE verified subscription unlocks all features.
 // The new Google Play product/price migration is deliberately a separate final step.
 const familyActive = user => premiumActive(user);
-const energyShareEntitled = user => Boolean(user && !user.bannedAt && (isAdmin(user) || premiumActive(user)));
+const energyShareEntitled = user => Boolean(user && !user.bannedAt && (isOwner(user) || paidReceipt(user) || Number(user.premiumUntil||0)>now()));
 const planFeatures = user => ({energyShare:energyShareEntitled(user),sos:premiumActive(user),pickpocket:premiumActive(user),pickAdvanced:premiumActive(user),remoteControl:familyActive(user),sosAudio:familyActive(user),journey:familyActive(user),checkin:familyActive(user)});
 const isOwner = user => Boolean(ADMIN_ID && user && user.id === ADMIN_ID && !user.bannedAt);
 const isAdmin = user => Boolean(user && !user.bannedAt && (isOwner(user) || (ADMIN_ID && user.adminDelegated === true)));
