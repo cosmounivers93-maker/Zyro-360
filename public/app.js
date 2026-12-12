@@ -166,9 +166,10 @@ function renderQuickSOSSettings(){
  const entitled=!!(current?.me?.premiumActive || current?.me?.creatorPremium);
  const nativeReady=window.ZyroAndroidQuickSOSSupported===true;
  const checked=entitled&&nativeReady&&zyroQuickSOSEnabled();
- for(const control of controls){control.checked=checked;control.disabled=!current||!entitled||!nativeReady;}
+ const disabled=!current||!entitled||!nativeReady;
+ for(const control of controls){if(control.checked!==checked)control.checked=checked;if(control.disabled!==disabled)control.disabled=disabled;}
  for(const button of document.querySelectorAll('[data-zyro-add-tile]')){
-  button.disabled=!current||!entitled||!nativeReady;
+  if(button.disabled!==disabled)button.disabled=disabled;
   setZyroTextIfChanged(button,checked?'Aggiungi ZYRO SOS alla tendina':'Attiva e aggiungi ZYRO SOS alla tendina');
  }
  const message=!current?'Accedi al tuo account per attivare SOS rapido.'
@@ -463,12 +464,27 @@ function connection(up){$('connectionText').textContent=up?'Collegato':'Non coll
  // Keep safety, permissions and the visible screen synchronous; render only
  // offscreen lists after a paint, using the latest account state.
 const zyroOffscreenJobs=new Map();
-let zyroOffscreenScheduled=false;
+let zyroOffscreenScheduled=false,zyroLastUiInput=0;
+// Only defer already-offscreen list rendering. Never delay actual state,
+// permission revocations, alerts, GPS publication, or visible controls.
+function noteZyroUiInput(){zyroLastUiInput=Date.now();}
+for(const event of ['pointerdown','pointerup','touchmove','scroll','wheel'])
+ document.addEventListener(event,noteZyroUiInput,{capture:true,passive:true});
+function zyroOffscreenWait(job,now=Date.now()){
+ if(document.hidden||activeView===job.view)return 0;
+ // Do not starve a list under continuous input or frequent state snapshots.
+ const remaining=1200-(now-job.queuedAt);
+ if(remaining<=0)return 0;
+ return Math.max(0,Math.min(remaining,160-(now-zyroLastUiInput)));
+}
 function flushZyroOffscreen(){
  zyroOffscreenScheduled=false;
  const next=zyroOffscreenJobs.entries().next();
  if(next.done)return;
- const [name,job]=next.value;zyroOffscreenJobs.delete(name);
+ const [name,job]=next.value;
+ const wait=zyroOffscreenWait(job);
+ if(wait>0){zyroOffscreenScheduled=true;setTimeout(flushZyroOffscreen,wait);return;}
+ zyroOffscreenJobs.delete(name);
  if(current?.me?.id===job.owner){
   try{job.render();}catch(error){console.warn('Offscreen UI:',name,error.message);}
  }
@@ -482,11 +498,11 @@ function scheduleZyroOffscreen(){
  else requestAnimationFrame(()=>setTimeout(flushZyroOffscreen,32));
 }
 function renderZyroList(name,view,render,defer){
- zyroOffscreenJobs.delete(name);
+ const previous=zyroOffscreenJobs.get(name);
  if(defer&&activeView!==view&&!document.hidden){
-  zyroOffscreenJobs.set(name,{owner:current.me.id,render});
+  zyroOffscreenJobs.set(name,{owner:current.me.id,view,render,queuedAt:previous?.owner===current.me.id?previous.queuedAt:Date.now()});
   scheduleZyroOffscreen();
- }else render();
+ }else{zyroOffscreenJobs.delete(name);render();}
 }
 function flushZyroVisibleLists(view){
  for(const [name,job] of zyroOffscreenJobs){
@@ -567,7 +583,7 @@ function renderAdminAccess(){
  $('zyroAdminPanel').classList.toggle('hidden',!admin);
  setZyroTextIfChanged($('myAccountId'),current?.me?.profileId||'');
  const adminMenu=$('reportMenuItem');
- if(adminMenu){adminMenu.classList.remove('hidden');adminMenu.dataset.settingsTarget=admin?'admin':'reports';const label=adminMenu.querySelector('span:nth-child(2)'),markup=admin?'Centro amministratore<small>Segnalazioni e utenti registrati</small>':'Segnala un utente<small>Invia una segnalazione privata</small>';if(label&&label.innerHTML!==markup)label.innerHTML=markup;}
+ if(adminMenu){adminMenu.classList.remove('hidden');const target=admin?'admin':'reports';if(adminMenu.dataset.settingsTarget!==target)adminMenu.dataset.settingsTarget=target;const label=adminMenu.querySelector('span:nth-child(2)'),markup=admin?'Centro amministratore<small>Segnalazioni e utenti registrati</small>':'Segnala un utente<small>Invia una segnalazione privata</small>';if(label&&label.innerHTML!==markup)label.innerHTML=markup;}
 
  $('premiumPanel')?.classList.toggle('zyro-premium-owner',owner);
  // The owner's diagnostics should load even if the WebSocket never connects.
@@ -999,7 +1015,7 @@ function renderHome(){
   const me=current.me, contacts=uniqueContacts(), pick=me.alertKind==='pickpocket', sos=!!me.sos&&!pick;
   setZyroTextIfChanged($('greetingName'),me.name.split(' ')[0]);setAvatar($('myAvatar'),me); 
   setZyroTextIfChanged($('totalMembers'),contacts.length);setZyroTextIfChanged($('totalCircles'),current.circles.length);
-  $('shareToggle').checked=!!me.sharing; $('shareToggle').disabled=!!me.sos;
+  if($('shareToggle').checked!==!!me.sharing)$('shareToggle').checked=!!me.sharing;if($('shareToggle').disabled!==!!me.sos)$('shareToggle').disabled=!!me.sos;
   $('shareToggle').closest('.zyro-command-share')?.classList.toggle('is-sharing',!!me.sharing);
   setZyroTextIfChanged($('shareState'),me.sharing?'LIVE':'OFF');
   renderHomeGpsText();
@@ -1825,7 +1841,7 @@ function renderNativeDiagnostic(){
  const panel=$('zyroNativeMonitor');if(!panel)return;
  panel.hidden=!current;
  if(!current)return;
- $('zyroNativeMonitorText').textContent=nativeDiagnosticText(window.ZyroNativeSafety);
+ setZyroTextIfChanged($('zyroNativeMonitorText'),nativeDiagnosticText(window.ZyroNativeSafety));
  // A disabled button hides diagnostics. Keep it clickable even if the APK is outdated.
  $('zyroNativeCheck').disabled=false;
  $('zyroNativeBattery').disabled=!isZyroNativeAvailable();
@@ -3703,7 +3719,7 @@ function showProfileSettingsMenu(){
 }
 
 function permissionState(id,value,state='pending'){
- const node=$(id);if(node){node.textContent=value;node.dataset.state=state;}
+ const node=$(id);if(node){setZyroTextIfChanged(node,value);if(node.dataset.state!==state)node.dataset.state=state;}
 }
 // WebView's navigator.permissions.query('geolocation') may say "prompt"
 // despite Android having granted location. Keep native permission and a
@@ -3875,7 +3891,7 @@ function positionInviteFriend2164(){
   menu.append(card);
  }
  if(!card.dataset.inviteBound2165){card.dataset.inviteBound2165='1';card.addEventListener('click',()=>showProfileSettingsPane('inviteFriend'));}
- card.hidden=false;card.classList.remove('hidden');card.removeAttribute('aria-hidden');
+ if(card.hidden)card.hidden=false;if(card.classList.contains('hidden'))card.classList.remove('hidden');if(card.hasAttribute('aria-hidden'))card.removeAttribute('aria-hidden');
  if(card.style.display==='none')card.style.removeProperty('display');
  if(premium&&premium.nextElementSibling!==card)premium.after(card);
  if(!host.querySelector('[data-pane="inviteFriend"]')){
@@ -4808,10 +4824,10 @@ function renderBillingActions(){
  const ready=!!current?.billingReady;
  document.querySelectorAll('[data-billing-open]').forEach(b=>{
   const creator=!!current?.me?.creatorPremium,gift=!!current?.me?.premiumGiftLifetime;
-  b.toggleAttribute('data-creator2195',creator);
+  if(b.hasAttribute('data-creator2195')!==creator)b.toggleAttribute('data-creator2195',creator);
   const panel=b.closest('#premiumPanel[data-single2195]');
-  if(panel){panel.dataset.subRole2196=creator?'creator':gift?'gift':current?.me?.premiumActive?'active':'regular';b.hidden=creator||gift;}
-  b.disabled=creator||gift||!(android&&ready);
+  if(panel){const role=creator?'creator':gift?'gift':current?.me?.premiumActive?'active':'regular';if(panel.dataset.subRole2196!==role)panel.dataset.subRole2196=role;if(b.hidden!==(creator||gift))b.hidden=creator||gift;}
+  const disabled=creator||gift||!(android&&ready);if(b.disabled!==disabled)b.disabled=disabled;
   setZyroTextIfChanged(b,creator?'👑 Zyro Creator · Accesso completo':gift?'✓ Accesso completo a vita':!ready?'Acquisti non disponibili':android?(current.me.premiumActive?'Gestisci abbonamento':'Attiva ZYRO 360 · 2,99 €/mese'):'Acquista dall’app Android');
  });
 }
