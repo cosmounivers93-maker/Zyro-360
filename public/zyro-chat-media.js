@@ -5,7 +5,7 @@ const form=document.getElementById('chatForm'),root=document.getElementById('cha
 if(!form||!root||!input||!gallery||!sendButton||!pendingBox)return;
 let draft=null,epoch=0,busy=false,preparing=false,dialog=null,mediaURL=null,viewRoom=null,secure=false;
 const pickerRooms=new WeakMap();
-let liveCamera=null,previewOnResume=false;
+let liveCamera=null,previewOnResume=false,lastCameraFacing='environment';
 async function secureView(enabled){try{if(typeof zyroNativeRequest==='function')return await zyroNativeRequest('chat-photo-secure',{enabled});}catch{}return null;}
 const el=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;};
 const icons={camera:'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="m8 6 2-3h4l2 3"/><circle cx="12" cy="13" r="4"/>',sticker:'<path d="M21 12v-5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h5Z"/><path d="M12 21v-5a4 4 0 0 1 4-4h5M8 9h.01M15 8h.01M7 13q3 3 6 0"/>',attach:'<path d="m9 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9"/>',send:'<path d="m3 11 18-8-7 18-3-7-8-3Zm8 3 10-11"/>'};
@@ -19,7 +19,7 @@ sendButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 function update(){form.classList.toggle('zcm-ready',!!input.value.trim()||!!draft);sendButton.disabled=busy||preparing;}
 input.addEventListener('input',update);
 function closeDialog(){stopLiveCamera();if(secure){secure=false;void secureView(false);}if(mediaURL){URL.revokeObjectURL(mediaURL);mediaURL=null;}dialog?.remove();dialog=null;viewRoom=null;}
-function reset(){epoch++;draft=null;busy=false;preparing=false;previewOnResume=false;input.value='';pendingBox.replaceChildren();gallery.value='';camera.value='';files.value='';closeDialog();update();}
+function reset(){epoch++;draft=null;busy=false;preparing=false;previewOnResume=false;lastCameraFacing='environment';input.value='';pendingBox.replaceChildren();gallery.value='';camera.value='';files.value='';closeDialog();update();}
 function panel(title){closeDialog();const overlay=el('div','zcm-overlay'),card=el('section','zcm-dialog'),h=el('h3');h.textContent=title;card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',title);card.append(h,button('Chiudi',closeDialog));overlay.append(card);overlay.addEventListener('click',e=>{if(e.target===overlay)closeDialog();});document.body.append(overlay);dialog=overlay;viewRoom=chatRoom;return card;}
 // The camera and draft preview share one full-screen surface. The other
 // dialogs (stickers and received photos) keep their existing presentation.
@@ -54,11 +54,11 @@ function cameraFrameData(video){
  }
  throw Error('Foto troppo grande. Riprova.');
 }
-async function openLiveCamera(){
+async function openLiveCamera(facing='environment',strictFacing=false){
  if(!chatRoom||busy||preparing||liveCamera)return;
  const room=chatRoom,owner=current?.me?.id;
  if(!navigator.mediaDevices?.getUserMedia){toast('Fotocamera integrata non disponibile. Aggiorna Android System WebView.',true);return;}
- const card=photoScreen('Fotocamera'),session={room,owner,overlay:dialog,stream:null,video:null};liveCamera=session;
+ const card=photoScreen('Fotocamera'),session={room,owner,overlay:dialog,stream:null,video:null,facing};liveCamera=session;
  const video=el('video','zcm-live-video');video.autoplay=true;video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
  session.video=video;
  const status=el('p','zcm-camera-status');status.textContent='Apertura fotocamera…';status.setAttribute('role','status');
@@ -70,8 +70,17 @@ async function openLiveCamera(){
   }catch(e){status.textContent=e.message;}
  },icons.camera);
  capture.classList.add('zcm-capture');capture.disabled=true;
- const stage=el('div','zcm-photo-stage'),controls=el('footer','zcm-camera-controls');
- stage.append(video);controls.append(status,capture);card.append(stage,controls);
+ const stage=el('div','zcm-photo-stage'),controls=el('footer','zcm-camera-controls'),actions=el('div','zcm-camera-actions');
+ const switchCamera=button(facing==='user'?'Passa alla fotocamera posteriore':'Passa alla fotocamera frontale',()=>{
+  if(!activeCamera(session)||switchCamera.disabled||document.hidden)return;
+  switchCamera.disabled=true;capture.disabled=true;
+  const next=session.facing==='user'?'environment':'user';
+  closeDialog();
+  void openLiveCamera(next,true);
+ },'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="m8 6 2-3h4l2 3M9 12a3.5 3.5 0 0 1 6-1l1 2m0-3v3h-3m2 2a3.5 3.5 0 0 1-6 1l-1-2m0 3v-3h3"/>');
+ switchCamera.classList.add('zcm-camera-switch');switchCamera.disabled=true;
+ const spacer=el('div','zcm-camera-spacer');
+ actions.append(spacer,capture,switchCamera);stage.append(video);controls.append(status,actions);card.append(stage,controls);
  try{
   // Native Android authorizes only this explicit video-only capture request.
   if(typeof hasZyroNativeBridge==='function'&&hasZyroNativeBridge()){
@@ -85,15 +94,15 @@ async function openLiveCamera(){
    }
   }
   if(!activeCamera(session))return;
-  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:strictFacing?{exact:facing}:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});
   if(!activeCamera(session)||document.hidden){stream.getTracks().forEach(t=>t.stop());if(activeCamera(session))closeDialog();return;}
-  session.stream=stream;video.srcObject=stream;
+  session.stream=stream;session.facing=stream.getVideoTracks()[0]?.getSettings?.().facingMode||facing;lastCameraFacing=session.facing;video.srcObject=stream;
   await video.play();
   if(!activeCamera(session))return;
-  const ready=()=>{if(activeCamera(session)&&video.videoWidth&&video.videoHeight){capture.disabled=false;status.textContent='Inquadra e scatta.';}};
+  const ready=()=>{if(activeCamera(session)&&video.videoWidth&&video.videoHeight){capture.disabled=false;switchCamera.disabled=false;status.textContent=session.facing==='user'?'Fotocamera frontale · Inquadra e scatta.':'Inquadra e scatta.';}};
   video.addEventListener('loadeddata',ready);video.addEventListener('canplay',ready);ready();
-  stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{if(activeCamera(session)){capture.disabled=true;status.textContent='Fotocamera interrotta. Chiudi e riprova.';}}));
- }catch(e){if(activeCamera(session)){session.stream?.getTracks().forEach(t=>t.stop());session.stream=null;capture.disabled=true;status.textContent=e.name==='NotAllowedError'?'Consenti la fotocamera nelle impostazioni di Android e riprova.':e.message||'Fotocamera non disponibile.';}}
+  stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{if(activeCamera(session)){capture.disabled=true;switchCamera.disabled=false;status.textContent='Fotocamera interrotta. Cambia fotocamera o riprova.';}}));
+ }catch(e){if(activeCamera(session)){session.stream?.getTracks().forEach(t=>t.stop());session.stream=null;capture.disabled=true;switchCamera.disabled=false;status.textContent=e.name==='NotAllowedError'?'Consenti la fotocamera nelle impostazioni di Android e riprova.':strictFacing?'Fotocamera non disponibile. Premi il pulsante per tornare all’altra.':e.message||'Fotocamera non disponibile.';}}
 }
 function stickers(){if(!chatRoom)return;const card=panel('Sticker'),grid=el('div','zcm-stickers');for(const emoji of ['❤️','😂','😍','😘','🥰','👍','🎉','🔥','😭','😎','🤗','💙']){const b=button(emoji,()=>{draft={kind:'sticker',sticker:emoji};closeDialog();preview();});grid.append(b);}card.append(grid);}
 function fileData(file,mime){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok('data:'+mime+';base64,'+String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(file);});}
@@ -146,7 +155,7 @@ function photoPreview(existing=null){
  }
  const original=dialog;
  const submit=button('Invia foto',async()=>{if(draft!==selected||chatRoom!==room||busy||preparing)return;submit.disabled=true;try{await send();if(draft!==selected&&dialog===original)closeDialog();}catch(e){toast(e.message,true);}finally{submit.disabled=false;}});submit.classList.add('zcm-photo-send');
- const retry=button('Rifai',()=>{if(busy||preparing||draft!==selected||chatRoom!==room)return;draft=null;preview();closeDialog();void openLiveCamera();});retry.classList.add('zcm-retake');
+ const retry=button('Rifai',()=>{if(busy||preparing||draft!==selected||chatRoom!==room)return;draft=null;preview();closeDialog();void openLiveCamera(lastCameraFacing);});retry.classList.add('zcm-retake');
  const actions=el('div','zcm-photo-actions');actions.append(retry,submit);
  controls.append(choices,actions);card.append(stage,controls);
 }
@@ -295,5 +304,12 @@ html[data-theme="light"] body .zcm-photo-screen .zcm-photo-actions .zcm-photo-se
  background:linear-gradient(135deg,#247fb4,#6946c6)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
 }
 @media(max-height:440px){html[data-theme="light"] body .zcm-photo-screen .zcm-photo-stage{margin:3px 8px}html[data-theme="light"] body .zcm-photo-screen :is(.zcm-camera-controls,.zcm-preview-controls){margin-bottom:3px;padding:4px 10px}}
+
+/* Camera-facing control: retain the centered shutter and existing Zyro palette. */
+.zcm-photo-screen .zcm-camera-actions{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;justify-items:center;gap:12px;width:min(100%,340px);}
+html[data-theme] body .zcm-photo-screen .zcm-camera-actions .zcm-camera-switch{display:grid!important;place-items:center!important;width:48px!important;height:48px!important;min-height:48px!important;margin:0!important;padding:0!important;border-radius:50%!important;background:#ffffff16!important;border:1px solid #ffffff40!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:none!important;}
+.zcm-photo-screen .zcm-camera-switch svg{width:26px;height:26px;}
+html[data-theme="light"] body .zcm-photo-screen .zcm-camera-actions .zcm-camera-switch{background:linear-gradient(145deg,#fff,#e3defb)!important;border-color:#bac2e7!important;color:#5147a1!important;-webkit-text-fill-color:#5147a1!important;box-shadow:0 3px 12px #6365c626!important;}
+html[data-theme] body .zcm-photo-screen .zcm-camera-actions .zcm-camera-switch:disabled{opacity:.5!important;}
 `;document.head.append(style);form.classList.add('zcm-enhanced');update();
 })();

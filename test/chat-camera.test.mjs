@@ -21,7 +21,7 @@ test('explicit capture opens a draft without external file chooser and releases 
  const track={stop(){stopped++;},addEventListener(){}};
  const stream={getTracks:()=>[track],getVideoTracks:()=>[track]};
  const canvas={getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,AAAA'};
- const c={document:{hidden:false,createElement:()=>canvas},navigator:{mediaDevices:{getUserMedia:async opts=>{assert.equal(opts.audio,false);return stream;}}},chatRoom:{type:'direct',id:'peer'},current:{me:{id:'me'}},busy:false,preparing:false,liveCamera:null,dialog:null,draft:null,icons:{camera:''},el:tag=>tag==='video'?fakeVideo:{setAttribute(){},append(){},textContent:''},button:(label,fn)=>{const b={classList:{add(){}},disabled:false,click:fn};if(label==='Scatta foto')capture=b;return b;},photoScreen:()=>{c.dialog={};return {append(){}};},preview:()=>{previewed++;},photoPreview:()=>{previewed++;},toast:()=>{},closeDialog:()=>{c.stopLiveCamera();c.dialog=null;}};
+ const c={document:{hidden:false,createElement:()=>canvas},navigator:{mediaDevices:{getUserMedia:async opts=>{assert.equal(opts.audio,false);return stream;}}},chatRoom:{type:'direct',id:'peer'},current:{me:{id:'me'}},busy:false,preparing:false,liveCamera:null,lastCameraFacing:'environment',dialog:null,draft:null,icons:{camera:''},el:tag=>tag==='video'?fakeVideo:{setAttribute(){},append(){},textContent:''},button:(label,fn)=>{const b={classList:{add(){}},disabled:false,click:fn};if(label==='Scatta foto')capture=b;return b;},photoScreen:()=>{c.dialog={};return {append(){}};},preview:()=>{previewed++;},photoPreview:()=>{previewed++;},toast:()=>{},closeDialog:()=>{c.stopLiveCamera();c.dialog=null;}};
  vm.createContext(c);vm.runInContext(source.slice(start,end),c);
  await c.openLiveCamera();assert.equal(capture.disabled,false);capture.click();assert.equal(c.draft.kind,'photo');assert.equal(c.draft.once,false);assert.equal(previewed,2);assert.equal(stopped,1);
 });
@@ -32,4 +32,22 @@ test('full screen uses bounded media row and fixed controls, retaining close and
  assert.match(source,/photoScreen\('Anteprima',existing\)/);
  assert.match(source,/button\('Rifai'/);
  assert.match(source,/button\('Chiudi',closeDialog/);
+});
+
+test('camera switch stops previous stream, requests front then rear and keeps capture working',async()=>{
+ const start=source.indexOf('function stopLiveCamera('),end=source.indexOf('function stickers()',start);
+ const requested=[],stopped=[],buttons=new Map();
+ const makeVideo=()=>({videoWidth:1080,videoHeight:1920,play:async()=>{},setAttribute(){},addEventListener(){}});
+ const canvas={getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,AAAA'};
+ const c={document:{hidden:false,createElement:()=>canvas},navigator:{mediaDevices:{getUserMedia:async opts=>{
+  assert.equal(opts.audio,false);const face=opts.video.facingMode.exact||opts.video.facingMode.ideal;requested.push(face);
+  const t={stop(){stopped.push(face);},getSettings:()=>({facingMode:face}),addEventListener(){}};
+  return {getTracks:()=>[t],getVideoTracks:()=>[t]};
+ }}},chatRoom:{type:'direct',id:'peer'},current:{me:{id:'me'}},busy:false,preparing:false,liveCamera:null,lastCameraFacing:'environment',dialog:null,draft:null,icons:{camera:''},el:tag=>tag==='video'?makeVideo():{setAttribute(){},append(){},textContent:''},button:(label,fn)=>{const b={classList:{add(){}},disabled:false,click:fn};buttons.set(label,b);return b;},photoScreen:()=>{c.dialog={};return {append(){}};},preview:()=>{},photoPreview:()=>{},toast:()=>{},closeDialog:()=>{c.stopLiveCamera();c.dialog=null;}};
+ vm.createContext(c);vm.runInContext(source.slice(start,end),c);
+ await c.openLiveCamera();buttons.get('Passa alla fotocamera frontale').click();await new Promise(r=>setImmediate(r));
+ assert.deepEqual(requested,['environment','user']);assert.deepEqual(stopped,['environment']);assert.equal(c.lastCameraFacing,'user');assert.equal(buttons.get('Scatta foto').disabled,false);
+ buttons.get('Passa alla fotocamera posteriore').click();await new Promise(r=>setImmediate(r));
+ assert.deepEqual(requested,['environment','user','environment']);assert.deepEqual(stopped,['environment','user']);
+ buttons.get('Scatta foto').click();assert.equal(c.draft.kind,'photo');assert.deepEqual(stopped,['environment','user','environment']);
 });
