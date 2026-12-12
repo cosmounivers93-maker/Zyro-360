@@ -1522,7 +1522,7 @@ async function sendChat(text,image,quick=false){
  if(who!==current?.me?.id)return;
  if(result.message?.quick&&chatRoom===room)window.ZyroVoice2119?.animate({...result.message,messageId:result.message.id,chatType:room.type,target:room.id});
  if(chatRoom!==room)return;
- if(!quick){chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';}
+ if(!quick){chatPhotoData=null;$('chatPendingPhoto').textContent='';$('chatPhoto').value='';$('chatText').value='';$('chatText').dispatchEvent(new Event('input'));}
  await loadChat();
 }
 function voiceBubble2119(m){
