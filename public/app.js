@@ -50,6 +50,38 @@ let wsConnectStartedAt = 0;
 let wsReconnectAttempts = 0;
 let watchId = null;
 let lastCoords = null;
+// Restore only the map camera, never a live fix or a location used for SOS/dispatch.
+// Device-local, account-bound, short-lived and deliberately rounded (~100 m).
+const HOME_GPS_CAMERA_KEY='zyro.home.gps.camera.v1', HOME_GPS_CAMERA_AGE=30*60*1000;
+let homeGpsHint=null, homeGpsSavedAt=0;
+function clearHomeGpsCamera(){
+ homeGpsHint=null;homeGpsSavedAt=0;
+ try{localStorage.removeItem(HOME_GPS_CAMERA_KEY);}catch{}
+}
+function restoreHomeGpsCamera(){
+ homeGpsHint=null;homeGpsSavedAt=0;
+ if(current?.me?.sharing!==true||window.ZyroAndroidLocationEnabled===false){clearHomeGpsCamera();return;}
+ try{
+  const c=JSON.parse(localStorage.getItem(HOME_GPS_CAMERA_KEY)||'null'),age=Date.now()-c?.at;
+  if(c?.owner===current.me.id&&Number.isFinite(age)&&age>=0&&age<=HOME_GPS_CAMERA_AGE&&
+     Number.isFinite(c.lat)&&Number.isFinite(c.lon)&&Math.abs(c.lat)<=85&&Math.abs(c.lon)<=180&&
+     Number.isInteger(c.zoom)&&c.zoom>=12&&c.zoom<=18){homeGpsHint=c;return;}
+ }catch{}
+ clearHomeGpsCamera();
+}
+function rememberHomeGpsCamera(p,zoom){
+ const now=Date.now(),at=Number(p.timestamp),c=p.coords;
+ if(current?.me?.sharing!==true||!validDeviceFix(c)||!Number.isFinite(c.accuracy)||c.accuracy>200||
+    !Number.isFinite(at)||at>now+1000||now-at>15000)return;
+ if(homeGpsSavedAt&&now-homeGpsSavedAt<10000)return;
+ const hint={owner:current.me.id,lat:Math.round(c.latitude*1000)/1000,lon:Math.round(c.longitude*1000)/1000,
+  zoom:Number.isFinite(zoom)?Math.max(12,Math.min(18,Math.round(zoom))):16,at:Math.min(at,now)};
+ homeGpsHint=hint;homeGpsSavedAt=now;
+ try{localStorage.setItem(HOME_GPS_CAMERA_KEY,JSON.stringify(hint));}catch{}
+}
+function homeGpsWaitingStatus(){
+ return geolocationError||(geoTrackingWanted()?'Ricerca GPS Ultra in corso…':'Attiva il GPS per localizzarti');
+}
 let mapLocateRequested=false;
 let mapLocateNextAt=0, mapLocateSequence=0;
 let geoWatchSequence=0, geoRetryTimer=null, geoRetryDelay=5000, geoPermissionBlocked=false;
@@ -473,7 +505,7 @@ function setState(data,fromSocket=false){
   if(prev?.me?.id!==data.me.id){zyroOffscreenJobs.clear();resetChatMemory();if(prev?.me?.id&&chatRoom)closeChat();}
   const deferLists=fromSocket&&prev?.me?.id===data.me.id;
   // Never reuse the authenticated chat directory after a profile switch.
-  if(prev?.me?.id!==data.me.id){window.ZyroVoice2119?.cancel();restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
+  if(prev?.me?.id!==data.me.id){window.ZyroVoice2119?.cancel();restorePick2118(data.me.id);++journeySearchSequence2110;journeyCandidate2115=null;journeyTarget=null;journeyAddressChoice=null;journeyAddressResults=[];journeySelected.clear();for(const id of ['journeyDestination','journeyStreet','journeyCity','journeyPostal','journeyDueAt']){const field=$(id);if(field)field.value='';}const info=$('journeyTargetInfo');if(info)info.textContent='Nessuna destinazione confermata';const results=$('journeyAddressResults');if(results){results.hidden=true;results.replaceChildren();}syncJourneyChoice2115();updateZyroDueTrigger();for(const id of ['journeyFindAddress','journeyUseCurrent2109'])if($(id))$(id).disabled=false;clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;mapLocateNextAt=0;geoPermissionBlocked=false;geoRetryDelay=5000;lastCoords=null;ownCentered=false;sentAt=0;restoreHomeGpsCamera();verifiedChatRooms=null;verifiedChatOwner='';chatDirectorySequence++;}
   if(data.billingReady&&window.ZyroBillingSupported&&prev?.me?.id!==data.me.id)void zyroNativeRequest('billing-sync').catch(()=>{});
   void syncDeviceInfo();
   // Revoking explicit opt-in stops ongoing live audio locally as well.
@@ -493,6 +525,7 @@ function setState(data,fromSocket=false){
   if(window.ZyroAndroidSafetySupported && window.ZyroNativeSafety?.pick===true && !theftTriggered)
     pickArmed=true;
   if($('appScreen').classList.contains('hidden')) { $('authScreen').classList.add('hidden');$('appScreen').classList.remove('hidden'); }
+  if(prev?.me?.sharing===true&&data.me.sharing!==true)clearHomeGpsCamera();
   updateGeo(null, data.me.sharing || !!data.me.sos || mapTracking || pickArmed);
   if(prev?.me?.id!==data.me.id || prev?.me?.sharing!==data.me.sharing)queueGpsBackgroundRecovery2181();
   queueMicrotask(showZyroTour2079);
@@ -1913,7 +1946,7 @@ function updateGeo(oldOn,newOn){
      if(!active())return;
      clearGeoWatch();
      if(err?.code===1){
-       geoPermissionBlocked=true;
+       geoPermissionBlocked=true;clearHomeGpsCamera();
        geolocationError='Consenti la posizione a Zyro 360 nelle impostazioni Android.';
      }else{
        geolocationError='Ricerca GPS in corso. Nuovo tentativo automatico…';
@@ -1936,6 +1969,7 @@ function updateGeo(oldOn,newOn){
        lastCoords={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,
          heading:Number.isFinite(headingMotion.display)?headingMotion.display:null};
        if(first)ownCentered=false;
+       rememberHomeGpsCamera(p,first?(homeGpsHint?.zoom??16):(stableMap?.zoom??16));
        aimHeading();geolocationError='';
        renderHome();
        const canShare=!!current?.me?.sharing || !!current?.me?.sos;
@@ -3135,11 +3169,12 @@ function ensureStableMap(){
  if(stableMap){stableMap.resize();return;}
  const el=$('zyroVectorMap');if(!el||el.clientWidth<20||el.clientHeight<20)return;
  stableMapState='loading';mapHideFailure();mapStatus('Caricamento strade...');
- const initial=mapValidPoint(lastCoords)?{lat:lastCoords.lat,lon:lastCoords.lon}:DEFAULT_CENTER;
+ const hint=current.me.sharing===true?homeGpsHint:null;
+ const initial=mapValidPoint(lastCoords)?{lat:lastCoords.lat,lon:lastCoords.lon}:(hint||DEFAULT_CENTER);
  const boot=++stableBootId;
- stableMap=new ZyroRasterMap(el,initial,mapValidPoint(lastCoords)?15:5,()=>{
+ stableMap=new ZyroRasterMap(el,initial,mapValidPoint(lastCoords)?(hint?.zoom??16):(hint?.zoom??5),()=>{
   if(boot!==stableBootId)return;
-  if(stableMapState!=='ready'){stableMapState='ready';mapHideFailure();mapStatus('Cartografia caricata. Attiva il GPS per localizzarti.');renderMap();}
+  if(stableMapState!=='ready'){stableMapState='ready';mapHideFailure();mapStatus(homeGpsWaitingStatus());renderMap();}
  },message=>{if(boot===stableBootId)mapShowFailure(message);});
  stableLoadTimer=setTimeout(()=>{if(stableMapState!=='ready'&&boot===stableBootId)mapShowFailure('Non arrivano le strade. Controlla la connessione e riprova.');},14000);
 }
@@ -3159,10 +3194,14 @@ function renderMap(){
   return;
  }
  if(mapValidPoint(lastCoords)){
-  if(!ownCentered){focusStableMap(lastCoords.lat,lastCoords.lon,16);ownCentered=true;}
+  if(!ownCentered){focusStableMap(lastCoords.lat,lastCoords.lon,homeGpsHint?.zoom??16);ownCentered=true;}
   if(stableMapState==='ready')mapStatus(`GPS · precisione ±${Math.round(lastCoords.accuracy||0)} m`);
- }else if(!ownCentered){const c=uniqueContacts().find(u=>mapValidPoint(u.location));if(c){focusStableMap(c.location.lat,c.location.lon,14);ownCentered=true;}if(stableMapState==='ready')mapStatus(geolocationError||'Attiva il GPS per localizzarti');}
- else if(stableMapState==='ready')mapStatus(geolocationError||'Posizione non attiva');
+ }else if(current.me.sharing===true&&homeGpsHint&&!geoPermissionBlocked){
+  // A previous camera is not a GPS marker. The first real fix still recentres.
+  if(!ownCentered){focusStableMap(homeGpsHint.lat,homeGpsHint.lon,homeGpsHint.zoom);ownCentered=true;}
+  if(stableMapState==='ready')mapStatus(geolocationError||'Ultima zona visualizzata · GPS Ultra in ricerca…');
+ }else if(!ownCentered){const c=uniqueContacts().find(u=>mapValidPoint(u.location));if(c){focusStableMap(c.location.lat,c.location.lon,14);ownCentered=true;}if(stableMapState==='ready')mapStatus(homeGpsWaitingStatus());}
+ else if(stableMapState==='ready')mapStatus(geoTrackingWanted()?homeGpsWaitingStatus():(geolocationError||'Posizione non attiva'));
 }
 function onOrientation(e){
   // Do not use relative alpha as magnetic north: Android often reports it as unstable.
@@ -4320,7 +4359,7 @@ async function init(){
     renderNativeDiagnostic();
   });
   window.addEventListener('zyro:android-location-permission',event=>{
-    if(event?.detail?.granted===false)zyroLocationFix=null;
+    if(event?.detail?.granted===false){zyroLocationFix=null;clearHomeGpsCamera();}
     else if(event?.detail?.granted===true)restartGeoAfterPermission();
     void refreshPermissionStates();
   });
@@ -4627,7 +4666,7 @@ async function init(){
         stopListening();stopAudio();stopSiren();
         try{if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});}catch{}
         pickArmed=false;window.removeEventListener('devicemotion',motionListener);
-        clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;
+        clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHomeGpsCamera();clearHeadingMotion();mapTracking=false;ownCentered=false;
         resetChatMemory();current=null;ZyroSupport2100.reset();window.ZyroModeration?.reset();socket?.close();socket=null;clearTimeout(wsRetry);clearInterval(refreshTimer);
         location.replace('/');
       }finally{button.disabled=false;$('deleteAccountPassword').value='';}
@@ -4635,7 +4674,7 @@ async function init(){
   });
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
-    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();resetChatMemory();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
+    pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHomeGpsCamera();clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();resetChatMemory();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
   if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-chat-media-1212').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
