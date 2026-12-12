@@ -1416,6 +1416,7 @@ async function requestChatPage(route,request){
 function closeChat(){
   cancelZyroScreenMotion($('chatConversation'));
   window.ZyroVoice2119?.cancel();
+  window.ZyroMediaComposer?.reset();
   if(chatRequest){chatRequest.cancelled=true;chatRequest.controller?.abort();chatRequest=null;}
   chatRoom=null;
   chatHistory={room:'',messages:[],nextBefore:null};
@@ -1456,7 +1457,7 @@ function journeyChatCard2113(m){
 }
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
   const node=$('chatMessages');
-  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}${recoveryChatCard2175(m)}</article>`).join('');
+  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.media?window.ZyroMediaComposer?.bubble(m)||'':''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}${recoveryChatCard2175(m)}</article>`).join('');
   const markup=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
   if(node._zyro2121Markup===markup&&node._zyro2121Room===chatHistory.room&&node.children.length)return;
   const oldTop=node.scrollTop,oldHeight=preserveTop?node.scrollHeight:0;
@@ -4598,8 +4599,8 @@ async function init(){
     await copyInvite(code,'Codice copiato. Puoi condividerlo con i membri del gruppo.');
   }));
   $('chatClose').addEventListener('click',()=>{closeChat();animateZyroScreen($('chatsView'));});
-  $('chatForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const text=$('chatText').value.trim();if(!text&&!chatPhotoData)return;await sendChat(text,chatPhotoData);});});
-  $('chatPhoto').addEventListener('change',e=>{const file=e.target.files?.[0];if(file)action(async()=>{chatPhotoData=await imageData(file,520,105000);$('chatPendingPhoto').textContent='📷 '+file.name+' pronta da inviare';});});
+  $('chatForm').addEventListener('submit',e=>{e.preventDefault();action(async()=>{if(window.ZyroMediaComposer?.pending())return window.ZyroMediaComposer.send();const text=$('chatText').value.trim();if(!text&&!chatPhotoData)return;await sendChat(text,chatPhotoData);});});
+  $('chatPhoto').addEventListener('change',e=>{if(window.ZyroMediaComposer)return;const file=e.target.files?.[0];if(file)action(async()=>{chatPhotoData=await imageData(file,520,105000);$('chatPendingPhoto').textContent='📷 '+file.name+' pronta da inviare';});});
   document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>action(()=>sendChat(b.dataset.quick,null,true))));
   $('reportSubmit').addEventListener('click',()=>action(submitReport));
   $('adminLoad').addEventListener('click',()=>{if(adminTab==='support')void ZyroSupport2100.loadStaff(true);else void action(adminLoad);});
@@ -4635,7 +4636,7 @@ async function init(){
   $('logoutButton').addEventListener('click',()=>action(async()=>{if(theftTriggered)throw Error('Prima ferma l’antifurto usando la password del proprietario.');if(current?.me.sos && !confirm('Il tuo SOS è ancora attivo. Vuoi uscire? L’allarme resterà aperto ma GPS e microfono si interromperanno su questo dispositivo.'))return;stopListening();stopAudio();
     if(isZyroNativeAvailable())await nativeBackgroundSync({sharing:false,pick:false});
     pickArmed=false;window.removeEventListener('devicemotion',motionListener);await post('/api/logout');closeProfileSettings();showView('home');clearGeoWatch();++mapLocateSequence;mapLocateRequested=false;lastCoords=null;clearHeadingMotion();mapTracking=false;ownCentered=false;removeStableMap();mapHideFailure();resetChatMemory();current=null;ZyroSupport2100.reset();closeZyroTour2079();closeSubscriptionThanks2095();clearCreatorSubscriptions2095();window.ZyroModeration?.reset();chatRoom=null;sosPending=null;socket?.close();socket=null;deviceSyncKey='';clearInterval(refreshTimer);$('appScreen').classList.add('hidden');$('authScreen').classList.remove('hidden');connection(false);$('password').value='';toast('Sei uscito dal tuo account.');}));
-  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-chat-fast-1212').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+  if('serviceWorker'in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js?v=zyro-chat-media-1212').then(reg=>reg.update().catch(()=>{})).catch(()=>{});
   try{const data=await api('/api/state');setState(data);closeProfileSettings();showView('home');connectSocket();}
   catch(err){
     if(err.status!==401) toast('Impossibile recuperare il profilo dal server: '+err.message,true);
@@ -5237,10 +5238,10 @@ async function begin(){
  try{
   const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   if(!valid(s)){stream.getTracks().forEach(t=>t.stop());if(session===s)cancel();return;}s.stream=stream;
-  s.rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});
-  s.rec.ondataavailable=e=>{if(!valid(s)||!e.data.size)return;s.bytes+=e.data.size;if(s.bytes>220000){cancel();toast('Vocale troppo grande. Riprova con una registrazione più breve.',true);return;}s.chunks.push(e.data);};
+  s.rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:96000});
+  s.rec.ondataavailable=e=>{if(!valid(s)||!e.data.size)return;s.bytes+=e.data.size;if(s.bytes>350000){cancel();toast('Vocale troppo grande. Riprova con una registrazione più breve.',true);return;}s.chunks.push(e.data);};
   s.rec.onerror=()=>{if(session===s){cancel();toast('Registrazione interrotta.',true);}};
-  s.rec.onstop=()=>{stopVoiceMeter(s);clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(!valid(s))return;const blob=new Blob(s.chunks,{type:'audio/webm'});if(blob.size<100||blob.size>220000){cancel();toast('Vocale non valido. Riprova.',true);return;}s.blob=blob;s.url=URL.createObjectURL(blob);preview.src=s.url;preview.hidden=true;play.hidden=false;stop.hidden=true;send.hidden=false;panel.dataset.phase='preview';status.textContent='Vocale pronto · '+Math.min(25,Math.max(1,Math.round((Date.now()-s.started)/1000)))+' s';};
+  s.rec.onstop=()=>{stopVoiceMeter(s);clearTimeout(s.timer);clearInterval(s.clock);s.stream?.getTracks().forEach(t=>t.stop());if(!valid(s))return;const blob=new Blob(s.chunks,{type:'audio/webm'});if(blob.size<100||blob.size>350000){cancel();toast('Vocale non valido. Riprova.',true);return;}s.blob=blob;s.url=URL.createObjectURL(blob);preview.src=s.url;preview.hidden=true;play.hidden=false;stop.hidden=true;send.hidden=false;panel.dataset.phase='preview';status.textContent='Vocale pronto · '+Math.min(25,Math.max(1,Math.round((Date.now()-s.started)/1000)))+' s';};
   s.rec.start(250);startVoiceMeter(s);s.started=Date.now();stop.hidden=false;panel.dataset.phase='recording';status.textContent='● 0:00 · HD';s.clock=setInterval(()=>{if(valid(s))status.textContent='● 0:'+String(Math.min(25,Math.floor((Date.now()-s.started)/1000))).padStart(2,'0')+' · HD';},250);s.timer=setTimeout(finish,25000);
  }catch(e){if(session===s){cancel();toast('Microfono non disponibile. Controlla i permessi Android.',true);}}
 }

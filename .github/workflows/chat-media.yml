@@ -1,0 +1,17 @@
+name: Zyro chat media tests
+on:
+  push:
+    branches: [main]
+    paths: ['chat-media-core.mjs','chat-view-core.mjs','server.mjs','public/app.js','public/zyro-chat-media.js','test/chat-media.test.mjs','.github/workflows/chat-media.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs && node --check public/app.js && node --check public/zyro-chat-media.js
+      - run: node --test test/chat-media.test.mjs test/chat-view.test.mjs

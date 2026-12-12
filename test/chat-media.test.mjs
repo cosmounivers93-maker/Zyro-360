@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {decodeChatMedia,mediaPublic,consumeOnce} from '../chat-media-core.mjs';
+const bytes=Buffer.alloc(120);bytes.set([255,216,255]);bytes.set([255,217],118);
+const data='data:image/jpeg;base64,'+bytes.toString('base64');
+test('one-time payload never appears in history, sender or nonrecipient cannot open',()=>{const m={media:{kind:'photo',once:true,expiresAt:100},mediaData:data,mediaRecipient:'b'};assert.equal(mediaPublic(m,'a',1).media.canOpen,false);assert.equal(mediaPublic(m,'b',1).media.canOpen,true);assert.equal(mediaPublic(m,'b',1).mediaData,undefined);assert.equal(consumeOnce(m,'a',1),null);assert.equal(consumeOnce(m,'b',1),data);assert.equal(consumeOnce(m,'b',2),null);assert.equal(m.mediaData,undefined);});
+test('expired photo cannot open',()=>{const m={media:{once:true,expiresAt:10},mediaData:data,mediaRecipient:'b'};assert.equal(consumeOnce(m,'b',10),null);});
+test('valid photo, sticker and file types',()=>{assert.equal(decodeChatMedia({kind:'photo',data,once:true}).once,true);assert.equal(decodeChatMedia({kind:'sticker',sticker:'❤️'}).sticker,'❤️');assert.throws(()=>decodeChatMedia({kind:'file',data:'data:text/html;base64,YQ=='}));assert.throws(()=>decodeChatMedia({kind:'photo',data:'data:image/jpeg;base64,YQ=='}));});

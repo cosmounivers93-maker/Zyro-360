@@ -1,3 +1,4 @@
+import {decodeChatMedia,mediaPublic,consumeOnce} from './chat-media-core.mjs';
 import {installWeather} from './weather-free.mjs';
 import {ownerNetworkAreas} from './admin-network-area.mjs';
 import {speedKmh,step as speedAlertStep,receivedSpeedPermission} from './ultra-live-speed.mjs';
@@ -410,7 +411,8 @@ app.use((req, res, next) => {
   res.set('Cache-Control', req.path.startsWith('/api/') ? 'no-store' : 'no-cache');
   next();
 });
-app.use(express.json({ limit: '350kb' }));
+const chatMediaJson=express.json({limit:'1500kb'}),defaultJson=express.json({limit:'350kb'});
+app.use((req,res,next)=>req.method==='POST'&&/^\/api\/chat\/(direct|circle)\/[^/]+$/.test(req.path)?chatMediaJson(req,res,next):defaultJson(req,res,next));
 // Do not claim a successful profile/chat/admin mutation before PostgreSQL confirms the write.
 app.use((req,res,next)=>{
   if (!pgPool || !['POST','PUT','PATCH','DELETE'].includes(req.method)) return next();
@@ -1341,6 +1343,7 @@ function publishPlaceChat(event){
 }
 function safePlaceChatPage(page,viewer){
  return {...page,messages:page.messages.map(m=>{
+  if(m.media)return mediaPublic(m,viewer);
   if(m.voiceData){const {voiceData,...publicMessage}=m;return publicMessage;}
   if(m.recoveryInvite)return {...m,recoveryInvite:recovery2140.chatInviteView(m.recoveryInvite,viewer)};
   if(m.checkinInvite){
@@ -2503,9 +2506,9 @@ const quickChat2119=new Map([
  ['Sono arrivato/a ✅','arrived'],['Sto tornando a casa 🏠','home'],['Tutto bene ❤️','okay'],['Puoi chiamarmi appena puoi? 📞','call'],['Ricordati di ricaricare il telefono 🔋','battery']
 ]);
 function validVoice2119(value){
- if(typeof value!=='string'||value.length>294000||!/^data:audio\/webm;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return false;
+ if(typeof value!=='string'||value.length>480000||!/^data:audio\/webm;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return false;
  const bytes=Buffer.from(value.slice(value.indexOf(',')+1),'base64');
- return bytes.length>=100&&bytes.length<=220000&&bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))&&bytes.subarray(0,8192).includes(Buffer.from('A_OPUS'));
+ return bytes.length>=100&&bytes.length<=350000&&bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))&&bytes.subarray(0,8192).includes(Buffer.from('A_OPUS'));
 }
 app.get('/api/chat/:type/:target/voice/:messageId',requireAuth,(req,res)=>{
  if(req.params.type==='direct'&&privateContactBlocked(req.user,db.users[req.params.target]))return res.status(403).end();
@@ -2517,6 +2520,29 @@ app.get('/api/chat/:type/:target/voice/:messageId',requireAuth,(req,res)=>{
  const bytes=Buffer.from(m.voiceData.slice(m.voiceData.indexOf(',')+1),'base64');
  res.set({'Content-Type':'audio/webm','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}).send(bytes);
 });
+// Media bytes are fetched separately; temporary images are consumed by POST, never GET.
+function chatMediaLookup(req){
+ if(req.params.type==='direct'&&privateContactBlocked(req.user,db.users[req.params.target]))return null;
+ const chat=chatAccess(req.user.id,req.params.type,req.params.target);if(!chat)return null;
+ return (db.messages?.[chat.key]||[]).slice(chatView(req.user.id,chat.key).cleared||0).find(m=>m.id===req.params.messageId)||null;
+}
+app.get('/api/chat/:type/:target/media/:messageId',requireAuth,(req,res)=>{
+ const m=chatMediaLookup(req);if(!m?.media||m.media.once||!m.mediaData)return res.status(404).end();
+ const bytes=Buffer.from(m.mediaData.split(',')[1],'base64');
+ res.set({'Content-Type':m.media.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+ if(m.media.kind==='file')res.set('Content-Disposition','attachment; filename="'+m.media.name+'"');
+ res.send(bytes);
+});
+app.post('/api/chat/:type/:target/media/:messageId/open',requireAuth,(req,res)=>{
+ const m=chatMediaLookup(req),data=consumeOnce(m,req.user.id,now());
+ if(!data)return res.status(410).json({error:'Foto non disponibile o già visualizzata.'});
+ save();res.set('Cache-Control','private, no-store').json({data});
+});
+setInterval(()=>{
+ let changed=false;
+ for(const room of Object.values(db.messages||{}))for(const m of room)if(m.media?.once&&m.mediaData&&m.media.expiresAt<=now()){delete m.mediaData;changed=true;}
+ if(changed)try{save();}catch(e){console.error('[chat media expiry]',e.message);}
+},60000).unref();
 app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
   if(req.params.type==='direct'&&privateContactBlocked(req.user,db.users[req.params.target]))return res.status(403).json({error:'Messaggi privati non disponibili per questo contatto.'});
   const chat=chatAccess(req.user.id,req.params.type,req.params.target);
@@ -2528,11 +2554,24 @@ app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
   if(image!=null && (typeof image!=='string' || image.length>160000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))) return res.status(400).json({error:'Foto non valida o troppo grande.'});
   if(image){const binary=Buffer.from(image.split(',')[1],'base64');if(binary.length>115000 || binary.length<100 || binary[0]!==255 || binary[1]!==216 || binary[2]!==255)return res.status(400).json({error:'La foto deve essere inferiore a 115 KB.'});}
   const voice=req.body.voice;
-  if(voice!=null&&(!validVoice2119(voice)||text||image))return res.status(400).json({error:'Vocale Opus non valido o troppo grande (massimo 220 KB).'});
-  if(!text&&!image&&!voice)return res.status(400).json({error:'Scrivi un messaggio, aggiungi una foto o registra un vocale.'});
-  const quick=!voice&&!image&&req.body.quick===true?quickChat2119.get(text)||null:null;
+  let attachment=null;
+  if(req.body.media!=null){
+   try{attachment=decodeChatMedia(req.body.media);}catch(e){return res.status(400).json({error:e.message});}
+   if(image||voice||(attachment.once&&req.params.type!=='direct'))return res.status(400).json({error:'Foto monouso disponibili solo nelle chat private; invia un allegato per volta.'});
+   // Bound new media storage per account to protect the existing shared database.
+   let used=0;for(const room of Object.values(db.messages||{}))for(const m of room)if(m.from===req.user.id&&m.mediaData)used+=m.media?.size||0;
+   if(used+(attachment.size||0)>24000000)return res.status(413).json({error:'Spazio allegati esaurito (24 MB per account).'});
+  }
+  if(voice!=null&&(!validVoice2119(voice)||text||image||attachment))return res.status(400).json({error:'Vocale Opus non valido o troppo grande (massimo 350 KB).'});
+  if(!text&&!image&&!voice&&!attachment)return res.status(400).json({error:'Scrivi un messaggio o aggiungi un allegato.'});
+  const quick=!voice&&!image&&!attachment&&req.body.quick===true?quickChat2119.get(text)||null:null;
   db.messages ||= {};
   const message={id:token(9),from:req.user.id,name:req.user.name,text,image:image||null,at:t,...(voice?{voice:true,voiceData:voice}:{}),...(quick?{quick}:{})};
+  if(attachment){
+   const {data,...metadata}=attachment;message.media=metadata;
+   if(data)message.mediaData=data;
+   if(metadata.once){message.mediaRecipient=req.params.target;message.media.expiresAt=t+7*86400000;}
+  }
   db.messages[chat.key] ||= [];db.messages[chat.key].push(message);
   // Do not silently erase messages after 60 sends. Data is stored in DATA_DIR,
   // which MUST be backed by persistent storage for survival across deployments.
@@ -2542,7 +2581,7 @@ app.post('/api/chat/:type/:target',requireAuth,(req,res)=>{
   void sendEventPush(chat.members.filter(id=>id!==req.user.id),'💬 Nuovo messaggio Zyro 360',
     `${req.user.name} ti ha inviato un messaggio.`,'chat',req.user)
     .catch(err=>console.error('[ZYRO push] chat:',err.message));
-  const {voiceData,...publicMessage}=message;res.json({ok:true,message:publicMessage});
+  const {voiceData,...publicMessage}=mediaPublic(message,req.user.id);res.json({ok:true,message:publicMessage});
 });
 // A short-lived, session-bound handoff for a locally triggered native gesture.
  // No microphone access or additional recipient permission is granted by this endpoint.
