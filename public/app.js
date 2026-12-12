@@ -497,7 +497,7 @@ function noteZyroUiInput(){zyroLastUiInput=Date.now();}
 for(const event of ['pointerdown','pointerup','touchmove','scroll','wheel'])
  document.addEventListener(event,noteZyroUiInput,{capture:true,passive:true});
 function zyroOffscreenWait(job,now=Date.now()){
- if(document.hidden||activeView===job.view)return 0;
+ if(activeView===job.view)return 0;
  // Do not starve a list under continuous input or frequent state snapshots.
  const remaining=1200-(now-job.queuedAt);
  if(remaining<=0)return 0;
@@ -505,6 +505,7 @@ function zyroOffscreenWait(job,now=Date.now()){
 }
 function flushZyroOffscreen(){
  zyroOffscreenScheduled=false;
+ if(document.hidden)return;
  const next=zyroOffscreenJobs.entries().next();
  if(next.done)return;
  const [name,job]=next.value;
@@ -517,15 +518,15 @@ function flushZyroOffscreen(){
  scheduleZyroOffscreen();
 }
 function scheduleZyroOffscreen(){
- if(zyroOffscreenScheduled||!zyroOffscreenJobs.size)return;
+ if(document.hidden||zyroOffscreenScheduled||!zyroOffscreenJobs.size)return;
  zyroOffscreenScheduled=true;
- if(document.hidden)setTimeout(flushZyroOffscreen,0);
- else if(typeof requestIdleCallback==='function')requestIdleCallback(flushZyroOffscreen,{timeout:350});
+ if(typeof requestIdleCallback==='function')requestIdleCallback(flushZyroOffscreen,{timeout:350});
  else requestAnimationFrame(()=>setTimeout(flushZyroOffscreen,32));
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){noteZyroUiInput();scheduleZyroOffscreen();}});
 function renderZyroList(name,view,render,defer){
  const previous=zyroOffscreenJobs.get(name);
- if(defer&&activeView!==view&&!document.hidden){
+ if(defer&&activeView!==view){
   zyroOffscreenJobs.set(name,{owner:current.me.id,view,render,queuedAt:previous?.owner===current.me.id?previous.queuedAt:Date.now()});
   scheduleZyroOffscreen();
  }else{zyroOffscreenJobs.delete(name);render();}
@@ -1515,7 +1516,7 @@ function closeChat(){
   if(chatRequest){chatRequest.cancelled=true;chatRequest.controller?.abort();chatRequest=null;}
   chatRoom=null;
   chatHistory={room:'',messages:[],nextBefore:null};
-  $('chatMessages').replaceChildren();
+  $('chatMessages').replaceChildren();$('chatMessages')._zyroChatNodes=null;$('chatMessages')._zyroChatRenderedRoom=null;
   $('chatConversation').classList.add('hidden');
   $('chatGroupInviteButton')?.classList.add('hidden');
   if($('chatGroupInviteResult'))$('chatGroupInviteResult').hidden=true;
@@ -1537,8 +1538,12 @@ function openChat(type,id){
   // The current group-circle codes are managed exclusively from Cerchie. Keep legacy G-code invitations for existing chat-only groups.
   $('chatGroupInviteButton')?.classList.toggle('hidden',!(type==='circle'&&circle?.kind==='chat'&&circle?.mine));
   const cached=getRecentChatPage(type,id);
-  if(cached){chatHistory=cached;renderChatHistory({stickToBottom:true});}
-  else $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
+  $('chatMessages').innerHTML='<p class="chat-empty">Caricamento messaggi…</p>';
+  if(cached){
+   chatHistory=cached;
+   const room=chatRoom,owner=current.me.id;
+   afterZyroPaint(()=>renderChatHistory({stickToBottom:true}),()=>chatRoom===room&&current?.me?.id===owner&&chatHistory===cached&&cached.cached&&!document.hidden);
+  }
   void loadChat().catch(()=>{});
 }
 const journeyChatBusy2113=new Set();
@@ -1550,18 +1555,47 @@ function journeyChatCard2113(m){
  const btn=(label,choice,cls)=>'<button type="button" class="zp-invite-btn '+cls+'" data-journey-chat-id="'+escapeHtml(m.id)+'" data-journey-chat-choice="'+choice+'"'+(journeyChatBusy2113.has(i.id)?' disabled aria-busy="true"':'')+'>'+label+'</button>';
  return '<section class="zp-invite zp-invite-2110" data-state="'+(pending?'pending':accepted?'accepted':'unavailable')+'"><div class="zp-invite-head"><span class="zp-invite-symbol" aria-hidden="true">↗</span><strong>Accompagnami</strong></div><span class="zp-invite-state" role="status">'+status+'</span>'+(pending&&!mine?'<p>Accetta la richiesta. Il viaggio inizierà quando il mittente premerà Avvia accompagnami.</p><div class="zp-invite-actions">'+btn('Accompagna','yes','yes')+btn('Non accompagnare','no','no')+'</div>':accepted&&!mine?(phase==='requested'?'<p>In attesa della partenza del mittente.</p>':'<p>Puoi vedere il percorso nella modalità Accompagnami.</p>')+btn('Smetti di seguire','no','revoke'):'')+'</section>';
 }
+// Preserve unchanged message DOM (including decoded photos and audio players).
+// Update changed messages and remove revoked/deleted messages immediately.
+function reconcileZyroChatNodes(node,room,items){
+ const sameRoom=node._zyroChatRenderedRoom===room;
+ const previous=sameRoom?node._zyroChatNodes||new Map():new Map();
+ if(!sameRoom)node.replaceChildren();
+ const next=new Map(),keep=new Set();
+ for(const item of items){
+  let entry=previous.get(item.key);
+  if(!entry||entry.html!==item.html||entry.node.parentNode!==node){
+   const template=document.createElement('template');template.innerHTML=item.html;
+   const el=template.content.firstElementChild;
+   if(!el)continue;
+   if(item.key==='older')el.addEventListener('click',()=>loadChat(true).catch(e=>toast(e.message,true)));
+   entry={html:item.html,node:el};
+  }
+  next.set(item.key,entry);keep.add(entry.node);
+ }
+ let changed=false;
+ for(const el of Array.from(node.children)){if(!keep.has(el)){el.remove();changed=true;}}
+ let cursor=node.firstElementChild;
+ for(const entry of next.values()){
+  if(entry.node===cursor){cursor=cursor.nextElementSibling;continue;}
+  node.insertBefore(entry.node,cursor);changed=true;
+ }
+ node._zyroChatRenderedRoom=room;node._zyroChatNodes=next;
+ return changed;
+}
 function renderChatHistory({stickToBottom=false,preserveTop=false}={}){
-  const node=$('chatMessages');
-  const bubbles=chatHistory.messages.map(m=>`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" src="${m.image}" alt="Foto nella conversazione">`:''}${m.media?window.ZyroMediaComposer?.bubble(m)||'':''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}${recoveryChatCard2175(m)}</article>`).join('');
-  const markup=(chatHistory.nextBefore!==null?'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>':'')+(bubbles||'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>');
-  if(node._zyro2121Markup===markup&&node._zyro2121Room===chatHistory.room&&node.children.length)return;
-  const oldTop=node.scrollTop,oldHeight=preserveTop?node.scrollHeight:0;
-  node._zyro2121Markup=markup;node._zyro2121Room=chatHistory.room;
-  node.innerHTML=markup;
-  $('chatOlder')?.addEventListener('click',()=>loadChat(true).catch(e=>toast(e.message,true)));
-  if(stickToBottom) node.scrollTop=node.scrollHeight;
-  else if(preserveTop)node.scrollTop=oldTop+node.scrollHeight-oldHeight;
-  else node.scrollTop=oldTop;
+ const node=$('chatMessages');
+  const bubbles=chatHistory.messages.map(m=>({key:String(m.id),html:`<article class="chat-bubble ${m.from===current.me.id?'mine':''}"><small>${escapeHtml(m.name)} · ${new Date(m.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${m.text?`<p>${escapeHtml(m.text)}</p>`:''}${m.image?`<img loading="lazy" decoding="async" src="${m.image}" alt="Foto nella conversazione">`:''}${m.media?window.ZyroMediaComposer?.bubble(m)||'':''}${m.voice?voiceBubble2119(m):''}${m.placeInvite&&window.ZyroPlaces?window.ZyroPlaces.inviteHtml(m):''}${journeyChatCard2113(m)}${checkinChatCard2125(m)}${recoveryChatCard2175(m)}</article>`}));
+ const items=[];
+ if(chatHistory.nextBefore!==null)items.push({key:'older',html:'<button type="button" id="chatOlder" class="chat-older">↑ Carica messaggi precedenti</button>'});
+ if(bubbles.length)for(const item of bubbles)items.push({key:'message:'+item.key,html:item.html});
+ else items.push({key:'empty',html:'<p class="chat-empty">Nessun messaggio. Inizia tu la conversazione!</p>'});
+ const oldTop=node.scrollTop,oldHeight=preserveTop?node.scrollHeight:0;
+ const changed=reconcileZyroChatNodes(node,current.me.id+':'+chatHistory.room,items);
+ if(!changed)return;
+ if(stickToBottom)node.scrollTop=node.scrollHeight;
+ else if(preserveTop)node.scrollTop=oldTop+node.scrollHeight-oldHeight;
+ else node.scrollTop=oldTop;
 }
 async function loadChat(older=false){
   const r=chatRoom,owner=current?.me?.id;if(!r||!owner)return;
