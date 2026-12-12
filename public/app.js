@@ -459,7 +459,7 @@ function verifySocketPresence(){
   if(!wsRetry)connectSocket();
 }
 function wsSend(message){if(socket?.readyState!==WebSocket.OPEN)return false;socket.send(JSON.stringify(message));return true;}
-function connection(up){$('connectionText').textContent=up?'Collegato':'Non collegato';$('connectionDot').classList.toggle('connected',up);}
+function connection(up){setZyroTextIfChanged($('connectionText'),up?'Collegato':'Non collegato');$('connectionDot').classList.toggle('connected',up);}
 // WebSocket snapshots can arrive while a finger is scrolling or tapping.
  // Keep safety, permissions and the visible screen synchronous; render only
  // offscreen lists after a paint, using the latest account state.
@@ -1290,13 +1290,18 @@ function setAvatar(el,user){
   renderedProfileAvatars.set(el,{id:user.id,image,label});
 }
 function avatarHTML(user){return user.avatar?.startsWith('data:image/jpeg;base64,') ? `<img src="${user.avatar}" alt="" class="avatar-image">` : escapeHtml(initials(user.name));}
+function sameZyroRecipientSnapshot(a,b){
+  if(!a||a[2]!==b[2]||a[3]!==b[3]||a[0].length!==b[0].length||a[1].length!==b[1].length)return false;
+  return a[0].every((row,i)=>row.every((value,j)=>value===b[0][i][j]))&&a[1].every((value,i)=>value===b[1][i]);
+}
 function renderSOSRecipients(){
   if(!current)return;
   const contacts=uniqueContacts(), selected=new Set(sosPending===null ? (current.me.sosRecipients||[]) : sosPending);
   const node=$('sosRecipientList');
-  const sig=JSON.stringify([contacts.map(u=>[u.id,u.name,u.avatar||'']),[...selected],current.me.premiumActive,current.pushEnabled]);
-  if(node._zyroSig===sig&&node.children.length)return;
-  node._zyroSig=sig;
+  // Compare primitive fields without serializing potentially large base64 avatars on each live snapshot.
+  const sig=[contacts.map(u=>[u.id,u.name,u.avatar||'']),[...selected],current.me.premiumActive,current.pushEnabled];
+  if(sameZyroRecipientSnapshot(node._zyroRecipientSnapshot,sig)&&node.children.length)return;
+  node._zyroRecipientSnapshot=sig;
   node.innerHTML=contacts.length?contacts.map(u=>`<label class="recipient-line"><input type="checkbox" data-sos-to="${escapeHtml(u.id)}" ${selected.has(u.id)?'checked':''}><span>${avatarHTML(u)} ${escapeHtml(u.name)}</span></label>`).join(''):'<p class="setting-description">Invita prima una persona nella cerchia.</p>';
   $('sosPushNote').textContent=(current.me.premiumActive||current.me.creatorPremium?'Piano unico ZYRO 360 attivo. ':'Piano unico ZYRO 360 non attivo: SOS non inviabile. ')+(current.pushEnabled?'Notifiche SOS configurate e verificate nei test. La ricezione richiede rete, permessi e un dispositivo raggiungibile.':'Notifiche SOS non configurate sul server.');
 }
@@ -1595,7 +1600,7 @@ function voiceBubble2119(m){
  return '<div class="zv2119-bubble zv2121-player zv2122-player"><button type="button" class="zv2121-play" aria-label="Riproduci vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l12-7z" fill="currentColor"/></svg></button><div class="zv2121-track"><div class="zv2122-wave"><div class="zv2122-bars" aria-hidden="true">'+bars+'</div><input class="zv2121-seek" type="range" min="0" max="1000" value="0" aria-label="Posizione riproduzione" disabled></div><div class="zv2121-time"><span>0:00</span><span>—</span></div></div><audio preload="metadata" src="'+escapeHtml(src)+'"></audio></div>';
 }
 
-function renderSettings(){if(!current)return;const profileName=$('profileName');const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';const nameIcon=profileName.firstElementChild;if(profileName.textContent!==current.me.name||profileName.childElementCount!==(nameRole?1:0)||(nameRole&&!nameIcon?.classList.contains('zyro-name-role-'+nameRole))){profileName.textContent=current.me.name;if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}}setZyroTextIfChanged($('profileEmail'),current.me.email);const accessLabel=$('profileAccessLabel'),accessText=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale',accessRole=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(accessLabel.textContent!==accessText||accessLabel.dataset.role!==accessRole||accessLabel.childElementCount!==(current.me.isAdmin===true?1:0)){accessLabel.textContent=accessText;if(current.me.isAdmin===true){accessLabel.insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}}accessLabel.classList.toggle('zyro-role-chip',current.me.isAdmin===true);if(accessLabel.dataset.role!==accessRole)accessLabel.dataset.role=accessRole;$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);$('pushButton').disabled=!current.pushEnabled;setZyroTextIfChanged($('pushButton'),current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate');const status=$('profileStorageStatus');if(status){setZyroTextIfChanged(status,current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.');status.style.borderColor=current.persistentStorage?'#86cbb8':'#e9b3a4';}renderPushTestContacts();renderGoogleProfile2096();}
+function renderSettings(){if(!current)return;const profileName=$('profileName');const nameRole=current.me.isOwner===true||current.me.creatorPremium===true?'owner':current.me.isAdmin===true?'delegate':'';const nameIcon=profileName.firstElementChild;if(profileName.textContent!==current.me.name||profileName.childElementCount!==(nameRole?1:0)||(nameRole&&!nameIcon?.classList.contains('zyro-name-role-'+nameRole))){profileName.textContent=current.me.name;if(nameRole){const symbol=document.createElement('span');symbol.className='zyro-name-role2048 zyro-name-role-'+nameRole;symbol.setAttribute('role','img');symbol.setAttribute('aria-label',nameRole==='owner'?'Creatore Zyro 360':'Admin · Staff Zyro 360');symbol.title=nameRole==='owner'?'Creatore Zyro 360':'Staff Zyro 360';symbol.innerHTML=zyroAdminIcon1120(nameRole==='owner'?'crown':'shield');profileName.append(symbol);}}setZyroTextIfChanged($('profileEmail'),current.me.email);const accessLabel=$('profileAccessLabel'),accessText=current.me.isOwner||current.me.creatorPremium?'CREATORE · ADMIN':current.me.isAdmin?'ADMIN':'Account personale',accessRole=current.me.isAdmin===true?(current.me.isOwner===true?'owner':'delegate'):'user';if(accessLabel.textContent!==accessText||accessLabel.dataset.role!==accessRole||accessLabel.childElementCount!==(current.me.isAdmin===true?1:0)){accessLabel.textContent=accessText;if(current.me.isAdmin===true){accessLabel.insertAdjacentHTML('afterbegin',zyroAdminIcon1120(current.me.isOwner===true?'crown':'shield'));}}accessLabel.classList.toggle('zyro-role-chip',current.me.isAdmin===true);if(accessLabel.dataset.role!==accessRole)accessLabel.dataset.role=accessRole;$('profileAccessLabel').closest('.profile-identity-card')?.classList.toggle('zyro-admin-identity1120',current.me.isAdmin===true);setAvatar($('profileAvatar'),current.me);if($('avatarRemove').disabled!==!current.me.avatar)$('avatarRemove').disabled=!current.me.avatar;$('avatarRemove').classList.toggle('is-disabled',!current.me.avatar);if($('pushButton').disabled!==!current.pushEnabled)$('pushButton').disabled=!current.pushEnabled;setZyroTextIfChanged($('pushButton'),current.pushEnabled?'Attiva notifiche SOS':'Notifiche push non configurate');const status=$('profileStorageStatus');if(status){setZyroTextIfChanged(status,current.persistentStorage?'✓ Profilo salvato.':'Salvataggio del profilo non disponibile: i dati potrebbero non essere conservati. Riprova più tardi.');const borderColor=current.persistentStorage?'rgb(134, 203, 184)':'rgb(233, 179, 164)';if(status.style.borderColor!==borderColor)status.style.borderColor=borderColor;}renderPushTestContacts();renderGoogleProfile2096();}
 function renderPushTestContacts(){
   const select=$('pushTestRecipient'), button=$('pushTestButton');
   if(!select||!button)return;
@@ -1608,8 +1613,9 @@ function renderPushTestContacts(){
     else for(const u of contacts){const option=document.createElement('option');option.value=u.id;option.textContent=u.name;select.append(option);}
     if(contacts.some(c=>c.id===previous))select.value=previous;
   }
-  select.disabled=!contacts.length||!current?.pushEnabled;
-  button.disabled=!contacts.length||!current?.pushEnabled;
+  const disabled=!contacts.length||!current?.pushEnabled;
+  if(select.disabled!==disabled)select.disabled=disabled;
+  if(button.disabled!==disabled)button.disabled=disabled;
 }
 async function sendPushTest(){
   const recipientId=$('pushTestRecipient').value;
@@ -5507,11 +5513,11 @@ function tick(){
   const toggle=document.createElement('button');toggle.type='button';toggle.className='zc2125-toggle';toggle.addEventListener('click',()=>{collapsed=!collapsed;mapSig='';tick();});header.append(label,toggle);
   details=document.createElement('div');details.className='zc2125-map-body';mapCard.append(header,details);root.append(mapCard);mapSig='';
  }
- mapCard.hidden=!items.length||activeView!=='home';if(mapCard.hidden)return;
+ const hideCard=!items.length||activeView!=='home';if(mapCard.hidden!==hideCard)mapCard.hidden=hideCard;if(mapCard.hidden)return;
  const pending=items.filter(canAnswerCheckin2125).length;
  const label=pending?'Check-in · '+pending+' richieste':'Check-in attivo';
- mapCard.querySelector('.zc2125-map-head strong').textContent=label;
- const toggle=mapCard.querySelector('.zc2125-toggle');toggle.textContent=collapsed?'Apri ›':'Chiudi';toggle.setAttribute('aria-expanded',String(!collapsed));details.hidden=collapsed;
+ setZyroTextIfChanged(mapCard.querySelector('.zc2125-map-head strong'),label);
+ const toggle=mapCard.querySelector('.zc2125-toggle');setZyroTextIfChanged(toggle,collapsed?'Apri ›':'Chiudi');const expanded=String(!collapsed);if(toggle.getAttribute('aria-expanded')!==expanded)toggle.setAttribute('aria-expanded',expanded);if(details.hidden!==collapsed)details.hidden=collapsed;
  if(collapsed)return;
  const now=Date.now(),content=items.map(x=>{const waiting=canAnswerCheckin2125(x),seconds=Math.max(0,Math.ceil((Number(x.dueAt)-now)/1000)),remain=Number.isFinite(seconds)?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'—';return '<div class="zc2125-item"><strong>'+escapeHtml(x.name)+'</strong><p>'+escapeHtml(x.status==='requested'?(x.minutes+' min dalla prima accettazione'):('Tempo rimanente: '+remain))+'</p>'+(waiting?checkinActions2125(x.userId,x.id):'')+'</div>';}).join('');
  if(content!==mapSig){const focused=details.querySelector(':focus');if(!focused&&!busy.size){details.innerHTML=content;mapSig=content;}}

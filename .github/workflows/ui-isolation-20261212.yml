@@ -1,0 +1,21 @@
+name: UI isolation and GPS regression
+on:
+  push:
+    branches: [performance/ui-isolation-20261212]
+  pull_request:
+    paths:
+      - 'public/app.js'
+      - 'test/ui-isolation-20261212.test.mjs'
+      - '.github/workflows/ui-isolation-20261212.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check public/app.js
+      - run: node --test test/ui-isolation-20261212.test.mjs test/ui-smoothness-20261210.test.mjs test/ultra-live-speed.test.mjs tests/gps-ultra-stalled-delivery.test.mjs
