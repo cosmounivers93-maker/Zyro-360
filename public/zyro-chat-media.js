@@ -246,5 +246,54 @@ html[data-theme] body .zcm-photo-screen .zcm-photo-actions button{width:100%!imp
 html[data-theme] body .zcm-photo-screen .zcm-retake{background:#ffffff12!important;border:1px solid #ffffff30!important;color:#fff!important;-webkit-text-fill-color:#fff!important;}
 html[data-theme] body .zcm-photo-screen .zcm-photo-actions .zcm-photo-send{background:linear-gradient(135deg,#278ec6,#6b47cd)!important;border:0!important;color:white!important;-webkit-text-fill-color:white!important;}
 @media(max-height:440px){.zcm-photo-screen .zcm-camera-controls,.zcm-photo-screen .zcm-preview-controls{gap:4px;padding-top:4px;padding-bottom:5px}.zcm-photo-screen .zcm-photo-top{padding-top:2px;padding-bottom:2px}html[data-theme] body .zcm-photo-screen .zcm-camera-controls .zcm-capture{width:48px!important;height:48px!important;min-height:48px!important}}
+
+/* Zyro Aurora glass camera: light theme only, same fixed camera layout and media flow. */
+html[data-theme="light"] body .zcm-overlay.zcm-photo-screen,
+html[data-theme="light"] body .zcm-overlay.zcm-photo-screen>.zcm-photo-page{
+ background:radial-gradient(ellipse at 8% 2%,#c9eeff 0%,transparent 48%),radial-gradient(ellipse at 92% 91%,#dccbff 0%,transparent 50%),linear-gradient(150deg,#edf7ff,#e7e5fa 52%,#e0ddf8)!important;color:#343a69!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-photo-top{
+ background:linear-gradient(120deg,#ffffff70,#e9eaff50)!important;border-bottom:1px solid #ffffffaa;box-shadow:0 3px 16px #7775b314;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-photo-top h3{
+ color:#393b71!important;-webkit-text-fill-color:#393b71!important;font-weight:750!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-photo-close{
+ background:linear-gradient(145deg,#ffffffc9,#ded8faad)!important;border:1px solid #b7c3ec!important;color:#5147a1!important;-webkit-text-fill-color:#5147a1!important;box-shadow:0 3px 10px #6a6cb91c!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-hd-tag{
+ background:#ffffff85;border-color:#a6b8eb;color:#4959a0!important;-webkit-text-fill-color:#4959a0!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-photo-stage{
+ margin:9px 10px 6px;border-radius:20px;border:1px solid #ffffffd9;background:linear-gradient(145deg,#c8dff8,#d9d4f5)!important;box-shadow:0 4px 18px #5355a11a,inset 0 0 0 1px #b0b9e833;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-photo-stage>:is(img.zcm-full,video.zcm-live-video){
+ background:transparent!important;
+}
+html[data-theme="light"] body .zcm-photo-screen :is(.zcm-camera-controls,.zcm-preview-controls){
+ margin:0 10px 8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-radius:24px;border:1px solid #ffffffce;background:linear-gradient(125deg,#f3faffc4,#ded6fac7)!important;box-shadow:0 5px 16px #5b65ac1a,inset 0 1px 0 #ffffffc4;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-camera-status{
+ color:#48517f!important;-webkit-text-fill-color:#48517f!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-camera-controls .zcm-capture{
+ background:linear-gradient(135deg,#239acb,#6550d1)!important;color:white!important;-webkit-text-fill-color:white!important;border:4px solid #f5f6ff!important;box-shadow:0 0 0 2px #8e9ae9,0 5px 16px #6365c64d!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-preview-controls .zcm-choices{
+ background:#ffffff79!important;border:1px solid #bfc6e967;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-choices button{
+ color:#414575!important;-webkit-text-fill-color:#414575!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-choices button[aria-pressed=true]{
+ background:linear-gradient(135deg,#287ab8,#6848bd)!important;color:white!important;-webkit-text-fill-color:white!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-retake{
+ background:linear-gradient(145deg,#ffffffb3,#e7e1fb)!important;border:1px solid #bac2e7!important;color:#484879!important;-webkit-text-fill-color:#484879!important;
+}
+html[data-theme="light"] body .zcm-photo-screen .zcm-photo-actions .zcm-photo-send{
+ background:linear-gradient(135deg,#247fb4,#6946c6)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+@media(max-height:440px){html[data-theme="light"] body .zcm-photo-screen .zcm-photo-stage{margin:3px 8px}html[data-theme="light"] body .zcm-photo-screen :is(.zcm-camera-controls,.zcm-preview-controls){margin-bottom:3px;padding:4px 10px}}
 `;document.head.append(style);form.classList.add('zcm-enhanced');update();
 })();
