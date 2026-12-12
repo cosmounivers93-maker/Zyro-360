@@ -54,8 +54,10 @@ let lastCoords = null;
 // Device-local, account-bound, short-lived and deliberately rounded (~100 m).
 const HOME_GPS_CAMERA_KEY='zyro.home.gps.camera.v1', HOME_GPS_CAMERA_AGE=30*60*1000;
 let homeGpsHint=null, homeGpsSavedAt=0, homeGpsFastSequence=0;
+let homeGpsCameraMap=null, homeGpsCameraOwner=null, homeGpsCameraSource='';
 function clearHomeGpsCamera(){
  ++homeGpsFastSequence;homeGpsHint=null;homeGpsSavedAt=0;
+ homeGpsCameraMap=null;homeGpsCameraOwner=null;homeGpsCameraSource='';
  try{localStorage.removeItem(HOME_GPS_CAMERA_KEY);}catch{}
 }
 function restoreHomeGpsCamera(){
@@ -92,7 +94,7 @@ function requestFastHomeGpsCamera(){
      !Number.isFinite(age)||age<0||age>HOME_GPS_CAMERA_AGE)return;
   homeGpsHint={owner,lat:Math.round(c.latitude*1000)/1000,lon:Math.round(c.longitude*1000)/1000,zoom:16,at};
   ownCentered=false;renderHomeGpsOnly();
- },()=>{}, {enableHighAccuracy:false,maximumAge:HOME_GPS_CAMERA_AGE,timeout:0});
+ },()=>{}, {enableHighAccuracy:true,maximumAge:HOME_GPS_CAMERA_AGE,timeout:1800});
 }
 function resumeHomeGpsFast(){
  if(document.hidden||current?.me?.sharing!==true||geoPermissionBlocked||window.ZyroAndroidLocationEnabled===false)return;
@@ -3249,6 +3251,13 @@ function ensureStableMap(){
 function renderMap(){
  if(!current||$('homeView').classList.contains('hidden'))return;
  mapLink();ensureStableMap();if(!stableMap)return;
+ // Android installs its own Mapbox camera controller asynchronously and may
+ // replace the previous map. A boolean from the previous renderer cannot
+ // certify that the new renderer was centred.
+ if(homeGpsCameraMap!==stableMap||homeGpsCameraOwner!==current.me.id){
+  homeGpsCameraMap=stableMap;homeGpsCameraOwner=current.me.id;
+  homeGpsCameraSource='';ownCentered=false;
+ }
  syncStableMarkers();
  // Preview has priority over automatic GPS recentering. Otherwise a delayed
  // GPS update/tile reload can move the map away from the searched address,
@@ -3261,14 +3270,24 @@ function renderMap(){
   }
   return;
  }
+ // Navigation and route planning retain exclusive camera control.
+ const routeCameraBusy=!!(stableMap.nav?.target||stableMap.planner?.guiding||stableMap.planner?.choosing||stableMap.planner?.route||stableMap.route);
  if(mapValidPoint(lastCoords)){
-  if(!ownCentered){focusStableMap(lastCoords.lat,lastCoords.lon,16);ownCentered=true;}
+  if(!routeCameraBusy&&(!ownCentered||homeGpsCameraSource!=='live')){
+   focusStableMap(lastCoords.lat,lastCoords.lon,16);ownCentered=true;homeGpsCameraSource='live';
+  }
   if(stableMapState==='ready')mapStatus(`GPS · precisione ±${Math.round(lastCoords.accuracy||0)} m`);
- }else if(current.me.sharing===true&&homeGpsHint&&!geoPermissionBlocked){
-  // A previous camera is not a GPS marker. The first real fix still recentres.
-  if(!ownCentered){focusStableMap(homeGpsHint.lat,homeGpsHint.lon,16);ownCentered=true;}
+ }else if(current.me.sharing===true&&homeGpsHint&&!geoPermissionBlocked&&window.ZyroAndroidLocationEnabled!==false){
+  // A cached camera is not a live GPS marker. Apply it separately to every
+  // new renderer; the first real device fix replaces it, not the other way round.
+  if(!routeCameraBusy&&(!ownCentered||homeGpsCameraSource!=='hint')){
+   focusStableMap(homeGpsHint.lat,homeGpsHint.lon,16);ownCentered=true;homeGpsCameraSource='hint';
+  }
   if(stableMapState==='ready')mapStatus(geolocationError||'Ultima posizione nota · GPS Ultra in aggiornamento…');
- }else if(!ownCentered){const c=uniqueContacts().find(u=>mapValidPoint(u.location));if(c){focusStableMap(c.location.lat,c.location.lon,14);ownCentered=true;}if(stableMapState==='ready')mapStatus(homeGpsWaitingStatus());}
+ }else if(current.me.sharing===true&&!geoPermissionBlocked){
+  // Do not steal the initial self camera with a contact's location while GPS is acquiring.
+  if(stableMapState==='ready')mapStatus(homeGpsWaitingStatus());
+ }else if(!ownCentered){const c=uniqueContacts().find(u=>mapValidPoint(u.location));if(c&&!routeCameraBusy){focusStableMap(c.location.lat,c.location.lon,14);ownCentered=true;}if(stableMapState==='ready')mapStatus(homeGpsWaitingStatus());}
  else if(stableMapState==='ready')mapStatus(geoTrackingWanted()?homeGpsWaitingStatus():(geolocationError||'Posizione non attiva'));
 }
 function onOrientation(e){
