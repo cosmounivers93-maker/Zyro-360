@@ -10,7 +10,7 @@ test('live camera captures directly from video into a bounded HD JPEG',()=>{
 });
 test('capture retains both send choices and does not request microphone',()=>{
  assert.match(source,/getUserMedia\(\{audio:false,video:/);
- assert.match(source,/draft=\{kind:'photo',data,once:false\};closeDialog\(\);preview\(\);photoPreview\(\)/);
+ assert.match(source,/draft=\{kind:'photo',data,once:false\};stopLiveCamera\(\);preview\(\);photoPreview\(card\)/);
  assert.match(source,/\['Visualizza una volta',true\]/);
  assert.match(source,/session\.stream\?\.getTracks\(\)\.forEach/);
 });
@@ -21,7 +21,15 @@ test('explicit capture opens a draft without external file chooser and releases 
  const track={stop(){stopped++;},addEventListener(){}};
  const stream={getTracks:()=>[track],getVideoTracks:()=>[track]};
  const canvas={getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,AAAA'};
- const c={document:{hidden:false,createElement:()=>canvas},navigator:{mediaDevices:{getUserMedia:async opts=>{assert.equal(opts.audio,false);return stream;}}},chatRoom:{type:'direct',id:'peer'},current:{me:{id:'me'}},busy:false,preparing:false,liveCamera:null,dialog:null,draft:null,icons:{camera:''},el:tag=>tag==='video'?fakeVideo:{setAttribute(){},textContent:''},button:(label,fn)=>{const b={classList:{add(){}},disabled:false,click:fn};if(label==='Scatta foto')capture=b;return b;},panel:()=>{c.dialog={};return {append(){}};},preview:()=>{previewed++;},photoPreview:()=>{previewed++;},toast:()=>{},closeDialog:()=>{c.stopLiveCamera();c.dialog=null;}};
+ const c={document:{hidden:false,createElement:()=>canvas},navigator:{mediaDevices:{getUserMedia:async opts=>{assert.equal(opts.audio,false);return stream;}}},chatRoom:{type:'direct',id:'peer'},current:{me:{id:'me'}},busy:false,preparing:false,liveCamera:null,dialog:null,draft:null,icons:{camera:''},el:tag=>tag==='video'?fakeVideo:{setAttribute(){},append(){},textContent:''},button:(label,fn)=>{const b={classList:{add(){}},disabled:false,click:fn};if(label==='Scatta foto')capture=b;return b;},photoScreen:()=>{c.dialog={};return {append(){}};},preview:()=>{previewed++;},photoPreview:()=>{previewed++;},toast:()=>{},closeDialog:()=>{c.stopLiveCamera();c.dialog=null;}};
  vm.createContext(c);vm.runInContext(source.slice(start,end),c);
  await c.openLiveCamera();assert.equal(capture.disabled,false);capture.click();assert.equal(c.draft.kind,'photo');assert.equal(c.draft.once,false);assert.equal(previewed,2);assert.equal(stopped,1);
+});
+
+test('full screen uses bounded media row and fixed controls, retaining close and retake',()=>{
+ assert.match(source,/grid-template-rows:auto minmax\(0,1fr\) auto!important/);
+ assert.match(source,/object-fit:contain!important/);
+ assert.match(source,/photoScreen\('Anteprima',existing\)/);
+ assert.match(source,/button\('Rifai'/);
+ assert.match(source,/button\('Chiudi',closeDialog/);
 });

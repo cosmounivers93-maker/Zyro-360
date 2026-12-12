@@ -21,6 +21,22 @@ input.addEventListener('input',update);
 function closeDialog(){stopLiveCamera();if(secure){secure=false;void secureView(false);}if(mediaURL){URL.revokeObjectURL(mediaURL);mediaURL=null;}dialog?.remove();dialog=null;viewRoom=null;}
 function reset(){epoch++;draft=null;busy=false;preparing=false;previewOnResume=false;input.value='';pendingBox.replaceChildren();gallery.value='';camera.value='';files.value='';closeDialog();update();}
 function panel(title){closeDialog();const overlay=el('div','zcm-overlay'),card=el('section','zcm-dialog'),h=el('h3');h.textContent=title;card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',title);card.append(h,button('Chiudi',closeDialog));overlay.append(card);overlay.addEventListener('click',e=>{if(e.target===overlay)closeDialog();});document.body.append(overlay);dialog=overlay;viewRoom=chatRoom;return card;}
+// The camera and draft preview share one full-screen surface. The other
+// dialogs (stickers and received photos) keep their existing presentation.
+function photoScreen(title,existing=null){
+ const card=existing||panel(title);
+ const overlay=dialog;
+ overlay.classList.add('zcm-photo-screen');
+ card.classList.add('zcm-photo-page');
+ card.setAttribute('aria-label',title);
+ const header=el('header','zcm-photo-top');
+ const close=button('Chiudi',closeDialog,'<path d="m6 6 12 12M18 6 6 18"/>');close.classList.add('zcm-photo-close');
+ const heading=el('h3');heading.textContent=title;
+ const hd=el('span','zcm-hd-tag');hd.textContent='HD';
+ header.append(close,heading,hd);
+ card.replaceChildren(header);
+ return card;
+}
 function stopLiveCamera(){
  const session=liveCamera;liveCamera=null;
  if(session){session.stream?.getTracks().forEach(track=>track.stop());if(session.video)session.video.srcObject=null;}
@@ -42,7 +58,7 @@ async function openLiveCamera(){
  if(!chatRoom||busy||preparing||liveCamera)return;
  const room=chatRoom,owner=current?.me?.id;
  if(!navigator.mediaDevices?.getUserMedia){toast('Fotocamera integrata non disponibile. Aggiorna Android System WebView.',true);return;}
- const card=panel('Fotocamera Zyro 360'),session={room,owner,overlay:dialog,stream:null,video:null};liveCamera=session;
+ const card=photoScreen('Fotocamera'),session={room,owner,overlay:dialog,stream:null,video:null};liveCamera=session;
  const video=el('video','zcm-live-video');video.autoplay=true;video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
  session.video=video;
  const status=el('p','zcm-camera-status');status.textContent='Apertura fotocamera…';status.setAttribute('role','status');
@@ -50,11 +66,12 @@ async function openLiveCamera(){
   if(!activeCamera(session)||capture.disabled||document.hidden)return;
   try{
    const data=cameraFrameData(video);
-   draft={kind:'photo',data,once:false};closeDialog();preview();photoPreview();
+   draft={kind:'photo',data,once:false};stopLiveCamera();preview();photoPreview(card);
   }catch(e){status.textContent=e.message;}
  },icons.camera);
- capture.classList.add('zcm-capture');capture.textContent='Scatta foto';capture.disabled=true;
- card.append(video,status,capture);
+ capture.classList.add('zcm-capture');capture.disabled=true;
+ const stage=el('div','zcm-photo-stage'),controls=el('footer','zcm-camera-controls');
+ stage.append(video);controls.append(status,capture);card.append(stage,controls);
  try{
   // Native Android authorizes only this explicit video-only capture request.
   if(typeof hasZyroNativeBridge==='function'&&hasZyroNativeBridge()){
@@ -62,7 +79,7 @@ async function openLiveCamera(){
    catch(e){
     if(activeCamera(session)){
      status.textContent='Aggiorna Zyro 360 alla build 2210 per la fotocamera integrata.';
-     card.append(button('Usa fotocamera di sistema',()=>{if(!activeCamera(session))return;closeDialog();pickerRooms.set(camera,{room:chatRoom,owner:current?.me?.id});camera.click();}));
+     controls.append(button('Usa fotocamera di sistema',()=>{if(!activeCamera(session))return;closeDialog();pickerRooms.set(camera,{room:chatRoom,owner:current?.me?.id});camera.click();}));
     }
     return;
    }
@@ -118,17 +135,20 @@ for(const [field,kind] of [[gallery,'photo'],[camera,'photo'],[files,'file']]){
  field.addEventListener('click',()=>pickerRooms.set(field,{room:chatRoom,owner:current?.me?.id}));
  field.addEventListener('change',async()=>{const file=field.files?.[0],selection=pickerRooms.get(field);try{await choose(file,kind,selection);}finally{field.value='';pickerRooms.delete(field);}});
 }
-function photoPreview(){
+function photoPreview(existing=null){
  if(draft?.kind!=='photo'||!chatRoom)return;
  if(document.hidden){previewOnResume=true;return;}previewOnResume=false;
- const room=chatRoom,selected=draft,card=panel('Anteprima foto HD'),img=el('img','zcm-full');img.src=selected.data;img.alt='Foto da inviare';card.append(img);
+ const room=chatRoom,selected=draft,card=photoScreen('Anteprima',existing),img=el('img','zcm-full'),stage=el('div','zcm-photo-stage'),controls=el('footer','zcm-preview-controls');img.src=selected.data;img.alt='Foto da inviare';stage.append(img);
  const choices=el('div','zcm-choices');
  for(const [label,once] of [['Normale',false],['Visualizza una volta',true]]){
   const b=button(label,()=>{if(draft!==selected)return;draft.once=once;for(const choice of choices.children)choice.setAttribute('aria-pressed',String(choice===b));preview();});
   b.setAttribute('aria-pressed',String(selected.once===once));if(once&&room.type!=='direct')b.disabled=true;choices.append(b);
  }
- const submit=button('Invia foto',async()=>{if(draft!==selected||chatRoom!==room||busy||preparing)return;submit.disabled=true;try{await send();if(draft!==selected)closeDialog();}catch(e){toast(e.message,true);}finally{submit.disabled=false;}});submit.classList.add('zcm-photo-send');
- card.append(choices,submit,button('Annulla foto',()=>{if(busy)return;draft=null;preview();closeDialog();}));
+ const original=dialog;
+ const submit=button('Invia foto',async()=>{if(draft!==selected||chatRoom!==room||busy||preparing)return;submit.disabled=true;try{await send();if(draft!==selected&&dialog===original)closeDialog();}catch(e){toast(e.message,true);}finally{submit.disabled=false;}});submit.classList.add('zcm-photo-send');
+ const retry=button('Rifai',()=>{if(busy||preparing||draft!==selected||chatRoom!==room)return;draft=null;preview();closeDialog();void openLiveCamera();});retry.classList.add('zcm-retake');
+ const actions=el('div','zcm-photo-actions');actions.append(retry,submit);
+ controls.append(choices,actions);card.append(stage,controls);
 }
 function preview(){
  pendingBox.replaceChildren();if(!draft){update();return;}
@@ -203,5 +223,28 @@ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #ch
 .zcm-dialog .zcm-choices{margin:12px 0}.zcm-dialog .zcm-photo-send{display:block!important;width:100%!important;background:linear-gradient(135deg,#4059a9,#6545b8)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:750!important;min-height:44px!important;margin:10px 0!important;}
 
 .zcm-live-video{display:block;width:100%;aspect-ratio:3/4;max-height:62vh;object-fit:contain;background:#10152b;border-radius:16px}.zcm-camera-status{font-size:14px;color:#303c67;min-height:20px}.zcm-dialog .zcm-capture{display:block!important;width:100%!important;min-height:48px!important;background:linear-gradient(135deg,#4059a9,#6545b8)!important;color:white!important;-webkit-text-fill-color:white!important;font-weight:750!important}.zcm-dialog .zcm-capture:disabled{opacity:.55!important}
+
+/* Full-screen camera and send preview only: image can shrink, controls cannot. */
+html[data-theme] body .zcm-overlay.zcm-photo-screen{position:fixed!important;inset:0!important;display:block!important;padding:0!important;background:#101329!important;overflow:hidden!important;}
+html[data-theme] body .zcm-overlay.zcm-photo-screen>.zcm-photo-page{display:grid!important;grid-template-rows:auto minmax(0,1fr) auto!important;gap:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#101329!important;color:#fff!important;overflow:hidden!important;box-sizing:border-box!important;box-shadow:none!important;}
+.zcm-photo-screen .zcm-photo-top{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;min-width:0;background:#101329;}
+.zcm-photo-screen .zcm-photo-top h3{margin:0!important;text-align:center!important;font-size:16px!important;font-weight:650!important;color:#f5f4ff!important;-webkit-text-fill-color:#f5f4ff!important;letter-spacing:.1px;}
+.zcm-photo-screen .zcm-hd-tag{justify-self:end;padding:4px 8px;border:1px solid #9c9ad0;border-radius:8px;color:#e3ddff!important;font-size:11px;font-weight:700;}
+.zcm-photo-screen .zcm-photo-stage{position:relative;display:grid;place-items:center;min-height:0;min-width:0;overflow:hidden;background:#080b16;}
+html[data-theme] body .zcm-photo-screen .zcm-photo-stage>:is(img.zcm-full,video.zcm-live-video){display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;min-height:0!important;object-fit:contain!important;aspect-ratio:auto!important;border-radius:0!important;margin:0!important;background:#080b16!important;}
+.zcm-photo-screen .zcm-camera-controls,.zcm-photo-screen .zcm-preview-controls{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(155deg,#181d39,#29224a);min-width:0;}
+html[data-theme] body .zcm-photo-screen .zcm-photo-close{display:grid!important;place-items:center!important;width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;margin:0!important;background:#ffffff16!important;border:1px solid #ffffff27!important;border-radius:50%!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:none!important;}
+.zcm-photo-screen .zcm-photo-close svg{width:22px;height:22px;}
+.zcm-photo-screen .zcm-camera-status{margin:0!important;min-height:0!important;color:#d9d9f1!important;-webkit-text-fill-color:#d9d9f1!important;text-align:center;font-size:12px!important;}
+html[data-theme] body .zcm-photo-screen .zcm-camera-controls .zcm-capture{display:grid!important;place-items:center!important;flex:none!important;width:66px!important;height:66px!important;min-height:66px!important;margin:0!important;padding:0!important;border:4px solid #d6cbff!important;border-radius:50%!important;background:#fff!important;color:#5345ac!important;-webkit-text-fill-color:#5345ac!important;box-shadow:0 0 0 3px #ffffff25!important;}
+.zcm-photo-screen .zcm-capture svg{width:28px;height:28px;}
+html[data-theme] body .zcm-photo-screen .zcm-preview-controls .zcm-choices{display:grid!important;grid-template-columns:1fr 1.5fr;gap:4px!important;width:100%;margin:0!important;padding:4px;background:#ffffff12;border-radius:24px;box-sizing:border-box;}
+html[data-theme] body .zcm-photo-screen .zcm-choices button{min-width:0!important;min-height:40px!important;height:auto!important;line-height:1.2!important;margin:0!important;padding:6px!important;border:0!important;border-radius:20px!important;background:transparent!important;color:#e5e3f7!important;-webkit-text-fill-color:#e5e3f7!important;font-size:13px!important;font-weight:650!important;white-space:normal!important;box-shadow:none!important;}
+html[data-theme] body .zcm-photo-screen .zcm-choices button[aria-pressed=true]{background:linear-gradient(130deg,#397fca,#7454d0)!important;color:white!important;-webkit-text-fill-color:white!important;}
+.zcm-photo-screen .zcm-photo-actions{display:grid;grid-template-columns:minmax(76px,.7fr) minmax(0,1.3fr);gap:10px;width:100%;}
+html[data-theme] body .zcm-photo-screen .zcm-photo-actions button{width:100%!important;min-width:0!important;min-height:48px!important;height:48px!important;padding:6px!important;margin:0!important;border-radius:24px!important;font-weight:700!important;font-size:15px!important;box-shadow:none!important;}
+html[data-theme] body .zcm-photo-screen .zcm-retake{background:#ffffff12!important;border:1px solid #ffffff30!important;color:#fff!important;-webkit-text-fill-color:#fff!important;}
+html[data-theme] body .zcm-photo-screen .zcm-photo-actions .zcm-photo-send{background:linear-gradient(135deg,#278ec6,#6b47cd)!important;border:0!important;color:white!important;-webkit-text-fill-color:white!important;}
+@media(max-height:440px){.zcm-photo-screen .zcm-camera-controls,.zcm-photo-screen .zcm-preview-controls{gap:4px;padding-top:4px;padding-bottom:5px}.zcm-photo-screen .zcm-photo-top{padding-top:2px;padding-bottom:2px}html[data-theme] body .zcm-photo-screen .zcm-camera-controls .zcm-capture{width:48px!important;height:48px!important;min-height:48px!important}}
 `;document.head.append(style);form.classList.add('zcm-enhanced');update();
 })();
