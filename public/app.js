@@ -54,9 +54,9 @@ let lastCoords = null;
 // Device-local, account-bound, short-lived and deliberately rounded (~100 m).
 const HOME_GPS_CAMERA_KEY='zyro.home.gps.camera.v1', HOME_GPS_CAMERA_AGE=30*60*1000;
 let homeGpsHint=null, homeGpsSavedAt=0, homeGpsFastSequence=0;
-let homeGpsCameraMap=null, homeGpsCameraOwner=null, homeGpsCameraSource='';
+let homeGpsCameraMap=null, homeGpsCameraOwner=null, homeGpsCameraSource='',homeNativeCameraBoot=null;
 function clearHomeGpsCamera(){
- ++homeGpsFastSequence;homeGpsHint=null;homeGpsSavedAt=0;
+ ++homeGpsFastSequence;homeGpsHint=null;homeGpsSavedAt=0;homeNativeCameraBoot=null;
  homeGpsCameraMap=null;homeGpsCameraOwner=null;homeGpsCameraSource='';
  try{localStorage.removeItem(HOME_GPS_CAMERA_KEY);}catch{}
 }
@@ -1804,6 +1804,52 @@ function hasZyroNativeBridge(){
 function isZyroNativeAvailable(){
  return hasZyroNativeBridge()||window.ZyroAndroidSafetySupported===true;
 }
+// The native Mapbox renderer may start before the hidden controller's zoom
+// command arrives. During startup explicitly request street zoom until native
+// camera acknowledgement. Do not alter the GPS samples or route payload.
+function prepareHomeNativeCamera(action,payload){
+ if(action==='mapbox2049-hide'){homeNativeCameraBoot=null;return null;}
+ if(action!=='mapbox2049-state')return null;
+ const me=current?.me;
+ if(!me||!payload.visible||document.hidden||activeView!=='home'||!me.sharing||
+    geoPermissionBlocked||window.ZyroAndroidLocationEnabled===false){homeNativeCameraBoot=null;return null;}
+ const m=stableMap;
+ if(payload.route?.length||m?.nav?.target||m?.planner?.guiding||m?.planner?.choosing||m?.planner?.route||m?.route||
+    !$('journeyMapOverlay')?.classList.contains('hidden')){
+   homeNativeCameraBoot={owner:me.id,done:true,source:'route'};return null;
+ }
+ const live=mapValidPoint(lastCoords)&&Number.isFinite(lastCoords.accuracy)&&lastCoords.accuracy<=110;
+ const age=Date.now()-Number(homeGpsHint?.at);
+ const cached=homeGpsHint?.owner===me.id&&mapValidPoint(homeGpsHint)&&Number.isFinite(age)&&age>=0&&age<=HOME_GPS_CAMERA_AGE;
+ const point=live?lastCoords:cached?homeGpsHint:null;
+ if(!point)return null;
+ const source=live?'live':'hint';
+ let boot=homeNativeCameraBoot;
+ if(!boot||boot.owner!==me.id){
+   boot=homeNativeCameraBoot={owner:me.id,source,done:false,attempts:0,gesture:null};
+ }else if(boot.source==='hint'&&source==='live'&&!boot.manual){
+   boot=homeNativeCameraBoot={owner:me.id,source,done:false,attempts:0,gesture:boot.gesture};
+ }
+ if(boot.done||boot.manual||boot.attempts>=24)return {boot,payload};
+ const target={lat:Number(point.lat),lon:Number(point.lon)};
+ boot.attempts++;
+ const camera={...target,zoom:16,bearing:0,pitch:0};
+ return {boot,target,payload:{...payload,center:target,zoom:16,gpsFollow:false,camera}};
+}
+function confirmHomeNativeCamera(context,response){
+ if(!context||context.boot!==homeNativeCameraBoot)return;
+ const {boot,target}=context;
+ const gesture=Number(response?.gesture);
+ if(Number.isFinite(gesture)){
+   if(boot.gesture!==null&&boot.gesture!==undefined&&gesture!==boot.gesture){boot.manual=true;boot.done=true;return;}
+   boot.gesture=gesture;
+ }
+ const c=response?.camera;
+ if(target&&response?.ready===true&&mapValidPoint(c)&&Number(c.zoom)>=14.5&&
+    Math.hypot(Number(c.lat)-target.lat,Number(c.lon)-target.lon)<.003)boot.done=true;
+}
+window.addEventListener('zyro:android-resume',()=>{homeNativeCameraBoot=null;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)homeNativeCameraBoot=null;});
 function zyroNativeRequest(action,payload={}){
  if(!hasZyroNativeBridge())return Promise.reject(Error('Non risulta un collegamento Android: apri l’APK, non il sito.'));
  if(!window.ZyroNative.__zyroBound){
@@ -1815,10 +1861,12 @@ function zyroNativeRequest(action,payload={}){
    };
    window.ZyroNative.__zyroBound=true;
  }
+ const cameraBoot=prepareHomeNativeCamera(action,payload);
+ if(cameraBoot)payload=cameraBoot.payload;
  return new Promise((resolve,reject)=>{
    const requestId='zyro'+(++zyroBridgeRequestNumber);
    const timeout=setTimeout(()=>{zyroBridgePending.delete(requestId);reject(Error('Android non risponde al controllo nativo.'));},7000);
-   zyroBridgePending.set(requestId,{resolve,reject,timeout});
+   zyroBridgePending.set(requestId,{resolve:response=>{confirmHomeNativeCamera(cameraBoot,response);resolve(response);},reject,timeout});
    try{window.ZyroNative.postMessage(JSON.stringify({requestId,action,payload}));}
    catch(err){clearTimeout(timeout);zyroBridgePending.delete(requestId);reject(err);}
  });
