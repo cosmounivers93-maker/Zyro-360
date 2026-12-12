@@ -5,21 +5,79 @@ const form=document.getElementById('chatForm'),root=document.getElementById('cha
 if(!form||!root||!input||!gallery||!sendButton||!pendingBox)return;
 let draft=null,epoch=0,busy=false,preparing=false,dialog=null,mediaURL=null,viewRoom=null,secure=false;
 const pickerRooms=new WeakMap();
+let liveCamera=null,previewOnResume=false;
 async function secureView(enabled){try{if(typeof zyroNativeRequest==='function')return await zyroNativeRequest('chat-photo-secure',{enabled});}catch{}return null;}
 const el=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;};
 const icons={camera:'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="m8 6 2-3h4l2 3"/><circle cx="12" cy="13" r="4"/>',sticker:'<path d="M21 12v-5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h5Z"/><path d="M12 21v-5a4 4 0 0 1 4-4h5M8 9h.01M15 8h.01M7 13q3 3 6 0"/>',attach:'<path d="m9 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9"/>',send:'<path d="m3 11 18-8-7 18-3-7-8-3Zm8 3 10-11"/>'};
 function button(label,fn,art){const b=el('button','zcm-tool');b.type='button';b.title=label;b.setAttribute('aria-label',label);if(art)b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+art+'</svg>';else b.textContent=label;b.addEventListener('click',fn);return b;}
 function picker(accept,capture){const n=el('input');n.type='file';n.accept=accept;n.hidden=true;if(capture)n.setAttribute('capture',capture);form.append(n);return n;}
 const camera=picker('image/*','environment'),files=picker('application/pdf,text/plain,.pdf,.txt');
-const cameraButton=button('Scatta una foto',()=>{if(!chatRoom||busy||preparing)return;pickerRooms.set(camera,{room:chatRoom,owner:current?.me?.id});camera.click();},icons.camera),stickerButton=button('Sticker',()=>stickers(),icons.sticker),fileButton=button('Allega un documento PDF o TXT',()=>files.click(),icons.attach);
+const cameraButton=button('Scatta una foto',()=>void openLiveCamera(),icons.camera),stickerButton=button('Sticker',()=>stickers(),icons.sticker),fileButton=button('Allega un documento PDF o TXT',()=>files.click(),icons.attach);
 cameraButton.id='zcmCamera';stickerButton.id='zcmSticker';fileButton.id='zcmFile';
 form.prepend(cameraButton);form.insertBefore(stickerButton,sendButton);form.insertBefore(fileButton,sendButton);
 sendButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons.send+'</svg>';sendButton.setAttribute('aria-label','Invia messaggio');sendButton.title='Invia';
 function update(){form.classList.toggle('zcm-ready',!!input.value.trim()||!!draft);sendButton.disabled=busy||preparing;}
 input.addEventListener('input',update);
-function closeDialog(){if(secure){secure=false;void secureView(false);}if(mediaURL){URL.revokeObjectURL(mediaURL);mediaURL=null;}dialog?.remove();dialog=null;viewRoom=null;}
-function reset(){epoch++;draft=null;busy=false;preparing=false;input.value='';pendingBox.replaceChildren();gallery.value='';camera.value='';files.value='';closeDialog();update();}
+function closeDialog(){stopLiveCamera();if(secure){secure=false;void secureView(false);}if(mediaURL){URL.revokeObjectURL(mediaURL);mediaURL=null;}dialog?.remove();dialog=null;viewRoom=null;}
+function reset(){epoch++;draft=null;busy=false;preparing=false;previewOnResume=false;input.value='';pendingBox.replaceChildren();gallery.value='';camera.value='';files.value='';closeDialog();update();}
 function panel(title){closeDialog();const overlay=el('div','zcm-overlay'),card=el('section','zcm-dialog'),h=el('h3');h.textContent=title;card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',title);card.append(h,button('Chiudi',closeDialog));overlay.append(card);overlay.addEventListener('click',e=>{if(e.target===overlay)closeDialog();});document.body.append(overlay);dialog=overlay;viewRoom=chatRoom;return card;}
+function stopLiveCamera(){
+ const session=liveCamera;liveCamera=null;
+ if(session){session.stream?.getTracks().forEach(track=>track.stop());if(session.video)session.video.srcObject=null;}
+}
+function activeCamera(session){return liveCamera===session&&chatRoom===session.room&&current?.me?.id===session.owner&&dialog===session.overlay;}
+function cameraFrameData(video){
+ const w=video.videoWidth,h=video.videoHeight;if(!w||!h)throw Error('Fotocamera non ancora pronta.');
+ const scale=Math.min(1,1920/Math.max(w,h)),canvas=document.createElement('canvas');
+ canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Impossibile elaborare la foto.');
+ ctx.drawImage(video,0,0,canvas.width,canvas.height);
+ for(const q of [.94,.9,.83,.76,.68,.60,.50,.40,.30]){
+  const data=canvas.toDataURL('image/jpeg',q);
+  if(data.startsWith('data:image/jpeg;base64,')&&data.length<=1040000)return data;
+ }
+ throw Error('Foto troppo grande. Riprova.');
+}
+async function openLiveCamera(){
+ if(!chatRoom||busy||preparing||liveCamera)return;
+ const room=chatRoom,owner=current?.me?.id;
+ if(!navigator.mediaDevices?.getUserMedia){toast('Fotocamera integrata non disponibile. Aggiorna Android System WebView.',true);return;}
+ const card=panel('Fotocamera Zyro 360'),session={room,owner,overlay:dialog,stream:null,video:null};liveCamera=session;
+ const video=el('video','zcm-live-video');video.autoplay=true;video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
+ session.video=video;
+ const status=el('p','zcm-camera-status');status.textContent='Apertura fotocamera…';status.setAttribute('role','status');
+ const capture=button('Scatta foto',()=>{
+  if(!activeCamera(session)||capture.disabled||document.hidden)return;
+  try{
+   const data=cameraFrameData(video);
+   draft={kind:'photo',data,once:false};closeDialog();preview();photoPreview();
+  }catch(e){status.textContent=e.message;}
+ },icons.camera);
+ capture.classList.add('zcm-capture');capture.textContent='Scatta foto';capture.disabled=true;
+ card.append(video,status,capture);
+ try{
+  // Native Android authorizes only this explicit video-only capture request.
+  if(typeof hasZyroNativeBridge==='function'&&hasZyroNativeBridge()){
+   try{await zyroNativeRequest('chat-camera-arm');}
+   catch(e){
+    if(activeCamera(session)){
+     status.textContent='Aggiorna Zyro 360 alla build 2210 per la fotocamera integrata.';
+     card.append(button('Usa fotocamera di sistema',()=>{if(!activeCamera(session))return;closeDialog();pickerRooms.set(camera,{room:chatRoom,owner:current?.me?.id});camera.click();}));
+    }
+    return;
+   }
+  }
+  if(!activeCamera(session))return;
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+  if(!activeCamera(session)||document.hidden){stream.getTracks().forEach(t=>t.stop());if(activeCamera(session))closeDialog();return;}
+  session.stream=stream;video.srcObject=stream;
+  await video.play();
+  if(!activeCamera(session))return;
+  const ready=()=>{if(activeCamera(session)&&video.videoWidth&&video.videoHeight){capture.disabled=false;status.textContent='Inquadra e scatta.';}};
+  video.addEventListener('loadeddata',ready);video.addEventListener('canplay',ready);ready();
+  stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{if(activeCamera(session)){capture.disabled=true;status.textContent='Fotocamera interrotta. Chiudi e riprova.';}}));
+ }catch(e){if(activeCamera(session)){session.stream?.getTracks().forEach(t=>t.stop());session.stream=null;capture.disabled=true;status.textContent=e.name==='NotAllowedError'?'Consenti la fotocamera nelle impostazioni di Android e riprova.':e.message||'Fotocamera non disponibile.';}}
+}
 function stickers(){if(!chatRoom)return;const card=panel('Sticker'),grid=el('div','zcm-stickers');for(const emoji of ['❤️','😂','😍','😘','🥰','👍','🎉','🔥','😭','😎','🤗','💙']){const b=button(emoji,()=>{draft={kind:'sticker',sticker:emoji};closeDialog();preview();});grid.append(b);}card.append(grid);}
 function fileData(file,mime){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok('data:'+mime+';base64,'+String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(file);});}
 async function choose(file,kind,selection){
@@ -61,7 +119,8 @@ for(const [field,kind] of [[gallery,'photo'],[camera,'photo'],[files,'file']]){
  field.addEventListener('change',async()=>{const file=field.files?.[0],selection=pickerRooms.get(field);try{await choose(file,kind,selection);}finally{field.value='';pickerRooms.delete(field);}});
 }
 function photoPreview(){
- if(draft?.kind!=='photo'||!chatRoom||document.hidden)return;
+ if(draft?.kind!=='photo'||!chatRoom)return;
+ if(document.hidden){previewOnResume=true;return;}previewOnResume=false;
  const room=chatRoom,selected=draft,card=panel('Anteprima foto HD'),img=el('img','zcm-full');img.src=selected.data;img.alt='Foto da inviare';card.append(img);
  const choices=el('div','zcm-choices');
  for(const [label,once] of [['Normale',false],['Visualizza una volta',true]]){
@@ -81,7 +140,7 @@ function preview(){
   for(const [label,once] of [['Normale',false],['Una volta',true]]){const b=button(label,()=>{draft.once=once;preview();});b.setAttribute('aria-pressed',String(draft.once===once));if(once&&chatRoom?.type!=='direct'){b.disabled=true;b.title='Solo chat private';}group.append(b);}
   info.append(group);
  }
- p.append(info,button('Annulla',()=>{if(busy)return;draft=null;pendingBox.replaceChildren();update();}));if(draft.kind==='photo')p.append(button('Anteprima',photoPreview));pendingBox.append(p);update();
+ p.append(info,button('Annulla',()=>{if(busy)return;draft=null;pendingBox.replaceChildren();update();}));if(draft.kind==='photo')p.append(button('Anteprima',photoPreview),button('Invia foto',()=>{if(!busy&&!preparing)void send().catch(e=>toast(e.message,true));}));pendingBox.append(p);update();
 }
 async function send(){
  if(!draft||busy||preparing||!chatRoom)return;const room=chatRoom,owner=current?.me?.id,selected=draft,id=epoch;
@@ -119,7 +178,8 @@ root.addEventListener('click',async e=>{
   finally{if(chatRoom===room)void loadChat().catch(()=>{});}
  });const note=el('p');note.textContent='Dopo l’apertura non potrai più riaprire la foto. Non è possibile garantire il blocco degli screenshot.';card.append(note,open);
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden)closeDialog();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(liveCamera&&!liveCamera.stream)return;closeDialog();}else if(previewOnResume&&draft?.kind==='photo')photoPreview();});
+window.addEventListener('pagehide',closeDialog);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog)closeDialog();});
 window.ZyroMediaComposer={pending:()=>!!draft,send,bubble,reset};
 const style=el('style');style.textContent=`
@@ -141,5 +201,7 @@ html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #ch
 html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatMessages article.chat-bubble .zcm-once-status{background:#f1edfc!important;color:#38376c!important;-webkit-text-fill-color:#38376c!important;border:1px solid #c8c0eb!important;}
 html[data-theme] body.zyro-chat-full #appScreen #chatsView #chatConversation #chatMessages article.chat-bubble button.zcm-once-open{background:linear-gradient(135deg,#4059a9,#6545b8)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #5149a5!important;}
 .zcm-dialog .zcm-choices{margin:12px 0}.zcm-dialog .zcm-photo-send{display:block!important;width:100%!important;background:linear-gradient(135deg,#4059a9,#6545b8)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:750!important;min-height:44px!important;margin:10px 0!important;}
+
+.zcm-live-video{display:block;width:100%;aspect-ratio:3/4;max-height:62vh;object-fit:contain;background:#10152b;border-radius:16px}.zcm-camera-status{font-size:14px;color:#303c67;min-height:20px}.zcm-dialog .zcm-capture{display:block!important;width:100%!important;min-height:48px!important;background:linear-gradient(135deg,#4059a9,#6545b8)!important;color:white!important;-webkit-text-fill-color:white!important;font-weight:750!important}.zcm-dialog .zcm-capture:disabled{opacity:.55!important}
 `;document.head.append(style);form.classList.add('zcm-enhanced');update();
 })();

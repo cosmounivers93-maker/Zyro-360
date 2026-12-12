@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check server.mjs && node --check public/app.js && node --check public/zyro-chat-media.js
-      - run: node --test test/chat-media.test.mjs test/chat-view.test.mjs
+      - run: node --test test/chat-media.test.mjs test/chat-view.test.mjs test/chat-camera.test.mjs
