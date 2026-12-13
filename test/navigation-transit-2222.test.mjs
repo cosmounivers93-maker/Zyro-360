@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installTransit2222,parseTransitRoutes} from '../navigation-transit-2222.mjs';
 function harness(env,fetcher){
- let handle;installTransit2222({post(path,auth,fn){assert.equal(path,'/api/navigation/transit');handle=fn;}},()=>{}, {env,fetcher,clock:()=>0});
+ let handle;installTransit2222({get(path,auth,fn){assert.equal(path,'/api/navigation/transit/status');},post(path,auth,fn){assert.equal(path,'/api/navigation/transit');handle=fn;}},()=>{}, {env,fetcher,clock:()=>0});
  return async body=>{let status=200,json;const res={set(k,v){assert.equal(v,'no-store');},status(s){status=s;return this;},json(data){json=data;return this;}};
  await handle({body,user:{id:'test'}},res);return {status,json};};
 }
