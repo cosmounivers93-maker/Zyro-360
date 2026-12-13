@@ -22,6 +22,7 @@ export function parseTransitRoutes(payload){
 }
 export function installTransit2222(app,requireAuth,{fetcher=globalThis.fetch,env=process.env,clock=Date.now}={}){
  let day=-1,daily=0;const counters=new Map();
+ app.get('/api/navigation/transit/status',requireAuth,(req,res)=>{res.set('Cache-Control','no-store');res.json({enabled:env.ZYRO_TRANSIT_ROUTES_ENABLED==='true'&&!!env.GOOGLE_MAPS_API_KEY});});
  app.post('/api/navigation/transit',requireAuth,async(req,res)=>{
   res.set('Cache-Control','no-store');
   // Explicit opt-in; enabling a metered provider requires owner approval.
