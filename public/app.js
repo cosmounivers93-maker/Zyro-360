@@ -50,6 +50,7 @@ let wsConnectStartedAt = 0;
 let wsReconnectAttempts = 0;
 let watchId = null;
 let lastCoords = null;
+let homeGpsLiveFixAt=0, homeGpsImmediate=null;
 // Restore only the map camera, never a live fix or a location used for SOS/dispatch.
 // Device-local, account-bound, short-lived and deliberately rounded (~100 m).
 const HOME_GPS_CAMERA_KEY='zyro.home.gps.camera.v1', HOME_GPS_CAMERA_AGE=30*60*1000;
@@ -57,6 +58,7 @@ let homeGpsHint=null, homeGpsSavedAt=0, homeGpsFastSequence=0;
 let homeGpsCameraMap=null, homeGpsCameraOwner=null, homeGpsCameraSource='',homeNativeCameraBoot=null;
 function clearHomeGpsCamera(){
  ++homeGpsFastSequence;homeGpsHint=null;homeGpsSavedAt=0;homeNativeCameraBoot=null;
+ homeGpsLiveFixAt=0;homeGpsImmediate=null;
  homeGpsCameraMap=null;homeGpsCameraOwner=null;homeGpsCameraSource='';
  try{localStorage.removeItem(HOME_GPS_CAMERA_KEY);}catch{}
 }
@@ -96,15 +98,42 @@ function requestFastHomeGpsCamera(){
   ownCentered=false;renderHomeGpsOnly();
  },()=>{}, {enableHighAccuracy:true,maximumAge:HOME_GPS_CAMERA_AGE,timeout:1800});
 }
+// On resume the WebView watch can still exist but wait for its next callback.
+// Request one fresh local fix in parallel; never publish this extra read or
+// reuse an old camera hint as a live position. Native background delivery stays independent.
+function requestImmediateHomeGpsFix(){
+ if(document.hidden||current?.me?.sharing!==true||geoPermissionBlocked||
+    window.ZyroAndroidLocationEnabled===false||!navigator.geolocation)return;
+ const now=Date.now(),owner=current.me.id;
+ if(mapValidPoint(lastCoords)&&homeGpsLiveFixAt>0&&now-homeGpsLiveFixAt>=0&&now-homeGpsLiveFixAt<=2000)return;
+ if(homeGpsImmediate?.owner===owner&&now-homeGpsImmediate.startedAt<8500)return;
+ const request={owner,startedAt:now},before=lastCoords;
+ homeGpsImmediate=request;
+ const finish=()=>{if(homeGpsImmediate===request)homeGpsImmediate=null;};
+ try{navigator.geolocation.getCurrentPosition(p=>{
+  if(homeGpsImmediate!==request)return;
+  finish();
+  const c=p.coords,at=Number(p.timestamp),age=Date.now()-at;
+  if(document.hidden||current?.me?.id!==owner||current.me.sharing!==true||
+     geoPermissionBlocked||window.ZyroAndroidLocationEnabled===false||lastCoords!==before||
+     !validDeviceFix(c)||!Number.isFinite(c.accuracy)||c.accuracy<0||c.accuracy>200||
+     !Number.isFinite(age)||age<0||age>3000||at<homeGpsLiveFixAt)return;
+  homeGpsLiveFixAt=at;
+  lastCoords={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,
+   heading:Number.isFinite(headingMotion.display)?headingMotion.display:null};
+  rememberHomeGpsCamera(p,16);geolocationError='';ownCentered=false;renderHomeGpsOnly();
+ },finish,{enableHighAccuracy:true,maximumAge:1000,timeout:8000});}catch{finish();}
+}
 function resumeHomeGpsFast(){
  if(document.hidden||current?.me?.sharing!==true||geoPermissionBlocked||window.ZyroAndroidLocationEnabled===false)return;
  if(!homeGpsHint&&!mapValidPoint(lastCoords))restoreHomeGpsCamera();
  requestFastHomeGpsCamera();
  if(watchId===null){clearTimeout(geoRetryTimer);geoRetryTimer=null;geoRetryDelay=5000;updateGeo(null,true);}
+ requestImmediateHomeGpsFix();
  if(!$('homeView')?.classList.contains('hidden')){ownCentered=false;renderHomeGpsOnly();}
 }
 window.addEventListener('zyro:android-resume',resumeHomeGpsFast);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeHomeGpsFast();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)homeGpsImmediate=null;else resumeHomeGpsFast();});
 function homeGpsWaitingStatus(){
  return geolocationError||(geoTrackingWanted()?'Ricerca GPS Ultra in corso…':'Attiva il GPS per localizzarti');
 }
@@ -573,6 +602,7 @@ function setState(data,fromSocket=false){
   if(prev?.me?.sharing===true&&data.me.sharing!==true)clearHomeGpsCamera();
   if(data.me.sharing===true&&(prev?.me?.id!==data.me.id||prev?.me?.sharing!==true))requestFastHomeGpsCamera();
   updateGeo(null, data.me.sharing || !!data.me.sos || mapTracking || pickArmed);
+  if(data.me.sharing===true&&(prev?.me?.id!==data.me.id||prev?.me?.sharing!==true))requestImmediateHomeGpsFix();
   if(prev?.me?.id!==data.me.id || prev?.me?.sharing!==data.me.sharing)queueGpsBackgroundRecovery2181();
   queueMicrotask(showZyroTour2079);
  queueMicrotask(showSubscriptionThanks2095);
@@ -2103,6 +2133,9 @@ function updateGeo(oldOn,newOn){
    try{
      watchId=navigator.geolocation.watchPosition(async(p)=>{
        if(!active()||!validDeviceFix(p.coords))return;
+       const fixAt=Number(p.timestamp),fixNow=Date.now();
+       if(Number.isFinite(fixAt)&&homeGpsLiveFixAt>0&&fixNow-homeGpsLiveFixAt>=0&&fixNow-homeGpsLiveFixAt<=15000&&fixAt<homeGpsLiveFixAt)return;
+       if(Number.isFinite(fixAt)&&fixNow-fixAt>=0&&fixNow-fixAt<=15000)homeGpsLiveFixAt=fixAt;
        geoRetryDelay=5000;
        const first=!mapValidPoint(lastCoords);
        const speed=p.coords.speed;
@@ -2118,7 +2151,6 @@ function updateGeo(oldOn,newOn){
        aimHeading();geolocationError='';
        renderHomeGpsOnly();
        const canShare=!!current?.me?.sharing || !!current?.me?.sos;
-       const fixAt=Number(p.timestamp);
        if(canShare && !ultraGeoPostPending && !gpsNativeOwnsDelivery2199()
            && Date.now()-sentAt >= 1800 && Number.isFinite(fixAt) && Date.now()-fixAt<=15000 && fixAt<=Date.now()+1000){
          sentAt=Date.now();ultraGeoPostPending=true;
