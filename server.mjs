@@ -1,3 +1,4 @@
+import {installTransit2222} from './navigation-transit-2222.mjs';
 import {decodeChatMedia,mediaPublic,consumeOnce} from './chat-media-core.mjs';
 import {installWeather} from './weather-free.mjs';
 import {ownerNetworkAreas} from './admin-network-area.mjs';
@@ -1618,6 +1619,7 @@ function gpsDiag(req,res,next){
   });
   next();
 }
+installTransit2222(app,requireAuth);
 app.post('/api/position', gpsDiag, requireAuth, (req,res) => {
   const alert=currentAlert(req.user.id);
   if (!req.user.sharing && !(alert?.recipients?.length)) return res.status(403).json({error:'Condivisione non attiva.'});
