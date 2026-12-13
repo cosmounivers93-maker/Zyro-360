@@ -2933,7 +2933,9 @@ wss.on('connection', ws => {
   if (!sockets.has(ws.userId)) sockets.set(ws.userId,new Set());
   sockets.get(ws.userId).add(ws); ws.alive = true;
   ws.on('pong',()=>{ws.alive=true;});
-  sendSocket(ws,{type:'state',data:stateFor(ws.userId)}); refreshRelated(ws.userId);
+  // refreshRelated includes this account and all its open sockets; sending an
+  // extra initial snapshot here causes duplicate synchronous UI rendering.
+  refreshRelated(ws.userId);
   ws.on('message', data => {
     let m; try {m=JSON.parse(data.toString());}catch{return;}
     if (!m || typeof m.type !== 'string') return;
